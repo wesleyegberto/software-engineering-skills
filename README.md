@@ -354,4 +354,5 @@ Credits and references used.
 - [Everything Claude Code](https://github.com/affaan-m/everything-claude-code)
 - [Claude How-To](https://github.com/luongnv89/claude-howto)
 - [Angular Skills](https://github.com/angular/skills)
+- [Danvega](https://github.com/danvega/skills)
 
