@@ -1,5 +1,5 @@
 ---
-name: workflow-explore-ideia
+name: workflow-explore-idea
 description: Guided idea exploration workflow that develops a raw concept into a mature, PRD-ready requirement through structured Socratic interviews. Use when user wants to explore, stress-test, or develop an idea — triggers at "explore idea", "I have an idea", "let's explore", or similar. Ends by invoking /workflow-create-prd when the idea is mature.
 metadata:
   scope: workflow

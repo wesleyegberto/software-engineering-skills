@@ -305,12 +305,12 @@ Skills to orchestrate the complete software development lifecycle — from raw i
 
 | Category | Items |
 |----------|-------|
-| 🧰 Skills | `workflow-explore-ideia`, `workflow-create-prd`, `workflow-prd-to-plan`, `workflow-implement` |
+| 🧰 Skills | `workflow-explore-idea`, `workflow-create-prd`, `workflow-prd-to-plan`, `workflow-implement` |
 
 Recommended flow:
 
 ```
-Raw idea → workflow-explore-ideia → workflow-create-prd → workflow-prd-to-plan → workflow-implement
+Raw idea → workflow-explore-idea → workflow-create-prd → workflow-prd-to-plan → workflow-implement
 ```
 
 For detailed usage of each skill in any workflow, see the [Workflow Plugin README](plugins/workflow/README.md).

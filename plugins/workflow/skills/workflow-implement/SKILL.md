@@ -109,9 +109,9 @@ Inform the user which stack(s) you detected and which agents you'll use.
 
 ---
 
-## Step 2 — Map Stacks to Agents
+## Step 2 — Map Stacks to Skill
 
-Select the implementation agent for each layer based on detected stack:
+Select the implementation skill for agent for each layer based on detected stack:
 
 | Stack | Skill |
 |-------|-------|

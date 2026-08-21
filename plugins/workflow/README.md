@@ -16,7 +16,7 @@ Skills to orchestrate the complete software development lifecycle — from raw i
                     ▼
          ┌──────────────────┐
          │  /workflow-      │  Progressive Socratic interview
-         │  explore-ideia   │  → validates problem, users, scope
+         │  explore-idea    │  → validates problem, users, scope
          └────────┬─────────┘
                   │  exploration.md saved to .specs/features/
                   │
@@ -58,7 +58,7 @@ Skills to orchestrate the complete software development lifecycle — from raw i
 
 ## Skills
 
-### `/workflow-explore-ideia`
+### `/workflow-explore-idea`
 
 **Goal:** Turn a raw idea into a mature requirement, ready to become a PRD, through a structured Socratic interview.
 
@@ -172,7 +172,7 @@ Skills to orchestrate the complete software development lifecycle — from raw i
 |------|--------|
 | 0 — Load Plan | Loads `plan.md`; checks progress status |
 | 1 — Detect Tech Stack | Identifies languages, frameworks, layers |
-| 2 — Map Stacks to Agents | Selects specialized skill per layer |
+| 2 — Map Stacks to Skill | Selects specialized skill per layer |
 | 3 — Initialize Tracker | Creates `implementation-status.md` with status for each item |
 | 4 — Execute Enablers | Runs P0 enablers **sequentially** in dependency order |
 | 5 — Execute Stories | Runs stories **in parallel** by dependency tier |
@@ -186,7 +186,7 @@ Skills to orchestrate the complete software development lifecycle — from raw i
 ├── 01-requirements.md         ← output from workflow-create-prd (Step 1)
 ├── 02-codebase-analysis.md    ← output from workflow-prd-to-plan (Step 1)
 ├── 03-architecture.md         ← output from workflow-prd-to-plan (Step 2)
-├── exploration.md             ← output from workflow-explore-ideia
+├── exploration.md             ← output from workflow-explore-idea
 ├── prd.md                     ← output from workflow-create-prd (Step 4)
 ├── plan.md                    ← output from workflow-prd-to-plan (Step 6)
 ├── implementation-status.md   ← implementation tracker
@@ -247,5 +247,5 @@ The plugin is methodology-agnostic. Adapt the flow to your context:
 |-------------|----------------------|-------|
 | Scrum | Feature / Epic | One full cycle per sprint or epic |
 | Kanban | Story / Task | Enter directly at `/workflow-create-prd` or `/workflow-prd-to-plan` |
-| Shape Up | Shape / Pitch | Use `/workflow-explore-ideia` as betting table prep |
+| Shape Up | Shape / Pitch | Use `/workflow-explore-idea` as betting table prep |
 | Solo dev | Feature / Task | Use the full flow or just the final skills |
