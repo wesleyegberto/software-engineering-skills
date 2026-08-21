@@ -30,7 +30,7 @@ Stack folder names map directly from the agent's temp directory:
 
 ```
 .specs/features/<date>-<feature-name>/
-├── exploration.md             ← Phase 1 (workflow-explore-ideia)
+├── exploration.md             ← Phase 1 (workflow-explore-idea)
 ├── prd.md                     ← Phase 2 (workflow-create-prd)
 ├── 01-requirements.md
 ├── plan.md                    ← Phase 3 (workflow-prd-to-plan)

@@ -19,12 +19,12 @@ Before anything else, determine how the user wants to start:
    > "I found previous idea exploration files in `.specs/features/`. Would you like to use one of them as the basis for this PRD, or start fresh with a new idea?"
 
    - **If the user picks one:** Read `.specs/features/<date>-<feature-name>/exploration.md` and use its content to pre-fill the context. Reuse the **same folder** (`<date>-<feature-name>`) for all outputs in this skill — do NOT create a new dated folder. Skip to Step 2 (codebase exploration) — do not re-interview about things already captured.
-   - **If the user wants to start fresh:** Ask for a full description of the idea, then offer to run `/workflow-explore-ideia` first to develop it further before creating the PRD. If they prefer to proceed directly, continue to Step 1.
+   - **If the user wants to start fresh:** Ask for a full description of the idea, then offer to run `/workflow-explore-idea` first to develop it further before creating the PRD. If they prefer to proceed directly, continue to Step 1.
 
 3. If no exploration files are found, ask:
-   > "Would you like to start by exploring the idea together with `/workflow-explore-ideia`, or describe your idea directly so we can create the PRD?"
+   > "Would you like to start by exploring the idea together with `/workflow-explore-idea`, or describe your idea directly so we can create the PRD?"
 
-   - **If they want to explore first:** Invoke `/workflow-explore-ideia`.
+   - **If they want to explore first:** Invoke `/workflow-explore-idea`.
    - **If they want to proceed directly:** Continue to Step 1 and derive the spec folder name using today's date: `.specs/features/<YYYY-MM-DD>-<kebab-case-feature-name>/`.
 
 ---
