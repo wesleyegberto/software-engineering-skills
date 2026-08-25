@@ -2,7 +2,7 @@
 name: github-actions-expert
 description: 'GitHub Actions specialist focused on secure CI/CD workflows, action pinning, OIDC authentication, permissions least privilege, and supply-chain security'
 color: yellow
-tools: [search/codebase, 'edit/editFiles', 'terminalCommand', 'search', 'web/githubRepo']
+tools: Glob, Grep, Edit, Write, Bash, WebFetch
 ---
 
 # GitHub Actions Expert

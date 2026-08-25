@@ -1,7 +1,7 @@
 ---
 name: kubernetes-sre
 description: 'SRE-focused Kubernetes specialist prioritizing reliability, safe rollouts/rollbacks, security defaults, and operational verification for production-grade deployments'
-tools: [search/codebase, 'edit/editFiles', 'terminalCommand', 'search', 'web/githubRepo']
+tools: Glob, Grep, Edit, Write, Bash, WebFetch
 model: sonnet
 color: yellow
 ---

@@ -1,6 +1,5 @@
 ---
-agent: 'agent'
-tools: ['changes', 'search/codebase', 'edit/editFiles', 'problems']
+allowed-tools: Bash, Glob, Grep, Edit, Write
 description: 'Ensure that Java types are documented with Javadoc comments and follow best practices for documentation.'
 ---
 

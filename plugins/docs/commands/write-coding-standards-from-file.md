@@ -1,7 +1,6 @@
 ---
-agent: "agent"
 description: "Write a coding standards document for a project using the coding styles from the file(s) and/or folder(s) passed as arguments in the prompt."
-tools: ['createFile', 'editFiles', 'web/fetch', 'web/githubRepo', 'search', 'testFailure']
+allowed-tools: Write, Edit, Glob, Grep, WebFetch
 ---
 
 # Write Coding Standards From File

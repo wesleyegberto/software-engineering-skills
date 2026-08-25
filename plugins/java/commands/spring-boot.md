@@ -1,6 +1,5 @@
 ---
-agent: 'agent'
-tools: ['changes', 'search/codebase', 'edit/editFiles', 'problems', 'search']
+allowed-tools: Bash, Glob, Grep, Edit, Write
 description: 'Get best practices for developing applications with Spring Boot.'
 ---
 # Spring Boot Best Practices

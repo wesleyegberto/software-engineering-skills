@@ -3,7 +3,7 @@ name: technical-writer
 description: 'Technical writing specialist for creating developer documentation, technical blogs, tutorials, and educational content'
 model: sonnet
 color: yellow
-tools: [search/codebase, 'edit/editFiles', 'search', 'web/fetch']
+tools: Glob, Grep, Edit, Write, WebFetch
 ---
 
 # Technical Writer

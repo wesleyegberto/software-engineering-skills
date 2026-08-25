@@ -1,6 +1,5 @@
 ---
-agent: 'agent'
-tools: ['search/codebase']
+allowed-tools: Glob, Grep
 description: 'Create optimized multi-stage Dockerfiles for any language or framework'
 ---
 
