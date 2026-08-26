@@ -1,7 +1,7 @@
 {
   "name": "python",
   "description": "Collection of agents, commands and skills for software development in Python",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "MIT",
   "category": "backend",
   "tags": [

@@ -79,10 +79,10 @@ programming-skills  (base — required by all)
 | Plugin | 🤖 Agents | ⚡ Commands | 🧰 Skills | Stack |
 |--------|:---------:|:----------:|:---------:|-------|
 | [`programming-skills`](#programming-skills) | 11 | 5 | 22 | Any — foundation for all plugins |
-| [`java`](#java) | 5 | 7 | 11 | Java / Spring Boot |
-| [`python`](#python) | 2 | 4 | 19 | Python / Django / FastAPI |
-| [`node`](#node) | 2 | 2 | 11 | Node.js / JavaScript / TypeScript |
-| [`frontend`](#frontend) | 8 | 2 | 24 | React / Angular / Next.js / Mobile |
+| [`java`](#java) | 6 | 7 | 11 | Java / Spring Boot |
+| [`python`](#python) | 3 | 4 | 20 | Python / Django / FastAPI |
+| [`node`](#node) | 3 | 2 | 11 | Node.js / JavaScript / TypeScript |
+| [`frontend`](#frontend) | 10 | 2 | 25 | React / Angular / Next.js / Mobile |
 | [`devops`](#devops) | 12 | 1 | 21 | CI/CD / Kubernetes / Terraform |
 | [`docs`](#docs) | 6 | 5 | 1 | Technical Writing / Documentation |
 | [`architecture`](#architecture) | 9 | 6 | 13 | System Design / C4 / ADRs |
@@ -203,11 +203,11 @@ Foundation plugin with general software engineering knowledge. All other plugins
 
 Agents, commands and skills for Java development with Spring Boot.
 
-**5 agents** · **7 commands** · **11 skills**
+**6 agents** · **7 commands** · **11 skills**
 
 | Category | Items |
 |----------|-------|
-| 🤖 Agents | `java-architect`, `java-build-resolver`, `java-mcp-developer`, `java-reviewer`, `java-spring-boot` |
+| 🤖 Agents | `java-architect`, `java-build-resolver`, `java-feature-development`, `java-mcp-developer`, `java-reviewer`, `java-spring-boot` |
 | ⚡ Commands | `/create-project`, `/docs`, `/junit`, `/mcp-server-generator`, `/refactoring-extract-method`, `/refactoring-remove-parameter`, `/spring-boot` |
 | 🧰 Skills | `java-architect`, `java-code-review`, `java-coding-standards`, `java-jackknife`, `java-jpa-patterns`, `java-performance`, `java-spring-boot-expert`, `java-spring-boot-security`, `java-spring-boot-testing`, `java-spring-boot-verification-loop`, `java-feature-development` |
 
@@ -217,13 +217,13 @@ Agents, commands and skills for Java development with Spring Boot.
 
 Agents, commands and skills for Python development.
 
-**2 agents** · **4 commands** · **19 skills**
+**3 agents** · **4 commands** · **20 skills**
 
 | Category | Items |
 |----------|-------|
-| 🤖 Agents | `python-developer`, `python-mcp-developer` |
+| 🤖 Agents | `python-developer`, `python-feature-development`, `python-mcp-developer` |
 | ⚡ Commands | `/comment-code-generate-a-tutorial`, `/mcp-server-generator`, `/review`, `/scaffold` |
-| 🧰 Skills | `django-expert`, `python-anti-patterns`, `python-async-patterns`, `python-background-jobs`, `python-code-style`, `python-configuration`, `python-design-patterns`, `python-error-handling`, `python-expert`, `python-observability`, `python-packaging`, `python-performance-optimization`, `python-project-structure`, `python-resilience`, `python-resource-management`, `python-testing-patterns`, `python-type-safety`, `temporal-python-testing`, `uv-package-manager` |
+| 🧰 Skills | `django-expert`, `python-anti-patterns`, `python-async-patterns`, `python-background-jobs`, `python-code-style`, `python-configuration`, `python-design-patterns`, `python-error-handling`, `python-expert`, `python-observability`, `python-packaging`, `python-performance-optimization`, `python-project-structure`, `python-resilience`, `python-resource-management`, `python-testing-patterns`, `python-type-safety`, `temporal-python-testing`, `uv-package-manager`, `python-feature-development` |
 
 ---
 
@@ -231,11 +231,11 @@ Agents, commands and skills for Python development.
 
 Agents, commands and skills for Node.js/JavaScript/TypeScript development.
 
-**2 agents** · **2 commands** · **11 skills**
+**3 agents** · **2 commands** · **11 skills**
 
 | Category | Items |
 |----------|-------|
-| 🤖 Agents | `javascript-developer`, `typescript-developer` |
+| 🤖 Agents | `javascript-developer`, `node-feature-development`, `typescript-developer` |
 | ⚡ Commands | `/mcp-server-generator`, `/setup-pre-commit` |
 | 🧰 Skills | `auth-implementation-patterns`, `fullstack-guardian`, `javascript-coding-standards`, `javascript-expert`, `javascript-modern-patterns`, `javascript-testing-patterns`, `node-tests`, `nodejs-backend-patterns`, `playwright-expert`, `typescript-advanced-types`, `node-feature-development` |
 
@@ -245,13 +245,13 @@ Agents, commands and skills for Node.js/JavaScript/TypeScript development.
 
 Agents, commands and skills for frontend development (React, Angular, Next.js, mobile).
 
-**8 agents** · **2 commands** · **24 skills**
+**10 agents** · **2 commands** · **25 skills**
 
 | Category | Items |
 |----------|-------|
-| 🤖 Agents | `angular-developer`, `frontend-developer`, `ios-developer`, `mobile-developer`, `nextjs-developer`, `react-developer`, `ui-ux-designer`, `ui-visual-validator` |
+| 🤖 Agents | `angular-developer`, `frontend-developer`, `ios-developer`, `mobile-developer`, `nextjs-developer`, `nextjs-feature-development`, `react-developer`, `react-feature-development`, `ui-ux-designer`, `ui-visual-validator` |
 | ⚡ Commands | `/accessibility-audit`, `/react-component-scaffold` |
-| 🧰 Skills | `angular-architect`, `angular-expert`, `angular-new-app`, `chrome-devtools`, `e2e-testing-patterns`, `frontend-design`, `frontend-design-everyday-things`, `frontend-lean-ux`, `frontend-microinteractions`, `frontend-refactoring-ui`, `frontend-screen-reader-testing`, `frontend-top-design`, `frontend-ux-heuristics`, `nestjs-expert`, `nextjs-app-router-patterns`, `nextjs-expert`, `react-expert`, `react-native-architecture`, `react-native-expert`, `react-patterns`, `react-state-management`, `tailwind-design-system`, `wcag-audit-patterns`, `react-feature-development` |
+| 🧰 Skills | `angular-architect`, `angular-expert`, `angular-new-app`, `chrome-devtools`, `e2e-testing-patterns`, `frontend-design`, `frontend-design-everyday-things`, `frontend-lean-ux`, `frontend-microinteractions`, `frontend-refactoring-ui`, `frontend-screen-reader-testing`, `frontend-top-design`, `frontend-ux-heuristics`, `nestjs-expert`, `nextjs-app-router-patterns`, `nextjs-expert`, `react-expert`, `react-native-architecture`, `react-native-expert`, `react-patterns`, `react-state-management`, `tailwind-design-system`, `wcag-audit-patterns`, `react-feature-development`, `nextjs-feature-development` |
 
 ---
 

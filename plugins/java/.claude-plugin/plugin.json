@@ -1,7 +1,7 @@
 {
   "name": "java",
   "description": "Collection of agents, commands and skills for software development in Java with Spring Boot",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "MIT",
   "category": "backend",
   "tags": [

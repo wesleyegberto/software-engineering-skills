@@ -194,6 +194,7 @@ Skills to orchestrate the complete software development lifecycle — from raw i
     ├── java/            ← Java agent artifacts
     ├── node/            ← Node agent artifacts
     ├── react/           ← React agent artifacts
+    ├── nextjs/          ← Next.js agent artifacts
     └── python/          ← Python agent artifacts
 ```
 
@@ -208,9 +209,9 @@ Skills to orchestrate the complete software development lifecycle — from raw i
 | Java / Spring Boot | `java:java-feature-development` | Implements with Spring, JPA patterns, JUnit tests |
 | NestJS | `node:node-feature-development` | Implements NestJS modules with decorators and DI |
 | Node.js | `node:node-feature-development` | Implements Node services and APIs with best practices |
-| Next.js | `frontend:nextjs-developer` | Implements App Router pages, Server Components, RSC |
+| Next.js | `frontend:nextjs-feature-development` | Implements App Router pages, Server/Client Components, Server Actions |
 | React (SPA) | `frontend:react-feature-development` | Implements React components with hooks and state |
-| Python | `python:python-developer` | Implements with modern Python patterns (uv, ruff, pydantic) |
+| Python | `python:python-feature-development` | Implements with modern Python patterns (uv, ruff, pydantic) |
 | Fullstack | Backend agent **+** Frontend agent | `[Backend]` and `[Frontend]` stories are split and run in parallel |
 
 > **Parallelism note:** Agents sharing the same temp directory (e.g., two Java agents writing to `.java-dev/`) must run **sequentially**. Agents on different layers (e.g., Java backend + React frontend) can run **in parallel**.
@@ -234,6 +235,7 @@ Skills to orchestrate the complete software development lifecycle — from raw i
             ├── java/
             ├── node/
             ├── react/
+            ├── nextjs/
             └── python/
 ```
 
