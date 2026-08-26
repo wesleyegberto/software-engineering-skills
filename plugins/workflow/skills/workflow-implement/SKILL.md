@@ -21,12 +21,13 @@ All artifacts produced by implementation agents are consolidated under the spec 
 
 Stack folder names map directly from the agent's temp directory:
 
-| Agent temp dir | Artifact stack folder |
-|----------------|-----------------------|
-| `.java-dev/`   | `artifacts/java/`     |
-| `.node-dev/`   | `artifacts/node/`     |
-| `.react-dev/`  | `artifacts/react/`    |
-| `.python-dev/` | `artifacts/python/`   |
+| Agent temp dir  | Artifact stack folder |
+|-----------------|-----------------------|
+| `.java-dev/`    | `artifacts/java/`     |
+| `.node-dev/`    | `artifacts/node/`     |
+| `.react-dev/`   | `artifacts/react/`    |
+| `.nextjs-dev/`  | `artifacts/nextjs/`   |
+| `.python-dev/`  | `artifacts/python/`   |
 
 ```
 .specs/features/<date>-<feature-name>/
@@ -47,7 +48,11 @@ Stack folder names map directly from the agent's temp directory:
     │   └── state.json
     ├── node/                  ← all Node agent outputs (flat)
     │   └── (same files)
-    └── react/                 ← all React agent outputs (flat)
+    ├── react/                 ← all React agent outputs (flat)
+    │   └── (same files)
+    ├── nextjs/                ← all Next.js agent outputs (flat)
+    │   └── (same files)
+    └── python/                ← all Python agent outputs (flat)
         └── (same files)
 ```
 
@@ -117,10 +122,10 @@ Select the implementation skill for agent for each layer based on detected stack
 |-------|-------|
 | Java / Spring Boot | `java:java-feature-development` |
 | NestJS | `node:node-feature-development` |
-| Next.js | `frontend:nextjs-developer` |
+| Next.js | `frontend:nextjs-feature-development` |
 | React (SPA) | `frontend:react-feature-development` |
 | Node.js | `node:node-feature-development` |
-| Python | `python:python-developer` |
+| Python | `python:python-feature-development` |
 | Fullstack | Backend agent + Frontend agent (one per story layer) |
 
 For fullstack projects, stories marked `[Backend]` or `[Frontend]` in their layers table go to the corresponding agent. Stories that span both layers are split into two parallel sub-tasks.
@@ -160,7 +165,7 @@ Not run yet.
 
 Enablers are P0 infrastructure prerequisites. Run them **sequentially** in dependency order — an enabler that blocks others must complete before those can start.
 
-Derive the stack folder from the agent's temp directory: `.java-dev` → `java`, `.node-dev` → `node`, `.react-dev` → `react`, `.python-dev` → `python`.
+Derive the stack folder from the agent's temp directory: `.java-dev` → `java`, `.node-dev` → `node`, `.react-dev` → `react`, `.nextjs-dev` → `nextjs`, `.python-dev` → `python`.
 
 > **Important:** Before spawning each agent, replace `<date>-<feature-name>` with the actual feature folder name and `<Feature Name>` with the actual feature title extracted in Step 0.
 
@@ -189,7 +194,8 @@ Agent:
     ## Artifact destination override
     At the Completion phase (Move artifacts step), move all generated files to:
       .specs/features/<date>-<feature-name>/artifacts/<stack>/
-    where <stack> is: java (for .java-dev), node (for .node-dev), react (for .react-dev).
+    where <stack> is: java (for .java-dev), node (for .node-dev), react (for .react-dev),
+    nextjs (for .nextjs-dev), python (for .python-dev).
     Example: .specs/features/<date>-<feature-name>/artifacts/java/
     Create the directory if it does not exist. Do NOT move to docs/features/.
     Files to move: the standard phase outputs of your skill
@@ -216,7 +222,7 @@ Execute one tier at a time. Within each tier, spawn stories in parallel **only w
 
 > Apply the patterns from the `parallel-feature-development` skill: one owner per file, define interface contracts before spawning, prefer vertical slices for independent stories.
 
-Derive the stack folder from the agent's temp directory: `.java-dev` → `java`, `.node-dev` → `node`, `.react-dev` → `react`.
+Derive the stack folder from the agent's temp directory: `.java-dev` → `java`, `.node-dev` → `node`, `.react-dev` → `react`, `.nextjs-dev` → `nextjs`, `.python-dev` → `python`.
 
 For each story, spawn an agent:
 
@@ -247,7 +253,8 @@ Agent:
     ## Artifact destination override
     At the Completion phase (Move artifacts step), move all generated files to:
       .specs/features/<date>-<feature-name>/artifacts/<stack>/
-    where <stack> is: java (for .java-dev), node (for .node-dev), react (for .react-dev).
+    where <stack> is: java (for .java-dev), node (for .node-dev), react (for .react-dev),
+    nextjs (for .nextjs-dev), python (for .python-dev).
     Example: .specs/features/<date>-<feature-name>/artifacts/java/
     Create the directory if it does not exist. Do NOT move to docs/features/.
     Files to move: the standard phase outputs of your skill
@@ -293,12 +300,13 @@ Run these checks in order:
 Check for leftover temp directories (agents that failed before their Completion phase or ignored the override):
 
 ```bash
-for tmpdir in .java-dev .node-dev .react-dev .python-dev; do
+for tmpdir in .java-dev .node-dev .react-dev .nextjs-dev .python-dev; do
   if [ -d "$tmpdir" ]; then
     case "$tmpdir" in
       .java-dev)   stack="java" ;;
       .node-dev)   stack="node" ;;
       .react-dev)  stack="react" ;;
+      .nextjs-dev) stack="nextjs" ;;
       .python-dev) stack="python" ;;
     esac
     dest=".specs/features/<date>-<feature-name>/artifacts/$stack"
