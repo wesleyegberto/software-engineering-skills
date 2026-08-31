@@ -311,8 +311,6 @@ For each enabler:
 
 ```
 ## Enabler N: <Title>
-**Priority:** P0 | P1 | P2
-**Estimate:** 1 | 2 | 3 | 5 | 8 pts
 **Blocks:** <Story N, Story M, ...>
 
 ### What it does
@@ -342,22 +340,9 @@ Decompose the PRD into **user stories**. Each story must be a thin vertical slic
 - **I**ndependent — can be developed and delivered without depending on another story
 - **N**egotiable — scope can be adjusted
 - **V**aluable — delivers visible value to the user
-- **E**stimable — can be estimated in story points
+- **E**stimable — scope and effort are clear enough to plan and execute
 - **S**mall — completable within a sprint
 - **T**estable — has clear, verifiable acceptance criteria
-
-### Priority scale:
-- **P0** — Critical path that must be ship in the feature
-- **P1** — Core functionality, high value
-- **P2** — Important but not blocking
-- **P3** — Nice to have
-
-### Story point scale (Fibonacci):
-- **1** — trivial change, < 4h
-- **2** — small, < 1 day
-- **3** — medium, 1–2 days
-- **5** — large, 3–5 days
-- **8** — complex, needs breakdown consideration
 
 ### For each user story:
 
@@ -365,8 +350,6 @@ Decompose the PRD into **user stories**. Each story must be a thin vertical slic
 ## Story N: <Title>
 **PRD reference:** <which PRD user story this implements>
 **Description:** As a <actor>, I want <feature>, so that <benefit>
-**Priority:** P0 | P1 | P2 | P3
-**Estimate:** 1 | 2 | 3 | 5 | 8 pts
 **Depends on:** <Enabler N, Story M — or "none">
 **Blocks:** <Story M — or "none">
 
@@ -409,17 +392,16 @@ Before committing, the user must manually verify:
 
 Present a summary table of the full breakdown:
 
-| # | Type | Title | Priority | Estimate | Depends on |
-|---|------|-------|----------|----------|------------|
-| E1 | Enabler | ... | P0 | 3 pts | — |
-| S1 | Story | ... | P1 | 5 pts | E1 |
-| S2 | Story | ... | P1 | 3 pts | S1 |
+| # | Type | Title | Depends on |
+|---|------|-------|------------|
+| E1 | Enabler | ... | — |
+| S1 | Story | ... | E1 |
+| S2 | Story | ... | S1 |
 
 Ask:
 - Does the granularity feel right? (too coarse / too fine)
 - Should any stories be merged or split further?
 - Is the dependency ordering correct?
-- Are priorities aligned with what must ship first?
 
 Iterate until the user approves.
 

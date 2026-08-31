@@ -67,8 +67,8 @@ When multiple stories of the same stack run sequentially, each agent overwrites 
    > "Found these implementation plans. Which one should I implement?"
 3. Read the selected `plan.md` in full. Extract:
    - Feature name and spec folder path (`<date>-<feature-name>`)
-   - Technical enablers (title, priority, tasks, acceptance criteria, dependencies)
-   - User stories (title, priority, tasks, acceptance criteria, "Depends on" field)
+   - Technical enablers (title, tasks, acceptance criteria, dependencies)
+   - User stories (title, tasks, acceptance criteria, "Depends on" field)
 4. If no plan is found, ask:
    > "No plan found in `.specs/features/`. Would you like to create one with `/workflow-prd-to-plan` first?"
 5. Check for an existing `implementation-status.md` in the feature folder. If found, read it and inform the user:
@@ -146,14 +146,14 @@ Create `.specs/features/<date>-<feature-name>/implementation-status.md`:
 **Stack:** <detected stacks>
 
 ## Technical Enablers
-| # | Title | Priority | Status | Artifacts |
-|---|-------|----------|--------|-----------|
-| E1 | <title> | P0 | ⏳ Pending | — |
+| # | Title | Status | Artifacts |
+|---|-------|--------|-----------|
+| E1 | <title> | ⏳ Pending | — |
 
 ## User Stories
-| # | Title | Priority | Depends On | Status | Artifacts |
-|---|-------|----------|------------|--------|-----------|
-| S1 | <title> | P1 | E1 | ⏳ Pending | — |
+| # | Title | Depends On | Status | Artifacts |
+|---|-------|------------|--------|-----------|
+| S1 | <title> | E1 | ⏳ Pending | — |
 
 ## Test Results
 Not run yet.
@@ -163,7 +163,7 @@ Not run yet.
 
 ## Step 4 — Execute Technical Enablers (Sequential)
 
-Enablers are P0 infrastructure prerequisites. Run them **sequentially** in dependency order — an enabler that blocks others must complete before those can start.
+Enablers are infrastructure prerequisites. Run them **sequentially** in dependency order — an enabler that blocks others must complete before those can start.
 
 Derive the stack folder from the agent's temp directory: `.java-dev` → `java`, `.node-dev` → `node`, `.react-dev` → `react`, `.nextjs-dev` → `nextjs`, `.python-dev` → `python`.
 
