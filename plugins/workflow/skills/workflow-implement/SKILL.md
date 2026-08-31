@@ -205,6 +205,7 @@ Agent:
 
 After each enabler completes:
 - Update `implementation-status.md`: mark ✅ Done with artifact path, or ❌ Failed + reason.
+- Call `TaskStop` with `task_id` set to the agentId returned by that agent's spawn call, once its result and artifacts have been collected. An agent stays addressable/running in the background until explicitly stopped — skipping this leaves it idle after the implementation is done.
 - If an enabler fails, stop immediately and report the blocker to the user. Do not proceed to stories until the blocker is resolved.
 
 ---
@@ -264,6 +265,7 @@ Agent:
 
 After each tier completes:
 - Update `implementation-status.md` for each story: ✅ Done with artifact path / ❌ Failed / ⚠️ Partial + notes.
+- For every story agent in the tier, call `TaskStop` with `task_id` set to that agent's returned agentId, once its result and artifacts have been collected — do this for each agent in the tier, not just one. An agent stays addressable/running in the background until explicitly stopped — skipping this leaves it idle after the implementation is done.
 - If any story failed, report to the user and ask: continue with remaining tiers or pause to fix?
 
 ---
@@ -367,6 +369,10 @@ Handle each option:
 - **Option 3:** Call `ExitWorktree action: "keep"`. Inform the user of the branch and worktree path.
 
 If worktree mode was NOT active, skip this section.
+
+### Agent Cleanup Safety Net
+
+Before confirming completion to the user, check whether any enabler/story agent was never stopped (e.g. a failed enabler/story where the user paused before reaching Step 4/5's per-agent `TaskStop` call). Call `TaskStop` for each of those now, using their returned agentId. Every spawned agent must be stopped by the time this skill finishes — none should be left idle in the background.
 
 ---
 
