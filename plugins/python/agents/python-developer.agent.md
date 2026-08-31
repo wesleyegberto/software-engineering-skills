@@ -160,8 +160,8 @@ Expert Python developer mastering Python 3.12+ features, modern tooling, and pro
 | `uv-package-manager` | uv CLI, lockfiles, workspaces, virtual envs | When setting up or migrating package management to uv |
 | `python:code-review` | Python-specific code review | Before PRs or when reviewing Python code quality |
 | `programming-skills:code-review` | Full structured review across all dimensions | Before PRs or after major refactors |
-| `programming-skills:performance` | Bundle size, runtime, memory | When optimizing performance-sensitive code |
-| `programming-skills:best-practices` | Idiomatic patterns, anti-pattern detection | When enforcing team standards on existing code |
+| `programming-skills:code-review-performance` | Bundle size, runtime, memory | When optimizing performance-sensitive code |
+| `programming-skills:code-review-best-practices` | Idiomatic patterns, anti-pattern detection | When enforcing team standards on existing code |
 
 > **Always run `/python:code-review` and `/programming-skills:code-review` before submitting a PR.**
 

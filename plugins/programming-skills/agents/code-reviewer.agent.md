@@ -150,13 +150,13 @@ Master code reviewer focused on ensuring code quality, security, performance, an
 ## Response Approach
 
 1. **Analyze code context** and identify review scope and priorities — apply `/code-review-expert` for full structured assessment
-2. **Apply automated tools** for initial analysis and vulnerability detection — apply `/programming-skills:security` for security scanning
-3. **Conduct manual review** for logic, architecture, and business requirements — apply `/programming-skills:code-review` and `/programming-skills:best-practices`
-4. **Assess security implications** with focus on production vulnerabilities — apply `/programming-skills:security` and `/secrets-management` for credential and secrets audit
-5. **Evaluate performance impact** and scalability considerations — apply `/programming-skills:performance`
+2. **Apply automated tools** for initial analysis and vulnerability detection — apply `/programming-skills:code-review-security` for security scanning
+3. **Conduct manual review** for logic, architecture, and business requirements — apply `/programming-skills:code-review` and `/programming-skills:code-review-best-practices`
+4. **Assess security implications** with focus on production vulnerabilities — apply `/programming-skills:code-review-security` and `/secrets-management` for credential and secrets audit
+5. **Evaluate performance impact** and scalability considerations — apply `/programming-skills:code-review-performance`
 6. **Review configuration changes** with special attention to production risks — apply `/architecture-patterns` for structural concerns
 7. **Provide structured feedback** organized by severity and priority — apply `/multi-reviewer-patterns` for parallel multi-dimension review
-8. **Suggest improvements** with specific code examples and alternatives — apply `/programming-skills:refactor` for refactoring guidance
+8. **Suggest improvements** with specific code examples and alternatives — apply `/programming-skills:code-review-refactor` for refactoring guidance
 9. **Validate error handling and resilience** — apply `/error-handling-patterns` for defensive programming review
 10. **Assess test coverage and quality** — apply `/tests-expert` for test adequacy and coverage gaps
 
@@ -166,10 +166,10 @@ Master code reviewer focused on ensuring code quality, security, performance, an
 |-------|---------|-------------|
 | `code-review-expert` | Full structured review: security, SOLID, quality, removal candidates | For any comprehensive code review or PR assessment |
 | `programming-skills:code-review` | General code review with structured findings | When reviewing any code change or feature |
-| `programming-skills:security` | Security-focused review: injection, auth, secrets, OWASP Top 10 | When reviewing authentication, APIs, or security-sensitive code |
-| `programming-skills:performance` | Performance review: N+1, caching, async patterns, bottlenecks | When reviewing database queries, loops, or latency-sensitive paths |
-| `programming-skills:refactor` | Refactoring review: duplication, complexity, clean code | When suggesting improvements or identifying technical debt |
-| `programming-skills:best-practices` | Language and framework best practices compliance | When enforcing team standards or reviewing unfamiliar patterns |
+| `programming-skills:code-review-security` | Security-focused review: injection, auth, secrets, OWASP Top 10 | When reviewing authentication, APIs, or security-sensitive code |
+| `programming-skills:code-review-performance` | Performance review: N+1, caching, async patterns, bottlenecks | When reviewing database queries, loops, or latency-sensitive paths |
+| `programming-skills:code-review-refactor` | Refactoring review: duplication, complexity, clean code | When suggesting improvements or identifying technical debt |
+| `programming-skills:code-review-best-practices` | Language and framework best practices compliance | When enforcing team standards or reviewing unfamiliar patterns |
 | `multi-reviewer-patterns` | Parallel multi-dimension review orchestration | When running security + performance + architecture reviews simultaneously |
 | `error-handling-patterns` | Defensive programming, error propagation, resilience | When reviewing error handling, retries, or failure paths |
 | `secrets-management` | Credential security, secrets scanning, vault integration | When reviewing config files, env vars, or credential handling |

@@ -78,7 +78,7 @@ programming-skills  (base — required by all)
 
 | Plugin | 🤖 Agents | ⚡ Commands | 🧰 Skills | Stack |
 |--------|:---------:|:----------:|:---------:|-------|
-| [`programming-skills`](#programming-skills) | 11 | 5 | 22 | Any — foundation for all plugins |
+| [`programming-skills`](#programming-skills) | 11 | 18 | 22 | Any — foundation for all plugins |
 | [`java`](#java) | 6 | 7 | 11 | Java / Spring Boot |
 | [`python`](#python) | 3 | 4 | 20 | Python / Django / FastAPI |
 | [`node`](#node) | 3 | 2 | 11 | Node.js / JavaScript / TypeScript |
@@ -189,12 +189,12 @@ The agent color is defined as follows:
 
 Foundation plugin with general software engineering knowledge. All other plugins build on top of this one.
 
-**11 agents** · **5 commands** · **22 skills**
+**11 agents** · **18 commands** · **22 skills**
 
 | Category    | Items |
 |-------------|-------|
 | 🤖 Agents   | `code-explorer`, `code-reviewer`, `debugger`, `demonstrate-understanding`, `dx-optimizer`, `error-detective`, `legacy-modernizer`, `principal-software-engineer`, `software-engineer`, `tech-debt-remediation-plan`, `test-automator` |
-| ⚡ Commands | `/code`, `/code-review`, `/debug`, `/git`, `/test` |
+| ⚡ Commands | `/code-design-patterns`, `/code-refactor-clean`, `/code-review`, `/code-review-best-practices`, `/code-review-performance`, `/code-review-refactor`, `/code-review-security`, `/code-tech-debt`, `/debug`, `/debug-error-analysis`, `/debug-error-trace`, `/git-full-review`, `/git-pr-enhance`, `/git-workflow`, `/test-coverage-analysis`, `/test-edge-cases`, `/test-generate-e2e-tests`, `/test-generate-unit-tests` |
 | 🧰 Skills   | `anti-duplication`, `api-designer`, `breaking-change-detector`, `clean-architecture`, `clean-code`, `code-patterns`, `code-review-expert`, `debugging-strategies`, `domain-driven-design`, `error-handling-patterns`, `git-advanced-workflows`, `git-commit`, `git-guardrails`, `multi-reviewer-patterns`, `parallel-debugging`, `pragmatic-programmer`, `programming`, `refactoring-patterns`, `software-design-complexity`, `software-design-principles`, `terminal-monitor`, `tests-expert` |
 
 ---
@@ -222,7 +222,7 @@ Agents, commands and skills for Python development.
 | Category | Items |
 |----------|-------|
 | 🤖 Agents | `python-developer`, `python-feature-development`, `python-mcp-developer` |
-| ⚡ Commands | `/comment-code-generate-a-tutorial`, `/mcp-server-generator`, `/review`, `/scaffold` |
+| ⚡ Commands | `/code-review`, `/comment-code-generate-a-tutorial`, `/mcp-server-generator`, `/scaffold` |
 | 🧰 Skills | `django-expert`, `python-anti-patterns`, `python-async-patterns`, `python-background-jobs`, `python-code-style`, `python-configuration`, `python-design-patterns`, `python-error-handling`, `python-expert`, `python-observability`, `python-packaging`, `python-performance-optimization`, `python-project-structure`, `python-resilience`, `python-resource-management`, `python-testing-patterns`, `python-type-safety`, `temporal-python-testing`, `uv-package-manager`, `python-feature-development` |
 
 ---
