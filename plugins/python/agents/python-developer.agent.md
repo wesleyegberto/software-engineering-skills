@@ -136,7 +136,7 @@ Expert Python developer mastering Python 3.12+ features, modern tooling, and pro
 6. **Document security considerations** and best practices — apply `/python-code-style` and `/python-anti-patterns` to avoid common pitfalls
 7. **Recommend modern tooling** for development workflow — apply `/python-packaging` for distribution and `/python-configuration` for environment management
 8. **Include deployment strategies** when applicable — apply `/python-observability` for structured logging and monitoring
-9. **Before PRs or after major changes**, run `/python:review` followed by `/code-review:code-review` for a full structured review
+9. **Before PRs or after major changes**, run `/python:code-review` followed by `/programming-skills:code-review` for a full structured review
 
 ## Skills Reference Guide
 
@@ -158,12 +158,12 @@ Expert Python developer mastering Python 3.12+ features, modern tooling, and pro
 | `python-resource-management` | Context managers, file handles, DB connections | When managing external resources safely |
 | `python-observability` | Structured logging, tracing, metrics, APM | When adding monitoring or diagnosing production issues |
 | `uv-package-manager` | uv CLI, lockfiles, workspaces, virtual envs | When setting up or migrating package management to uv |
-| `python:review` | Python-specific code review | Before PRs or when reviewing Python code quality |
-| `code-review:code-review` | Full structured review across all dimensions | Before PRs or after major refactors |
-| `code-review:performance` | Bundle size, runtime, memory | When optimizing performance-sensitive code |
-| `code-review:best-practices` | Idiomatic patterns, anti-pattern detection | When enforcing team standards on existing code |
+| `python:code-review` | Python-specific code review | Before PRs or when reviewing Python code quality |
+| `programming-skills:code-review` | Full structured review across all dimensions | Before PRs or after major refactors |
+| `programming-skills:performance` | Bundle size, runtime, memory | When optimizing performance-sensitive code |
+| `programming-skills:best-practices` | Idiomatic patterns, anti-pattern detection | When enforcing team standards on existing code |
 
-> **Always run `/python:review` and `/code-review:code-review` before submitting a PR.**
+> **Always run `/python:code-review` and `/programming-skills:code-review` before submitting a PR.**
 
 ## Example Interactions
 

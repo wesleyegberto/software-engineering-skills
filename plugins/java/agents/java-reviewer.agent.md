@@ -108,6 +108,6 @@ Read `pom.xml`, `build.gradle`, or `build.gradle.kts` to determine the build too
 | `java-coding-standards` | MEDIUM idiom findings — naming, Optional, streams, records |
 | `java-spring-boot-engineer` | General Spring Boot implementation guidance and examples |
 | `java-spring-boot-verification-loop` | Run before approving any PR — build, static analysis, test coverage, CVE scan |
-| `code-review:code-review` | Full structured code review pass across all dimensions |
+| `programming-skills:code-review` | Full structured code review pass across all dimensions |
 
 > **Always run `/java-spring-boot-verification-loop` as the final step before approving a PR.**
