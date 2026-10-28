@@ -1,201 +1,158 @@
 ---
 name: workflow-create-prd
-description: Create a PRD through user interview, codebase exploration, and module design, then submit as a GitHub issue. Use when user wants to write a PRD, create a product requirements document, or plan a new feature.
+description: Create a PRD from a spec (or from an idea, Jira issue, file or pasted content) through codebase analysis, a gap-driven interview and module design. Saves spec.md, codebase-analysis.md and prd.md in the feature folder. Use when user wants to write a PRD, create a product requirements document, or plan a new feature.
 metadata:
   scope: workflow
   author: Wesley Egberto
-  version: "1.0.0"
+  version: "1.2.0"
 ---
 
-This skill will be invoked when the user wants to create a PRD. You may skip steps if you don't consider them necessary.
+# Workflow: Create PRD
 
-## Step 0 — Context Check
+You produce a PRD that is grounded in the real codebase, by completing `spec.md` and asking only about what is still open.
 
-Before anything else, determine how the user wants to start:
+Steps are sequential, but each one can be shortened by size (see Step 0). Never skip Step 2 (codebase analysis) when the feature touches an existing codebase.
 
-1. Check if any exploration files exist under `.specs/features/` (use Glob to look for `.specs/features/*/exploration.md`).
+## Step 0 — Context, source and size
 
-2. If exploration files are found, present the list of feature folders and ask:
-   > "I found previous idea exploration files in `.specs/features/`. Would you like to use one of them as the basis for this PRD, or start fresh with a new idea?"
+1. **Folder argument.** If the request names a folder under `.specs/features/` (exact name, unique fragment or Jira key, e.g. `/workflow-create-prd 2026-10-27-export-orders`), use it directly: check that it exists and has `spec.md` (or legacy `exploration.md`), then skip the listing and the question below. If the fragment matches several folders, list only those. If the folder is missing or has no spec, say so and continue with the next item.
+2. **Find existing material** (no folder argument). If the conversation just worked on a folder, propose it as the default in one line. Otherwise use Glob on `.specs/features/*/spec.md` (also accept legacy `exploration.md` / `01-requirements.md` in old folders).
+   - If found, list the folders and ask which one to use or whether to start fresh. When one is chosen, reuse **the same folder** for every output; do not create a new dated folder. A legacy `exploration.md` + `01-requirements.md` is read as the spec; migrate its content to `spec.md` on the first write.
+   - If none is found, or the user wants a fresh start, go to the next item.
+3. **Source.** If the user mentioned a Jira issue, a file or pasted content (or there is no material and none was given), invoke `/workflow-intake`. It returns a pre-filled `spec.md` and the list of partial/missing items. If the user prefers to describe the idea directly, ask for the description (one question) and offer `/workflow-explore-idea` if the idea is still raw.
+4. **Size triage.** Classify using the size rubric in `conventions.md` (find it with Glob `**/workflow-intake/references/conventions.md`) and tell the user in one line. For XS/S offer `/workflow-quick-fix` (the user decides). For M, use the lean PRD (Step 4); for L/XL, the full flow.
+5. Folder: `.specs/features/<YYYY-MM-DD>-<kebab-case-feature-name>/` unless already resolved.
 
-   - **If the user picks one:** Read `.specs/features/<date>-<feature-name>/exploration.md` and use its content to pre-fill the context. Reuse the **same folder** (`<date>-<feature-name>`) for all outputs in this skill — do NOT create a new dated folder. Skip to Step 2 (codebase exploration) — do not re-interview about things already captured.
-   - **If the user wants to start fresh:** Ask for a full description of the idea, then offer to run `/workflow-explore-idea` first to develop it further before creating the PRD. If they prefer to proceed directly, continue to Step 1.
+## Step 1 — Codebase analysis (before the interview)
 
-3. If no exploration files are found, ask:
-   > "Would you like to start by exploring the idea together with `/workflow-explore-idea`, or describe your idea directly so we can create the PRD?"
+Skip if `codebase-analysis.md` already exists in the folder and is recent; read it instead.
 
-   - **If they want to explore first:** Invoke `/workflow-explore-idea`.
-   - **If they want to proceed directly:** Continue to Step 1 and derive the spec folder name using today's date: `.specs/features/<YYYY-MM-DD>-<kebab-case-feature-name>/`.
+Explore the repo so the interview starts informed.
 
----
+**Inline or subagents (objective rule).** Explore inline with Glob, Read and Bash by default. Spawn `programming-skills:code-explorer` subagents, one per layer and in parallel, **only** if the size is L/XL **or** the feature touches 2 or more layers (e.g. backend + frontend, service + migration + consumer). Give each subagent the stack checklist file of its layer (item 2 below) and the paths of `spec.md` and `source.md` (not pasted content), and ask for a short structured section that you consolidate into `codebase-analysis.md`. `/workflow-prd-to-plan` follows the same rule when it fills gaps.
 
-## Step 1 — Requirements Gathering
+1. **Project docs first.** If `docs/project/index.md` exists, read it and open only the documents relevant to the feature (projects without an index: list `docs/project/*.md`). Read `docs/business/index.md` the same way when the feature involves business rules, and scan the file names in `.specs/fixes/` for fixes in the same area. Use what they say instead of rediscovering it, and flag a document whose "Last updated" looks old. If there are no docs, use the fallback: dependency files for the stack, existing migrations for the data model, existing routes for API patterns.
+2. **Stack checklist.** Detect the stack and read its file from `references/stacks/` (in this skill's folder). Cover those points for the parts of the code the feature touches.
 
-Gather requirements through interactive Q&A using `AskUserQuestion`. Ask **ONE question at a time** — do NOT dump all questions at once.
+| Detected stack | File |
+|----------------|------|
+| Java / Spring Boot | `java-spring-boot.md` |
+| NestJS, Node.js | `node-nestjs.md` |
+| Python | `python.md` |
+| React (SPA) | `react.md` |
+| Next.js | `nextjs.md` |
 
-You SHOULD:
+Read **only** the file of the detected stack (fullstack: the backend file and the frontend file), never the others.
 
-- Ask the user for a long, detailed description of the problem they want to solve and any potential ideas for solutions.
-- Explore the repo to verify their assertions and understand the current state of the codebase.
-- Interview the user relentlessly about every aspect of this plan until you reach a shared understanding.
+Also cover, as relevant to the feature:
 
+1. **Tech stack** — languages, frameworks, libraries (`package.json`, `pom.xml`, `pyproject.toml`, ...).
+2. **Existing patterns** — similar features or modules to reuse (list 5 to 15 reuse opportunities when they exist; reuse over rebuild).
+3. **Data model** — entities, schemas or tables involved.
+4. **Interfaces** — how existing endpoints, screens, jobs or commands are structured, depending on the delivery type.
+5. **Testing patterns** — frameworks and conventions in use.
+6. **Impact map** — modules likely to be created or modified, with a one-line reason each.
 
-**Questions to ask (in order):**
+Save to `.specs/features/<folder>/codebase-analysis.md` (short, structured, no code dumps). `/workflow-prd-to-plan` reuses it and only fills gaps.
 
-1. **Feature description**: "Describe the feature to be built. What is its purpose, and which business domain does it belong to?"
-2. **API contract**: "Describe the API surface needed: HTTP methods, endpoint paths, request/response payloads. If there's an existing API spec (OpenAPI, Swagger), share it."
-3. **Acceptance criteria**: "What are the key acceptance criteria? When is this feature 'done'?"
-4. **Data and persistence**: "What data needs to be persisted? Are there new entities, or does this extend existing ones? Share the relevant schema or entity relationships if available."
-5. **Integrations**: "Does this feature call external services, message queues, or other microservices? If so, describe the integration contracts."
-6. **Non-functional requirements**: "Any NFRs to consider? (e.g., latency SLA, throughput, security rules, multi-tenancy, audit logging, transaction boundaries)"
-7. **Out of scope**: "What is explicitly OUT of scope for this feature?"
+## Step 2 — Complete the spec (gap-driven)
 
-After gathering all answers, save the requirements to `.specs/features/<date>-<feature-name>/01-requirements.md` (use the folder resolved in Step 0):
+Open `spec.md` (from exploration or intake; if none exists, create it from `spec-template.md`, found with Glob `**/workflow-intake/references/spec-template.md`). Ask only about sections that are empty or partial **and apply to this delivery type**. Use the codebase analysis to answer or sharpen questions; if the code contradicts an assumption, say so.
+
+| Section | Applies when | Question |
+|---------|--------------|----------|
+| Problem / users / solution / scope | not yet covered | what is the purpose, for whom, what is in and out |
+| API Contract | the feature exposes or changes an API | endpoints, methods, payloads; existing OpenAPI to share |
+| Data and Persistence | new or changed data | new entities or extensions, schema |
+| Integrations | calls external services, queues, other services | integration contracts |
+| Non-Functional Requirements | relevant to the feature | latency, throughput, security, multi-tenancy, audit, transactions |
+| Acceptance Criteria | not yet covered | when is it done |
+| UI / UX | the feature has a user interface | screens, states, references |
+
+How to ask:
+- `AskUserQuestion`; group **independent** questions in one call (up to 4); one at a time only when an answer changes the next.
+- Do not repeat anything already answered by the spec, the source or the code.
+- For a delivery with no API (UI-only, job, CLI, refactor), skip the API section instead of asking it.
+
+Then a short deep-dive, only if needed: conflicting assumptions (code vs requirement), underspecified areas, edge cases (invalid input, empty states, authorization), integration gaps.
+
+Update `spec.md` in place and set `status: specified`.
+
+## Step 3 — Module design
+
+Sketch the main modules to build or modify. Look for deep modules: those that hide a lot of functionality behind a simple, stable, testable interface. Confirm with the user (one question) that the modules match their expectations and which ones need tests.
+
+## Step 4 — Write the PRD
+
+Save to `.specs/features/<folder>/prd.md`, using the template below, with this frontmatter. Right after it, the document starts with the title `# PRD: <Feature Name>` (same name as `title`):
 
 ```markdown
-# Requirements: $FEATURE
-
-## Feature Description
-
-[From Q1]
-
-## API Contract
-
-[From Q2 — endpoints, methods, request/response shapes]
-
-## Acceptance Criteria
-
-- [ ] [Criterion 1]
-- [ ] [Criterion 2]
-
-## Data and Persistence
-
-[From Q4 — entities, relationships, schema changes]
-
-## Integrations
-
-[From Q5 — external services, queues, other microservices]
-
-## Non-Functional Requirements
-
-[From Q6 — latency, security, transactions, audit]
-
-## Out of Scope
-
-[From Q7]
+---
+title: <Feature Name>
+date: <YYYY-MM-DD>
+status: draft
+size: <S | M | L>
+source: <jira:KEY | file path | pasted | none>
+spec: spec.md
+---
 ```
 
----
+Rules to keep the PRD light:
+- **Each fact lives in one file.** Problem detail, API contract, data, NFRs and out of scope are owned by `spec.md`; in the PRD write a 1 to 3 line summary and link to it. Do not copy.
+- The PRD references `spec.md` and, when it exists, `source.md`. It does not reference `codebase-analysis.md` or `architecture.md` (they come after the PRD).
+- Size M: omit "Further Notes" and keep "User Stories" to a short list.
+- Do not include code file paths or code snippets; they go stale fast. Links to the other `.specs/` documents in the same folder are fine.
 
-## Step 2 — Codebase Exploration
+After saving, ask:
 
-Explore the repo to verify the user's assertions and understand the current state of the codebase relevant to this feature. Use Glob, Read, and Bash to analyze the project.
+> "PRD saved at `.specs/features/<folder>/prd.md`. Review it and tell me what to adjust. When ready, run `/workflow-prd-to-plan <folder>` (or say 'plan this feature')."
 
-Focus on:
-1. **Tech stack** — identify the main languages, frameworks, and libraries in use (`package.json`, `pom.xml`, `pyproject.toml`, etc.)
-2. **Existing patterns** — find similar features or modules already implemented that serve as reference or can be reused
-3. **Data model** — identify entities, schemas, or tables relevant to the feature
-4. **API patterns** — understand how existing endpoints are structured and what conventions to follow
-5. **Impact map** — list files, modules, or services likely to be created or modified
-
-Keep findings in context for use in Steps 3 and 4.
-
----
-
-## Step 3 — Deep-Dive Interview
-
-With the requirements doc and codebase findings as anchors, resolve any remaining ambiguities before writing the PRD. Ask **one question at a time**. Focus on:
-
-1. **Conflicting assumptions** — any requirement the codebase contradicts (e.g., an endpoint that already exists with different behavior)
-2. **Underspecified areas** — parts of the feature where the implementation approach is unclear
-3. **Edge cases** — behaviors for invalid input, empty states, authorization failures
-4. **Integration gaps** — external services or dependencies mentioned in requirements but not yet clarified
-
-Only ask questions not already answered by the requirements doc or codebase exploration.
-
----
-
-## Step 4 — Module Design
-
-Sketch out the major modules you will need to build or modify to complete the implementation. Actively look for opportunities to extract deep modules that can be tested in isolation.
-
-A deep module (as opposed to a shallow module) is one which encapsulates a lot of functionality in a simple, testable interface which rarely changes.
-
-Check with the user that these modules match their expectations. Check with the user which modules they want tests written for.
-
-Once you have a complete understanding of the problem and solution, use the template below to write the PRD.
-
-Save the PRD to a file using the Write tool.
-
-**File path:** `.specs/features/<date>-<feature-name>/prd.md` (same folder resolved in Step 0).
-
-   The file content should be the full PRD produced from the template below, with a frontmatter header:
-
-   ```markdown
-   ---
-   title: <Feature Name>
-   date: <YYYY-MM-DD>
-   status: Draft
-   exploration: <relative path to exploration file, or "none">
-   ---
-   ```
-
-After saving, confirm to the user and ask what they want to do next:
-
-> "PRD saved at `.specs/features/<date>-<feature-name>/prd.md`. Ready to move to implementation planning? Invoke `/workflow-prd-to-plan` (or say 'plan this feature') when you'd like to proceed."
-
-**This workflow ends here.** Do NOT invoke `/workflow-prd-to-plan` or any implementation agent. Wait for the user to explicitly request the next step.
+**This workflow ends here.** Do NOT invoke `/workflow-prd-to-plan` or any implementation agent. Wait for the user.
 
 <prd-template>
 
+# PRD: <Feature Name>
+
+## Related Documents
+
+- Detailed requirements: [spec.md](spec.md)
+- Original source: [source.md](source.md) (only if it exists)
+
 ## Problem Statement
 
-The problem that the user is facing, from the user's perspective.
+The problem the user faces, from the user's perspective (1 to 3 lines; detail in the spec).
 
 ## Solution
 
-The solution to the problem, from the user's perspective.
+The solution, from the user's perspective (1 to 3 lines; detail in the spec).
 
 ## User Stories
 
-A LONG, numbered list of user stories. Each user story should be in the format of:
+A numbered list of user stories at capability level, one line each. Cover every capability of the feature; `/workflow-prd-to-plan` breaks them into implementable stories. Format:
 
-1. As an <actor>, I want a <feature>, so that <benefit>
-
-<user-story-example>
-1. As a mobile bank customer, I want to see balance on my accounts, so that I can make better informed decisions about my spending
-</user-story-example>
-
-This list of user stories should be extremely extensive and cover all aspects of the feature.
+1. As an <actor>, I want <capability>, so that <benefit>
 
 ## Implementation Decisions
 
-A list of implementation decisions that were made. This can include:
-
-- The modules that will be built/modified
-- The interfaces of those modules that will be modified
+- The modules to build or modify, and their interfaces
 - Technical clarifications from the developer
 - Architectural decisions
 - Schema changes
-- API contracts
+- API contracts (summary; full contract in the spec)
 - Specific interactions
-
-Do NOT include specific file paths or code snippets. They may end up being outdated very quickly.
 
 ## Testing Decisions
 
-A list of testing decisions that were made. Include:
-
-- A description of what makes a good test (only test external behavior, not implementation details)
+- What makes a good test (external behavior, not implementation details)
 - Which modules will be tested
-- Prior art for the tests (i.e. similar types of tests in the codebase)
+- Prior art for tests in the codebase
 
 ## Out of Scope
 
-A description of the things that are out of scope for this PRD.
+Summary (1 to 3 lines; full list in the spec).
 
 ## Further Notes
 
-Any further notes about the feature.
+Only when relevant (omit for size M).
 
 </prd-template>
