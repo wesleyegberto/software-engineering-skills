@@ -4,7 +4,7 @@ description: Orchestrate end-to-end Next.js feature development from idea or pla
 license: MIT
 metadata:
   author: Wesley Egberto
-  version: "1.0.0"
+  version: "1.1.0"
   domain: frontend
   triggers: Next.js, App Router, Server Components, Server Actions, feature, implement, build, develop, plan, component, page, route, UI, screen, interface, frontend
   role: orchestrator
@@ -62,6 +62,19 @@ use skill `programming-skills:terminal-monitor` — handles detection (tmux / iT
 | 3 – Next.js Developer | `subagent` | `▲ Next.js Developer` | `▲ nextjs` | `.nextjs-dev/03-implementation.md` |
 | 4a – Test Automator | `subagent` | `🧪 Test Automator` | `🧪 tests` | `.nextjs-dev/04-quality.md` |
 | 4b – Code Reviewer | `subagent` | `🔎 Code Reviewer` | `🔎 reviewer` | `.nextjs-dev/04-quality.md` |
+
+---
+
+## Workflow mode (pre-supplied context)
+
+If the prompt that invoked this skill contains a section named **"Pre-supplied context (workflow mode)"** (sent by `/workflow-implement`), the requirements, codebase analysis and architecture were already produced and approved by the workflow plugin (`spec.md`, `codebase-analysis.md`, `plan.md` and, for large features, `architecture.md`). In that case this section **overrides** the rules below that forbid skipping steps:
+
+1. Do **not** interview the user and skip Phase 1 and PHASE CHECKPOINT 1.
+2. Read the files listed in the prompt. Do not copy them: write one-line pointers to them in the `.nextjs-dev/` phase files that later steps expect, and set `state.json` to the implementation step. When a later step says to insert the full contents of one of those phase files into a subagent prompt, give the subagent the **path** of the supplied file instead and tell it to read that file first (requirements: `spec.md` and the story in `plan.md`; codebase analysis: `codebase-analysis.md`; architecture: `architecture.md`, or the "Architectural Decisions" section of `plan.md` when there is no `architecture.md`).
+3. Continue at **Phase 2** (implementation), then run the quality, review and delivery phases and their checkpoints exactly as written.
+4. If a required file is missing or contradicts the story, stop and ask instead of guessing.
+
+When no such section is present, ignore this one and follow the full flow.
 
 ---
 
