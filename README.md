@@ -86,7 +86,7 @@ programming-skills  (base — required by all)
 | [`devops`](#devops) | 12 | 1 | 21 | CI/CD / Kubernetes / Terraform |
 | [`docs`](#docs) | 6 | 5 | 1 | Technical Writing / Documentation |
 | [`architecture`](#architecture) | 9 | 6 | 13 | System Design / C4 / ADRs |
-| [`workflow`](#workflow) | 0 | 0 | 4 | Development Lifecycle / Any methodology |
+| [`workflow`](#workflow) | 0 | 0 | 7 | Development Lifecycle / Any methodology |
 
 ## Install
 
@@ -299,19 +299,25 @@ Agents, commands and skills for software architecture design and documentation.
 
 ### `workflow` — Development Lifecycle Orchestration
 
-Skills to orchestrate the complete software development lifecycle — from raw idea to implementation. Compatible with any methodology (Scrum, Kanban, Shape Up) and applicable at any granularity: feature, story, or task.
+Skills to orchestrate the software development lifecycle — from a raw idea, a Jira issue or a file to implementation. Compatible with any methodology (Scrum, Kanban, Shape Up) and applicable at any granularity: feature, story, or fix.
 
-**0 agents** · **0 commands** · **4 skills**
+**0 agents** · **0 commands** · **7 skills**
 
 | Category | Items |
 |----------|-------|
-| 🧰 Skills | `workflow-explore-idea`, `workflow-create-prd`, `workflow-prd-to-plan`, `workflow-implement` |
+| 🧰 Skills | `workflow-explore-idea`, `workflow-create-prd`, `workflow-prd-to-plan`, `workflow-implement`, `workflow-quick-fix`, `workflow-intake`, `workflow-setup` |
 
 Recommended flow:
 
 ```
-Raw idea → workflow-explore-idea → workflow-create-prd → workflow-prd-to-plan → workflow-implement
+Raw idea | Jira issue | file ─┬─ small fix ──────────────→ workflow-quick-fix
+                              └─ feature → workflow-explore-idea → workflow-create-prd
+                                           → workflow-prd-to-plan → workflow-implement
+(workflow-intake imports the Jira issue / file / pasted content for the skills above;
+ workflow-setup configures the doc folders and the CLAUDE.md pointers once per project)
 ```
+
+Documents are saved in `.specs/features/<date>-<name>/`: `spec.md`, `codebase-analysis.md`, `prd.md`, `plan.md` (and `architecture.md` for large features).
 
 For detailed usage of each skill in any workflow, see the [Workflow Plugin README](plugins/workflow/README.md).
 

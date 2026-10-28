@@ -1,220 +1,169 @@
 # Workflow Plugin
 
-Skills to orchestrate the complete software development lifecycle — from raw idea to implementation — compatible with any methodology (Scrum, Kanban, Shape Up, etc.) and applicable at any granularity: feature, story, or task.
+Skills to orchestrate the software development lifecycle — from a raw idea, a Jira issue or a file to implementation — compatible with any methodology (Scrum, Kanban, Shape Up, etc.) and applicable at any granularity: feature, story, or fix.
 
 ---
 
 ## Recommended Flow
 
 ```
-┌─────────────────────────────────────────────────────────────────────┐
-│                        DEVELOPMENT LIFECYCLE                        │
-└─────────────────────────────────────────────────────────────────────┘
+ Raw idea | Jira issue | file | pasted content | small fix
+                         │
+         ┌───────────────┴────────────────┐
+         │  Size triage (XS/S, M, L/XL)   │  in explore-idea and create-prd
+         └───────┬───────────────┬────────┘
+                 │ XS/S          │ M, L/XL
+                 ▼               ▼
+        ┌────────────────┐  ┌──────────────────┐
+        │ /workflow-     │  │ /workflow-       │  gap-driven interview
+        │ quick-fix      │  │ explore-idea     │  → spec.md
+        └────────────────┘  └────────┬─────────┘
+          reproduce, test,           │
+          fix, run tests             ▼
+                            ┌──────────────────┐
+                            │ /workflow-       │  codebase analysis +
+                            │ create-prd       │  spec completion → prd.md
+                            └────────┬─────────┘
+                                     ▼
+                            ┌──────────────────┐
+                            │ /workflow-       │  enablers + stories
+                            │ prd-to-plan      │  → plan.md
+                            └────────┬─────────┘
+                                     ▼
+                            ┌──────────────────┐
+                            │ /workflow-       │  specialized agents
+                            │ implement        │  per stack and story
+                            └──────────────────┘
 
-           Raw idea or problem
-                    │
-                    ▼
-         ┌──────────────────┐
-         │  /workflow-      │  Progressive Socratic interview
-         │  explore-idea    │  → validates problem, users, scope
-         └────────┬─────────┘
-                  │  exploration.md saved to .specs/features/
-                  │
-                  ▼
-         ┌──────────────────┐
-         │  /workflow-      │  Requirements interview + codebase
-         │  create-prd      │  analysis → PRD document
-         └────────┬─────────┘
-                  │  prd.md saved to .specs/features/
-                  │
-                  ▼
-         ┌──────────────────┐
-         │  /workflow-      │  Architectural analysis + breakdown
-         │  prd-to-plan     │  into enablers and estimated stories
-         └────────┬─────────┘
-                  │  plan.md saved to .specs/features/
-                  │
-                  ▼
-         ┌──────────────────┐
-         │  /workflow-      │  Detects stack → spawns specialized
-         │  implement       │  agents per layer
-         └────────┬─────────┘
-                  │  artifacts in .specs/features/artifacts/
-                  ▼
-              ✅ Feature delivered
-
+ /workflow-intake is called by explore-idea, create-prd and quick-fix when the
+ work starts from a Jira issue, a file or pasted content.
 ────────────────────────────────────────────────────────────────────
  Each skill ends with a user confirmation step before the next one.
  No automatic transitions — the user controls when to advance.
 ────────────────────────────────────────────────────────────────────
- Shortcuts (alternative entry points)
+ Handoff: each skill prints the next command with the feature folder, e.g.
+ /workflow-prd-to-plan 2026-10-27-export-orders  (exact name, unique fragment
+ or Jira key). With the folder, the next skill skips the search and the question.
 ────────────────────────────────────────────────────────────────────
- • Have a clear idea?      → skip to /workflow-create-prd
- • Have a ready PRD?       → skip to /workflow-prd-to-plan
- • Have an approved plan?  → go straight to /workflow-implement
+ Shortcuts
+ • New project?                → /workflow-setup (once)
+ • Small fix or adjustment?  → /workflow-quick-fix
+ • Have a clear idea?        → skip to /workflow-create-prd
+ • Have a ready PRD?         → skip to /workflow-prd-to-plan
+ • Have an approved plan?    → go straight to /workflow-implement
 ```
+
+### Size triage
+
+| Size | Signal | Path |
+|------|--------|------|
+| XS/S | bug or small adjustment, up to about 3 files, no contract/schema change | `/workflow-quick-fix` |
+| M | small feature, one layer, no new contract | lean interview, lean PRD, one approval gate in the plan, no `architecture.md` |
+| L/XL | several layers, new contracts, migrations, integrations | full flow, separate approval gates, `architecture.md` |
+
+The skills only suggest a path; the user decides.
+
+---
+
+### Shared references
+
+`workflow-intake/references/` holds what several skills share, so it is written once: `spec-template.md` (the `spec.md` template), `conventions.md` (size rubric, `status` values, folder argument). Stack-specific exploration checklists live in `workflow-create-prd/references/stacks/`, one file per technology, read only for the detected stack.
+
+Frontmatter `status` is always lowercase: `spec.md` `explored` → `specified`; `prd.md` `draft` → `approved`; `plan.md` `draft` → `implementing` → `done`.
+
+## Principles to save tokens and time
+
+- **One spec file.** `spec.md` replaces the old `exploration.md` + `01-requirements.md`. Each skill completes it instead of creating new requirement files.
+- **Each fact lives in one file.** Other documents summarize in 1 to 3 lines and link.
+- **Gap-driven interviews.** Skills pre-fill what they already know (message, source, code) and ask only about what is open. Independent questions are grouped.
+- **Analyze the code once.** `codebase-analysis.md` is created before the interview and reused by planning and implementation. Agents receive file paths, not pasted documents.
+- **Architecture by size.** `architecture.md` exists only for L/XL; for S/M the decisions live in `plan.md`.
 
 ---
 
 ## Skills
 
+### `/workflow-setup`
+
+One-time, idempotent project setup. Creates `.specs/features/`, `.specs/fixes/`, `docs/project/` and `docs/business/` (the last two with an `index.md`), and writes a short block between `<!-- workflow:start -->` and `<!-- workflow:end -->` in `CLAUDE.md` (optionally `AGENTS.md` / `GEMINI.md`) pointing agents to them. You choose the folders and files in one question. Running it again updates only its own block. The other skills read `docs/project/index.md`, `docs/business/index.md` and `.specs/fixes/` when they exist, and work the same when they do not.
+
+### `/workflow-intake` (helper)
+
+Ingests an external source: **Jira** (via the Atlassian MCP), **file** or **pasted content**. The source can be given in the request or chosen in a question. Writes `source.md` when needed (Jira, pasted content, or files outside the repo), pre-fills `spec.md` and reports which maturity items are covered, partial or missing. Optional Jira write-back only on explicit request.
+
+### `/workflow-quick-fix`
+
+Fast path for small fixes: reproduce, locate the cause, failing test, minimal fix, run tests. No PRD, no plan, no subagents. Writes the mini-spec at `.specs/fixes/<date>-<name>.md` when that folder exists (after `/workflow-setup`) or on request. Escalates to the full flow if the change is not small.
+
 ### `/workflow-explore-idea`
 
-**Goal:** Turn a raw idea into a mature requirement, ready to become a PRD, through a structured Socratic interview.
+**Goal:** turn a raw idea into a mature `spec.md` through a gap-driven Socratic interview.
 
-**When to use:**
-- You have a vague idea and want to develop it before writing requirements
-- You want to validate hypotheses and map risks before committing effort
-- Triggered by: "explore idea", "I have an idea", "let's explore"
+- Triggered by: "explore idea", "I have an idea", "let's explore".
+- Step 0: source (intake), size triage, folder. Step 1: look at the code before asking. Step 2: interview only about open checklist items. Step 3: save `spec.md`. Step 4: confirm.
 
-**Exploration phases:**
+Maturity checklist: problem, target users, solution, alternatives, non-negotiable requirements, main use cases, dependencies and risks, success criteria, scope and out of scope.
 
-| Phase | Focus | Questions |
-|-------|-------|-----------|
-| 1 — Problem Understanding | Clarity on the real problem | What pain? For whom? Impact of not solving it? |
-| 2 — Solution Exploration | Alternatives and opportunities | How to solve it? What alternatives? What else does this enable? |
-| 3 — Constraints & Risks | Feasibility and dependencies | What can go wrong? What integrations? Technical constraints? |
-| 4 — Success Criteria | Definition of "done" | How will we know it worked? Smallest scope with real value? |
-
-**Maturity checklist** (before advancing):
-- [ ] Problem clearly defined and validated
-- [ ] Target users identified
-- [ ] Proposed solution addresses the problem
-- [ ] Alternatives considered with justification
-- [ ] Non-negotiable requirements listed
-- [ ] Main use cases mapped
-- [ ] Dependencies and risks identified
-- [ ] Success criterion defined
-- [ ] Feature scoped
-
-**Output:** `.specs/features/<YYYY-MM-DD>-<feature-name>/exploration.md`
-
-**Transition:** Workflow ends here; user invokes `/workflow-create-prd` when ready.
-
----
+**Output:** `.specs/features/<YYYY-MM-DD>-<feature-name>/spec.md`
 
 ### `/workflow-create-prd`
 
-**Goal:** Produce a complete PRD by combining a requirements interview with analysis of the existing codebase.
-
-**When to use:**
-- Idea already explored and mature (or clear enough to go directly)
-- Triggered by: "create PRD", "requirements document", "plan feature"
-
-**Steps:**
+**Goal:** produce the PRD, grounded in the real codebase.
 
 | Step | Action |
 |------|--------|
-| 0 — Context Check | Checks for existing explorations in `.specs/features/`; offers reuse or fresh start |
-| 1 — Requirements Gathering | Requirements interview with the user |
-| 2 — Codebase Exploration | Analyzes existing code, patterns, dependencies |
-| 3 — Deep-Dive Interview | Technical questions specific to the codebase context |
-| 4 — Module Design | Defines modules, APIs, implementation and testing decisions |
+| 0 — Context | Finds existing spec (legacy `exploration.md` and `01-requirements.md` are accepted), source via intake, size triage |
+| 1 — Codebase analysis | Before the interview; saves `codebase-analysis.md` |
+| 2 — Complete the spec | Asks only open sections that apply to the delivery type (API, data, integrations, NFRs, UI, acceptance criteria) |
+| 3 — Module design | Deep modules; which modules get tests |
+| 4 — PRD | `prd.md` with summaries and links to `spec.md` |
 
-**Generated PRD structure:**
-- Problem Statement
-- Solution
-- User Stories
-- Implementation Decisions
-- Testing Decisions
-- Out of Scope
-- Further Notes
-
-**Output:** `.specs/features/<YYYY-MM-DD>-<feature-name>/prd.md`
-
-**Transition:** Workflow ends here; user invokes `/workflow-prd-to-plan` when ready.
-
----
+**Output:** `spec.md` (updated), `codebase-analysis.md`, `prd.md`
 
 ### `/workflow-prd-to-plan`
 
-**Goal:** Transform the PRD into a detailed implementation plan with technical enablers and per-layer estimated user stories.
-
-**When to use:**
-- PRD approved and ready for technical planning
-- Triggered by: "plan implementation", "break down into tasks", "implementation plan"
-
-**Steps:**
+**Goal:** turn the PRD into enablers and vertical-slice stories with per-layer tasks.
 
 | Step | Action |
 |------|--------|
-| 0 — Context Check | Locates the PRD; confirms feature to plan |
-| 1 — Codebase Exploration | Parallel analysis: architecture, patterns, dependencies, API contracts |
-| 2 — Architectural Decisions | Identifies durable architecture decisions with justifications and alternatives |
-| 3 — Technical Enablers | Lists infrastructure prerequisites (P0) that block stories |
-| 4 — User Stories | Breaks down into stories following INVEST criteria, prioritized and estimated |
-| 5 — Review | Presents plan to user for validation |
-| 6 — Save | Saves `plan.md` with full structure |
-| 7 — Handoff | Prepares transition to implementation |
+| 0 — Context | Locates the PRD and related documents; reads the size |
+| 1 — Codebase analysis | Reuses `codebase-analysis.md`; explores only the gaps; subagents only when worth it |
+| 2 — Architectural decisions | S/M: written into `plan.md`. L/XL: `architecture.md` by an architecture agent |
+| 3 — Technical enablers | Infrastructure prerequisites |
+| 4 — User stories | INVEST, P0/P1/P2, Fibonacci estimate |
+| 5 — Review | S/M: one gate. L/XL: gates for analysis, architecture and breakdown |
+| 6 — Save | `plan.md` |
+| 7 — Handoff | Waits for the user |
 
-**Story criteria:**
-- INVEST validation (Independent, Negotiable, Valuable, Estimable, Small, Testable)
-- Priority: P0 (critical) → P1 (important) → P2 (nice-to-have)
-- Fibonacci estimation: 1 / 2 / 3 / 5 / 8 pts
-
-**Output:** `.specs/features/<YYYY-MM-DD>-<feature-name>/plan.md`
-
-**Transition:** Workflow ends here; user invokes `/workflow-implement` when ready.
-
----
+**Output:** `plan.md` (and `architecture.md` for L/XL)
 
 ### `/workflow-implement`
 
-**Goal:** Orchestrate the complete feature implementation from the approved plan, dispatching specialized agents per stack and layer.
-
-**When to use:**
-- Plan approved, ready to code
-- Triggered by: "implement", "start coding", "execute the plan"
-
-**Steps:**
+**Goal:** execute the approved plan with specialized agents per stack.
 
 | Step | Action |
 |------|--------|
-| 0 — Load Plan | Loads `plan.md`; checks progress status |
-| 1 — Detect Tech Stack | Identifies languages, frameworks, layers |
-| 2 — Map Stacks to Skill | Selects specialized skill per layer |
-| 3 — Initialize Tracker | Creates `implementation-status.md` with status for each item |
-| 4 — Execute Enablers | Runs P0 enablers **sequentially** in dependency order |
-| 5 — Execute Stories | Runs stories **in parallel** by dependency tier |
-| 6 — Run Tests | Executes test suite; reports coverage and failures |
-| 7 — Collect Artifacts | Consolidates artifacts into `.specs/features/.../artifacts/` |
-| 8 — Final Report | Summary of stories, tests, artifacts, and pending items |
+| 0 — Load plan | Loads `plan.md`; resumes progress; single-story plans run inline without subagents |
+| 0.5 / 0.6 | Optional `--worktree` and `--monitor` |
+| 1–2 — Stack | Detects the stack and maps it to a `*-feature-development` skill |
+| 3 — Tracker | `implementation-status.md` |
+| 4 — Enablers | Sequential, in dependency order |
+| 5 — Stories | Parallel by dependency tier |
+| 6 — Tests | Runs the suite |
+| 7–8 — Artifacts, report | Consolidates artifacts under `artifacts/<stack>/<slug>/` |
 
-**Artifact structure:**
-```
-.specs/features/<date>-<feature>/
-├── 01-requirements.md         ← output from workflow-create-prd (Step 1)
-├── 02-codebase-analysis.md    ← output from workflow-prd-to-plan (Step 1)
-├── 03-architecture.md         ← output from workflow-prd-to-plan (Step 2)
-├── exploration.md             ← output from workflow-explore-idea
-├── prd.md                     ← output from workflow-create-prd (Step 4)
-├── plan.md                    ← output from workflow-prd-to-plan (Step 6)
-├── implementation-status.md   ← implementation tracker
-└── artifacts/
-    ├── java/            ← Java agent artifacts
-    ├── node/            ← Node agent artifacts
-    ├── react/           ← React agent artifacts
-    ├── nextjs/          ← Next.js agent artifacts
-    └── python/          ← Python agent artifacts
-```
+Agents get file paths and a "Pre-supplied context (workflow mode)" block: the `*-feature-development` skills skip their own interview, analysis and architecture phases and start at implementation.
 
----
+| Detected stack | Skill used |
+|----------------|------------|
+| Java / Spring Boot | `java:java-feature-development` |
+| NestJS, Node.js | `node:node-feature-development` |
+| Next.js | `frontend:nextjs-feature-development` |
+| React (SPA) | `frontend:react-feature-development` |
+| Python | `python:python-feature-development` |
+| Fullstack | Backend + Frontend; `[Backend]` and `[Frontend]` stories run in parallel |
 
-## Specialized Skills in the Implementation Phase
-
-`/workflow-implement` detects the stack and delegates to specialized skills. Each skill knows the patterns, conventions, and tooling of its ecosystem.
-
-| Detected stack | Skill used | Intent |
-|----------------|------------|--------|
-| Java / Spring Boot | `java:java-feature-development` | Implements with Spring, JPA patterns, JUnit tests |
-| NestJS | `node:node-feature-development` | Implements NestJS modules with decorators and DI |
-| Node.js | `node:node-feature-development` | Implements Node services and APIs with best practices |
-| Next.js | `frontend:nextjs-feature-development` | Implements App Router pages, Server/Client Components, Server Actions |
-| React (SPA) | `frontend:react-feature-development` | Implements React components with hooks and state |
-| Python | `python:python-feature-development` | Implements with modern Python patterns (uv, ruff, pydantic) |
-| Fullstack | Backend agent **+** Frontend agent | `[Backend]` and `[Frontend]` stories are split and run in parallel |
-
-> **Parallelism note:** Agents sharing the same temp directory (e.g., two Java agents writing to `.java-dev/`) must run **sequentially**. Agents on different layers (e.g., Java backend + React frontend) can run **in parallel**.
+> **Parallelism note:** agents sharing the same temp directory (e.g. two Java agents writing to `.java-dev/`) run **sequentially**. Agents on different layers (e.g. Java + React) can run in parallel.
 
 ---
 
@@ -222,32 +171,44 @@ Skills to orchestrate the complete software development lifecycle — from raw i
 
 ```
 .specs/
-└── features/
-    └── <YYYY-MM-DD>-<feature-name>/
-        ├── exploration.md
-        ├── 01-requirements.md
-        ├── prd.md
-        ├── 02-codebase-analysis.md
-        ├── 03-architecture.md
-        ├── plan.md
-        ├── implementation-status.md
-        └── artifacts/
-            ├── java/
-            ├── node/
-            ├── react/
-            ├── nextjs/
-            └── python/
+├── features/
+│   └── <YYYY-MM-DD>-<feature-name>/
+│       ├── source.md                 optional: Jira / pasted content / external file
+│       ├── spec.md                   requirements (single source of truth)
+│       ├── codebase-analysis.md
+│       ├── prd.md
+│       ├── architecture.md           only for L/XL
+│       ├── plan.md
+│       ├── implementation-status.md
+│       └── artifacts/
+│           └── <stack>/<slug>/       java | node | react | nextjs | python
+└── fixes/
+    └── <YYYY-MM-DD>-<fix-name>.md    mini-spec from quick-fix
+docs/
+├── project/index.md                  living project documentation (/workflow-setup)
+└── business/index.md                 business rules and processes (/workflow-setup)
 ```
+
+### Who owns what
+
+| File | Owns | References |
+|------|------|------------|
+| `source.md` | Original text (immutable; agents do not read it) | — |
+| `spec.md` | Problem, users, solution, scope, API, data, integrations, NFRs | `source.md` |
+| `codebase-analysis.md` | Current code state, patterns, reuse, impact map | `spec.md` |
+| `prd.md` | Product synthesis: capabilities, implementation and testing decisions | `spec.md`, `source.md` |
+| `architecture.md` (L/XL) | Components, data model, contracts, security, risks | `prd.md`, `codebase-analysis.md` |
+| `plan.md` | Enablers, stories, tasks; architectural decisions in S/M | `prd.md`, `spec.md`, `codebase-analysis.md`, `architecture.md` |
+
+Legacy folders with `exploration.md`, `01-requirements.md`, `02-codebase-analysis.md` and `03-architecture.md` are still read; new files are written with the new names.
 
 ---
 
 ## Compatibility
 
-The plugin is methodology-agnostic. Adapt the flow to your context:
-
 | Methodology | Suggested granularity | Notes |
 |-------------|----------------------|-------|
-| Scrum | Feature / Epic | One full cycle per sprint or epic |
-| Kanban | Story / Task | Enter directly at `/workflow-create-prd` or `/workflow-prd-to-plan` |
+| Scrum | Feature / Epic | One full cycle per sprint or epic; start from the Jira issue |
+| Kanban | Story / Task | Enter at `/workflow-quick-fix`, `/workflow-create-prd` or `/workflow-prd-to-plan` |
 | Shape Up | Shape / Pitch | Use `/workflow-explore-idea` as betting table prep |
-| Solo dev | Feature / Task | Use the full flow or just the final skills |
+| Solo dev | Feature / Task | Use the full flow, or just quick-fix and implement |
