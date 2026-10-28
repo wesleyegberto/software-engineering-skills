@@ -1,10 +1,10 @@
 ---
 name: workflow-implement
-description: Orchestrate the implementation of a feature from an approved implementation plan. Detects the tech stack, spawns specialized agents per story and enabler (respecting dependency order), collects all agent artifacts into the spec folder, runs the test suite, and tracks progress. Always use this skill when the user says "implement", "start coding", "execute the plan", "implement the feature", or wants to continue a partially-implemented feature. This is the final phase of the product workflow: Conceituação → PRD → Plano → Implementação. Accepts optional flag --worktree to implement in an isolated git worktree.
+description: Orchestrate the implementation of a feature from an approved implementation plan. Detects the tech stack, spawns specialized agents per story and enabler (respecting dependency order), collects all agent artifacts into the spec folder, runs the test suite, and tracks progress. Always use this skill when the user says "implement", "start coding", "execute the plan", "implement the feature", or wants to continue a partially-implemented feature. This is the final phase of the product workflow: Conceituação → PRD → Plano → Implementação. Accepts optional flag --worktree to implement in an isolated git worktree, and optional flag --monitor to open a live-updating terminal pane per enabler/story via the terminal-monitor skill.
 metadata:
   scope: workflow
   author: Wesley Egberto
-  version: "1.0.0"
+  version: "1.3.0"
 ---
 
 # Workflow: Feature Implementation
@@ -17,7 +17,7 @@ Do not make architectural decisions that diverge from the approved plan. If a st
 
 ## Artifact Directory Layout
 
-All artifacts produced by implementation agents are consolidated under the spec folder, grouped **by stack** then **by story/enabler**. This mirrors how SpecFlow organizes results by feature file and scenario, and prevents collisions when multiple agents of the same stack run sequentially.
+All artifacts produced by implementation agents are consolidated under the spec folder, grouped **by stack** and then **by enabler/story** (`<slug>` = `e1-<slug>`, `s1-<slug>`). Each unit gets its own folder, so agents of the same stack running one after the other never overwrite each other.
 
 Stack folder names map directly from the agent's temp directory:
 
@@ -31,49 +31,43 @@ Stack folder names map directly from the agent's temp directory:
 
 ```
 .specs/features/<date>-<feature-name>/
-├── exploration.md             ← Phase 1 (workflow-explore-idea)
-├── prd.md                     ← Phase 2 (workflow-create-prd)
-├── 01-requirements.md
-├── plan.md                    ← Phase 3 (workflow-prd-to-plan)
-├── 02-codebase-analysis.md
-├── 03-architecture.md
-├── implementation-status.md  ← this skill
+├── source.md                  ← optional (workflow-intake)
+├── spec.md                    ← workflow-explore-idea / workflow-create-prd
+├── codebase-analysis.md       ← workflow-create-prd / workflow-prd-to-plan
+├── prd.md                     ← workflow-create-prd
+├── architecture.md            ← workflow-prd-to-plan (size L/XL only)
+├── plan.md                    ← workflow-prd-to-plan
+├── implementation-status.md   ← this skill
 └── artifacts/
-    ├── java/                  ← all Java agent outputs (flat)
-    │   ├── 02-codebase-analysis.md
-    │   ├── 03-architecture.md
-    │   ├── 04-implementation.md
-    │   ├── 05-quality.md
-    │   ├── 06-summary.md
-    │   └── state.json
-    ├── node/                  ← all Node agent outputs (flat)
-    │   └── (same files)
-    ├── react/                 ← all React agent outputs (flat)
-    │   └── (same files)
-    ├── nextjs/                ← all Next.js agent outputs (flat)
-    │   └── (same files)
-    └── python/                ← all Python agent outputs (flat)
-        └── (same files)
+    └── <stack>/               ← java | node | react | nextjs | python
+        └── <slug>/            ← e1-<slug>, s1-<slug>, ...
+            ├── 04-implementation.md
+            ├── 05-quality.md
+            ├── 06-summary.md
+            └── state.json
 ```
 
-When multiple stories of the same stack run sequentially, each agent overwrites the previous files in the stack folder — the folder always reflects the **latest run** for that stack. The `implementation-status.md` tracker is the source of truth for per-story status.
+Legacy folders may contain `exploration.md`, `01-requirements.md`, `02-codebase-analysis.md`, `03-architecture.md`; read them when the new names are absent.
+
+The `implementation-status.md` tracker is the source of truth for per-story status.
 
 ---
 
 ## Step 0 — Load Plan
 
-1. Use Glob to search for `.specs/features/*/plan.md`.
-2. If multiple plans are found, list them and ask:
+1. **Folder argument.** If the request names a folder under `.specs/features/` (exact name, unique fragment or Jira key, e.g. `/workflow-implement 2026-10-27-export-orders --worktree`), use it: check that `plan.md` exists there and skip the search and the question. If it does not exist, say so. If the fragment matches several folders, list only those.
+2. Without a folder argument: if the conversation just worked on a folder with a `plan.md`, propose it as the default in one line. Otherwise Glob `.specs/features/*/plan.md`, skip plans with `status: done`, list the rest most recent first (marking those with an in-progress `implementation-status.md`) and ask:
    > "Found these implementation plans. Which one should I implement?"
 3. Read the selected `plan.md` in full. Extract:
    - Feature name and spec folder path (`<date>-<feature-name>`)
    - Technical enablers (title, tasks, acceptance criteria, dependencies)
    - User stories (title, tasks, acceptance criteria, "Depends on" field)
-4. If no plan is found, ask:
+4. If no plan is found: if the request is a small fix or adjustment (or `.specs/fixes/` has a matching mini-spec), suggest `/workflow-quick-fix`; otherwise ask:
    > "No plan found in `.specs/features/`. Would you like to create one with `/workflow-prd-to-plan` first?"
 5. Check for an existing `implementation-status.md` in the feature folder. If found, read it and inform the user:
    > "Found an in-progress implementation for this feature. [X/Y enablers, Y/Z stories] already completed. Would you like to resume from where it left off, or start fresh?"
    - If resuming: skip already-completed enablers and stories in Steps 4 and 5.
+6. **Small-plan shortcut.** If the plan has no enablers and exactly one story, do not spawn subagents (still set `status: implementing` / `done` in `plan.md`): implement the story inline in the current context (tasks in order, tests first where the project has a test setup, verify each acceptance criterion), keep `implementation-status.md` to a single row, then go to Step 6. Steps 1 to 5 below apply to larger plans.
 
 ---
 
@@ -93,6 +87,18 @@ If the flag is present:
    > "Worktree created: branch `feature/<date>-<feature-slug>` at `.claude/worktrees/feature-<date>-<feature-slug>/`. All implementation changes will be isolated to this branch."
 
 If the flag is absent, skip this step entirely and proceed on the current branch.
+
+---
+
+## Step 0.6 — Terminal Monitor Setup (optional)
+
+Check if `--monitor` appears anywhere in the user's request (e.g., "implement --monitor", "implement with live panes", "monitor the implementation").
+
+If the flag is present, set `MONITOR_MODE = true` for the rest of this run. This is purely observability — it never changes what gets built, only whether each enabler/story gets a dedicated live terminal pane.
+
+If the flag is absent, set `MONITOR_MODE = false` and skip every `MONITOR_MODE` block below.
+
+> **Cost/benefit reminder:** this is optional because it adds a real per-event chore (Step 4/5's relay sub-step below) for every enabler/story spawned. Only enable it when the user actually wants to watch progress live — do not turn it on by default.
 
 ---
 
@@ -136,7 +142,7 @@ For fullstack projects, stories marked `[Backend]` or `[Frontend]` in their laye
 
 ## Step 3 — Initialize Progress Tracker
 
-Create `.specs/features/<date>-<feature-name>/implementation-status.md`:
+Set `status: implementing` in the `plan.md` frontmatter (starting the implementation is the approval; see `conventions.md` in `workflow-intake/references/`), then create `.specs/features/<date>-<feature-name>/implementation-status.md`:
 
 ```markdown
 # Implementation Status: <Feature Name>
@@ -169,11 +175,14 @@ Derive the stack folder from the agent's temp directory: `.java-dev` → `java`,
 
 > **Important:** Before spawning each agent, replace `<date>-<feature-name>` with the actual feature folder name and `<Feature Name>` with the actual feature title extracted in Step 0.
 
+**If `MONITOR_MODE` is true**, before spawning the agent, call the `programming-skills:terminal-monitor` skill with `mode=agent`, `label=<enabler title>`, `pane-name=<E1, E2, ...>`, `agent-name=<same name you will pass to Agent below>` — this opens the pane (terminal-monitor's Step 2). Use the exact same `name` for both the terminal-monitor call and the `Agent` spawn.
+
 For each enabler, spawn an agent using the appropriate skill:
 
 ```
 Agent:
   subagent_type: <skill from Step 2>
+  name: <required when MONITOR_MODE is true — e.g. "E1-<slug>"; optional otherwise>
   description: "Enabler: <title>"
   prompt: |
     Implement this technical enabler as part of the <Feature Name> feature.
@@ -181,9 +190,18 @@ Agent:
     ## Enabler to implement
     <paste the full enabler block from plan.md>
 
-    ## Reference files (read before implementing)
+    ## Reference files (read before implementing — paths only, nothing is pasted here)
     - Plan: .specs/features/<date>-<feature-name>/plan.md
-    - Architecture: .specs/features/<date>-<feature-name>/03-architecture.md (if exists)
+    - Spec: .specs/features/<date>-<feature-name>/spec.md (if exists; legacy folders: 01-requirements.md, or exploration.md)
+    - Codebase analysis: .specs/features/<date>-<feature-name>/codebase-analysis.md (if exists; legacy folders: 02-codebase-analysis.md)
+    - Architecture: .specs/features/<date>-<feature-name>/architecture.md (size L/XL only; legacy folders: 03-architecture.md; otherwise the
+      decisions are in plan.md, section "Architectural Decisions")
+
+    ## Pre-supplied context (workflow mode)
+    This run was started by /workflow-implement. Requirements, codebase analysis and
+    architecture are already approved. Do not re-interview the user and do not redo your
+    discovery, codebase-analysis or architecture phases (nor their checkpoints): treat the
+    files above as the outputs of those phases and start at the implementation phase.
 
     ## Rules
     - Follow the existing code patterns in this project
@@ -193,19 +211,21 @@ Agent:
 
     ## Artifact destination override
     At the Completion phase (Move artifacts step), move all generated files to:
-      .specs/features/<date>-<feature-name>/artifacts/<stack>/
-    where <stack> is: java (for .java-dev), node (for .node-dev), react (for .react-dev),
-    nextjs (for .nextjs-dev), python (for .python-dev).
-    Example: .specs/features/<date>-<feature-name>/artifacts/java/
+      .specs/features/<date>-<feature-name>/artifacts/<stack>/<slug>/
+    where <stack> is: java (.java-dev), node (.node-dev), react (.react-dev),
+    nextjs (.nextjs-dev), python (.python-dev), and <slug> is this unit's id and
+    title in kebab-case (e.g. e1-create-schema, s2-export-orders).
     Create the directory if it does not exist. Do NOT move to docs/features/.
-    Files to move: the standard phase outputs of your skill
-    (e.g., 02-codebase-analysis.md, 03-architecture.md, 04-implementation.md,
-    05-quality.md, 06-summary.md, state.json).
+    Files to move: the phase outputs your skill actually produced
+    (e.g., 04-implementation.md, 05-quality.md, 06-summary.md, state.json).
 ```
+
+**If `MONITOR_MODE` is true**, while the enabler's agent is running, relay every `<teammate-message>`/`idle_notification` you receive for it into its pane immediately (terminal-monitor's Step 3 — base64 round-trip through `tmux send-keys`/iTerm2 `write text`, never a file). Do this for every event, not just the first one.
 
 After each enabler completes:
 - Update `implementation-status.md`: mark ✅ Done with artifact path, or ❌ Failed + reason.
-- Call `TaskStop` with `task_id` set to the agentId returned by that agent's spawn call, once its result and artifacts have been collected. An agent stays addressable/running in the background until explicitly stopped — skipping this leaves it idle after the implementation is done.
+- **If a `name` was assigned to this agent** (always the case when `MONITOR_MODE` is true), call `TaskStop` with `task_id: <agent name>` once its result and artifacts have been collected. A named agent stays addressable/running in the background until explicitly stopped — skipping this leaves it idle after the implementation is done.
+- **If `MONITOR_MODE` is true**, push the closing line into the pane (terminal-monitor's Step 4). Do not close the pane.
 - If an enabler fails, stop immediately and report the blocker to the user. Do not proceed to stories until the blocker is resolved.
 
 ---
@@ -225,11 +245,14 @@ Execute one tier at a time. Within each tier, spawn stories in parallel **only w
 
 Derive the stack folder from the agent's temp directory: `.java-dev` → `java`, `.node-dev` → `node`, `.react-dev` → `react`, `.nextjs-dev` → `nextjs`, `.python-dev` → `python`.
 
+**If `MONITOR_MODE` is true**, before spawning each story's agent, call `programming-skills:terminal-monitor` with `mode=agent`, `label=<story title>`, `pane-name=<S1, S2, ...>`, `agent-name=<same name you will pass to Agent below>` (terminal-monitor's Step 2). Same rule as Step 4: use the exact same `name` for both calls. When two stories in the same tier run in parallel (different temp dirs), open both panes before spawning either agent.
+
 For each story, spawn an agent:
 
 ```
 Agent:
   subagent_type: <skill from Step 2 — backend or frontend as appropriate>
+  name: <required when MONITOR_MODE is true — e.g. "S1-<slug>"; optional otherwise>
   description: "Story: <title>"
   prompt: |
     Implement this user story as part of the <Feature Name> feature.
@@ -237,10 +260,18 @@ Agent:
     ## Story to implement
     <paste the full story block from plan.md>
 
-    ## Reference files (read before implementing)
+    ## Reference files (read before implementing — paths only, nothing is pasted here)
     - Plan: .specs/features/<date>-<feature-name>/plan.md
-    - Architecture: .specs/features/<date>-<feature-name>/03-architecture.md (if exists)
-    - Requirements: .specs/features/<date>-<feature-name>/01-requirements.md (if exists)
+    - Spec: .specs/features/<date>-<feature-name>/spec.md (if exists; legacy folders: 01-requirements.md, or exploration.md)
+    - Codebase analysis: .specs/features/<date>-<feature-name>/codebase-analysis.md (if exists; legacy folders: 02-codebase-analysis.md)
+    - Architecture: .specs/features/<date>-<feature-name>/architecture.md (size L/XL only; legacy folders: 03-architecture.md; otherwise the
+      decisions are in plan.md, section "Architectural Decisions")
+
+    ## Pre-supplied context (workflow mode)
+    This run was started by /workflow-implement. Requirements, codebase analysis and
+    architecture are already approved. Do not re-interview the user and do not redo your
+    discovery, codebase-analysis or architecture phases (nor their checkpoints): treat the
+    files above as the outputs of those phases and start at the implementation phase.
 
     ## Rules
     - Follow existing code patterns in this project
@@ -253,19 +284,21 @@ Agent:
 
     ## Artifact destination override
     At the Completion phase (Move artifacts step), move all generated files to:
-      .specs/features/<date>-<feature-name>/artifacts/<stack>/
-    where <stack> is: java (for .java-dev), node (for .node-dev), react (for .react-dev),
-    nextjs (for .nextjs-dev), python (for .python-dev).
-    Example: .specs/features/<date>-<feature-name>/artifacts/java/
+      .specs/features/<date>-<feature-name>/artifacts/<stack>/<slug>/
+    where <stack> is: java (.java-dev), node (.node-dev), react (.react-dev),
+    nextjs (.nextjs-dev), python (.python-dev), and <slug> is this unit's id and
+    title in kebab-case (e.g. e1-create-schema, s2-export-orders).
     Create the directory if it does not exist. Do NOT move to docs/features/.
-    Files to move: the standard phase outputs of your skill
-    (e.g., 02-codebase-analysis.md, 03-architecture.md, 04-implementation.md,
-    05-quality.md, 06-summary.md, state.json).
+    Files to move: the phase outputs your skill actually produced
+    (e.g., 04-implementation.md, 05-quality.md, 06-summary.md, state.json).
 ```
+
+**If `MONITOR_MODE` is true**, while each tier's agents are running, relay every `<teammate-message>`/`idle_notification` you receive for each of them into their respective pane immediately (terminal-monitor's Step 3), for the whole lifetime of the agent — not just once.
 
 After each tier completes:
 - Update `implementation-status.md` for each story: ✅ Done with artifact path / ❌ Failed / ⚠️ Partial + notes.
-- For every story agent in the tier, call `TaskStop` with `task_id` set to that agent's returned agentId, once its result and artifacts have been collected — do this for each agent in the tier, not just one. An agent stays addressable/running in the background until explicitly stopped — skipping this leaves it idle after the implementation is done.
+- **For every story agent in the tier that was assigned a `name`** (always the case when `MONITOR_MODE` is true), call `TaskStop` with `task_id: <agent name>` once its result and artifacts have been collected — do this for each agent in the tier, not just one. A named agent stays addressable/running in the background until explicitly stopped — skipping this leaves it idle after the implementation is done.
+- **If `MONITOR_MODE` is true**, push the closing line into each finished story's pane (terminal-monitor's Step 4). Do not close the panes.
 - If any story failed, report to the user and ask: continue with remaining tiers or pause to fix?
 
 ---
@@ -293,7 +326,7 @@ After all stories complete (or at user's request mid-implementation):
 
 ## Step 7 — Collect Artifacts
 
-After all agents complete, consolidate any artifacts that were not moved to the correct spec location. The target hierarchy is `artifacts/<stack>/<story-or-enabler-slug>/`.
+After all agents complete, consolidate any artifacts that were not moved to the correct spec location. The target hierarchy is `artifacts/<stack>/<slug>/` (leftovers from failed or non-compliant agents go to `artifacts/<stack>/rescued/` and are mentioned in the report).
 
 Run these checks in order:
 
@@ -311,25 +344,25 @@ for tmpdir in .java-dev .node-dev .react-dev .nextjs-dev .python-dev; do
       .nextjs-dev) stack="nextjs" ;;
       .python-dev) stack="python" ;;
     esac
-    dest=".specs/features/<date>-<feature-name>/artifacts/$stack"
+    dest=".specs/features/<date>-<feature-name>/artifacts/$stack/rescued"
     mkdir -p "$dest"
     mv "$tmpdir"/* "$dest/" 2>/dev/null || true
     rmdir "$tmpdir" 2>/dev/null || true
-    echo "Rescued from $tmpdir → artifacts/$stack/"
+    echo "Rescued from $tmpdir → artifacts/$stack/rescued/"
   fi
 done
 ```
 
 ### 7b. Update status with artifact paths
 
-For each entry in `implementation-status.md`, update the Artifacts column with the stack folder path:
-`.specs/features/<date>-<feature-name>/artifacts/<stack>/`
+For each entry in `implementation-status.md`, update the Artifacts column with the unit folder path:
+`.specs/features/<date>-<feature-name>/artifacts/<stack>/<slug>/`
 
 ---
 
 ## Step 8 — Final Report
 
-Update `implementation-status.md` with the final section:
+Set `status: done` in the `plan.md` frontmatter when every story and enabler is done and the tests pass (leave `implementing` otherwise), and update `implementation-status.md` with the final section:
 
 ```markdown
 ## Final Report
@@ -372,7 +405,11 @@ If worktree mode was NOT active, skip this section.
 
 ### Agent Cleanup Safety Net
 
-Before confirming completion to the user, check whether any enabler/story agent was never stopped (e.g. a failed enabler/story where the user paused before reaching Step 4/5's per-agent `TaskStop` call). Call `TaskStop` for each of those now, using their returned agentId. Every spawned agent must be stopped by the time this skill finishes — none should be left idle in the background.
+Before the final report, check whether any enabler/story agent that was assigned a `name` was never stopped (e.g. a failed enabler/story where the user paused before reaching Step 4/5's per-agent `TaskStop` call). Call `TaskStop` for each of those now. Every named agent must be stopped by the time this skill finishes — none should be left idle in the background.
+
+### Monitor Finalization (if MONITOR_MODE was active)
+
+Mention in the final report that the tmux/iTerm2 panes (one per enabler/story) were left open for review, and remind the user they can close the `agent-monitor` tmux session manually (`tmux kill-session -t agent-monitor`) whenever they're done reviewing. (The underlying agent processes themselves should already be stopped per the Agent Cleanup Safety Net above — only the terminal panes remain open.)
 
 ---
 
