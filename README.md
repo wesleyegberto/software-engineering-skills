@@ -209,7 +209,7 @@ Agents, commands and skills for Java development with Spring Boot.
 |----------|-------|
 | 🤖 Agents | `java-architect`, `java-build-resolver`, `java-feature-development`, `java-mcp-developer`, `java-reviewer`, `java-spring-boot` |
 | ⚡ Commands | `/create-project`, `/docs`, `/junit`, `/mcp-server-generator`, `/refactoring-extract-method`, `/refactoring-remove-parameter`, `/spring-boot` |
-| 🧰 Skills | `java-architect`, `java-code-review`, `java-coding-standards`, `java-jackknife`, `java-jpa-patterns`, `java-performance`, `java-spring-boot-expert`, `java-spring-boot-security`, `java-spring-boot-testing`, `java-spring-boot-verification-loop`, `java-feature-development` |
+| 🧰 Skills | `java-architect`, `java-code-review`, `java-coding-standards`, `java-jackknife`, `java-tools`, `java-jpa-patterns`, `java-performance`, `java-spring-boot-expert`, `java-spring-boot-security`, `java-spring-boot-testing`, `java-spring-boot-verification-loop`, `java-feature-development` |
 
 ---
 
