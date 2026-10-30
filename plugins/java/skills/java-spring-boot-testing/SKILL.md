@@ -30,6 +30,8 @@ Guide to testing strategies and examples for Spring Boot applications.
 | Testcontainers | `references/testcontainers.md` | PostgreSQL container, DynamicPropertySource, AbstractIntegrationTest |
 | Test Configuration | `references/test-configuration.md` | application-test.yml, @TestConfiguration, TestDataFactory |
 | Contract Testing | `references/contract-testing.md` | Spring Cloud Contract, Consumer Driven Contracts, WireMock stubs |
+| Mock vs REST Test | `references/mock-vs-rest.md` | MockMvcTester vs RestTestClient selection guide (Framework 7) |
+| REST Test Client | `references/rest-test-client.md` | RestTestClient bind modes, integration testing across the pyramid (Framework 7) |
 | Stress Testing | `references/stress-testing.md` | Thread pool starvation with JMeter, JMH micro-benchmarks |
 
 ## Testing Best Practices

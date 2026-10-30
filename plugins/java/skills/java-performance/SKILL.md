@@ -24,13 +24,12 @@ metadata:
 
 Use `-XX:+PrintFlagsFinal` to view all active JVM settings.
 
-Aggressive flags (use with caution):
+Aggressive flag (use with caution; `-XX:+AggressiveOpts` was removed in JDK 12):
 ```
 -XX:+AggressiveHeap
--XX:+AggressiveOpts
 ```
 
-> The JVM does not know it is running in a container — configure explicitly to avoid inadequate defaults.
+> The JVM is container-aware (it reads cgroup limits since JDK 8u191/10), but its defaults are still conservative for containers (heap = 25% of memory, CPU count rounded up from the limit) — configure explicitly.
 
 ---
 
@@ -111,6 +110,7 @@ Aggressive flags (use with caution):
 - Does most of its work while application threads are still running.
 - Maximum pause: **~1ms**.
 - Supports heaps from hundreds of MB to TB.
+- Production-ready since JDK 15. **Generational ZGC** (JDK 21+: `-XX:+UseZGC -XX:+ZGenerational`; the default ZGC mode from JDK 23) lowers CPU and memory overhead versus non-generational ZGC — prefer it on JDK 21+.
 - Requires sufficient resources (memory and CPU) to free memory faster than application threads consume it.
 
 ---
@@ -204,11 +204,13 @@ spring:
 ### Java 8
 
 ```bash
--XX:+UseStringDeduplicationJVM  # reuse equal strings
+-XX:+UseG1GC                    # large heaps (default only from Java 9)
+-XX:+UseStringDeduplication     # reuse equal strings (G1 only)
 -XX:+UseSerialGC                # single thread
--XX:+UseConcMarkSweepGC         # multiple threads
--XX:+UseG1GC                    # large heap
+-XX:+UseParallelGC              # throughput
 ```
+
+`-XX:+UseConcMarkSweepGC` (CMS) was deprecated in 9 and removed in 14 — do not use it.
 
 ### Java 9
 
@@ -218,11 +220,11 @@ spring:
 ### Java 11
 
 ```bash
-# Epsilon GC — does nothing (ideal for benchmarks and short-lived processes)
--XX:+UseEpsilonGC
+# Epsilon GC — does nothing (ideal for benchmarks and short-lived processes); experimental in 11
+-XX:+UnlockExperimentalVMOptions -XX:+UseEpsilonGC
 
-# ZGC — low latency, experimental in this version
--XX:+UseZGC
+# ZGC — low latency; experimental in 11, production-ready from 15
+-XX:+UnlockExperimentalVMOptions -XX:+UseZGC
 ```
 
 ### Java 12+
@@ -231,7 +233,10 @@ spring:
 - CDS Archives enabled by default.
 - Ongoing improvements to G1GC.
 
----
+### Java 21+
+
+- Generational ZGC (`-XX:+UseZGC -XX:+ZGenerational`).
+- Virtual threads: reduce the need to enlarge platform thread pools for IO-bound work.
 
 ## References
 

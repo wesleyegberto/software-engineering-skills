@@ -10,7 +10,7 @@ metadata:
   role: orchestrator
   scope: implementation
   output-format: code + summary
-  related-skills: java-spring-boot-expert, java-architect, java-spring-boot-testing, java-spring-boot-security, java-jpa-patterns, terminal-monitor
+  related-skills: java-spring-boot-expert, java-spring-boot-testing, java-spring-boot-security, terminal-monitor
 ---
 
 # Java Spring Boot Feature Development Orchestrator
@@ -397,7 +397,6 @@ Agent:
 
     Use the `Skill` tool with the following skills as needed:
     - "java:java-spring-boot-expert" — for Spring Boot 3.x patterns, annotations, configuration
-    - "java:java-jpa-patterns" — for JPA entity design, relationships, and query optimization
     - "java:java-coding-standards" — for code style and naming conventions
     - "java:java-spring-boot-security" — if the feature involves security or authorization
 
@@ -519,7 +518,7 @@ Agent:
     5. Follow the existing test patterns, class naming, and file location conventions
        from the codebase analysis.
 
-    6. Target 80%+ coverage for new code.
+    6. Target 85%+ coverage for new code.
 
     Use the `Skill` tool with:
     - "java:java-spring-boot-testing" — for Spring Boot test slice patterns and Testcontainers

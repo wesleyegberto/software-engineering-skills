@@ -140,11 +140,10 @@ log.error("failed_fetch_market slug={}", slug, ex);
 - Accept `@Nullable` only when unavoidable; otherwise use `@NonNull`
 - Use Bean Validation (`@NotNull`, `@NotBlank`) on inputs
 
-## Testing Expectations
+## Related Skills
 
-- JUnit 5 + AssertJ for fluent assertions
-- Mockito for mocking; avoid partial mocks where possible
-- Favor deterministic tests; no hidden sleeps
+- Security: `java-spring-boot-security`
+- Testing: `java-spring-boot-testing`
 
 **Remember**: Keep code intentional, typed, and observable. Optimize for maintainability over micro-optimizations unless proven necessary.
 
@@ -155,6 +154,4 @@ Load detailed guidance based on context:
 | Topic | Reference | Load When |
 |-------|-----------|-----------|
 | General Patterns | `references/patterns.md` | Patterns for design classes, records, DTO, services, builders, constructors |
-| Security | `references/security.md` | Input validations, secret manager, exception details exposing, auth |
-| Testing | `references/testing.md` | Frameworks to use, how to structure packages and classes, unit and integration testing, naming |
 

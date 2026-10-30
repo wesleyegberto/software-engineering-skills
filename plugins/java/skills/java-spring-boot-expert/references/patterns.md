@@ -79,6 +79,8 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
 
 ## Rate Limiting (Bucket4j)
 
+**Memory note**: the in-memory `buckets` map grows with every distinct client. For public traffic, use an expiring cache (e.g., Caffeine `expireAfterAccess`) or enforce limits at the gateway.
+
 **Security note on client IP**: `X-Forwarded-For` is spoofable unless Spring is configured to trust the proxy. Only use forwarded headers when:
 1. The app is behind a trusted reverse proxy (nginx, AWS ALB, etc.)
 2. `server.forward-headers-strategy=NATIVE` (or `FRAMEWORK`) is set in `application.properties`
@@ -128,7 +130,7 @@ public <T> T withRetry(Supplier<T> supplier, int maxRetries) {
   while (true) {
     try {
       return supplier.get();
-    } catch (Exception ex) {
+    } catch (RuntimeException ex) {
       attempts++;
       if (attempts >= maxRetries) throw ex;
       try {

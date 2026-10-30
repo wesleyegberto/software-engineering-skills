@@ -8,7 +8,6 @@ package com.example.presentation.rest;
 import com.example.application.dto.UserRequest;
 import com.example.application.dto.UserResponse;
 import com.example.application.service.UserService;
-import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
@@ -16,10 +15,13 @@ import reactor.core.publisher.Mono;
 
 @RestController
 @RequestMapping("/api/users")
-@RequiredArgsConstructor
 public class UserController {
 
     private final UserService userService;
+
+    public UserController(UserService userService) {
+        this.userService = userService;
+    }
 
     @GetMapping
     public Flux<UserResponse> getAllUsers() {
@@ -63,18 +65,21 @@ import com.example.application.dto.UserResponse;
 import com.example.application.mapper.UserMapper;
 import com.example.domain.model.User;
 import com.example.domain.repository.UserRepository;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 @Service
-@RequiredArgsConstructor
 public class UserService {
 
     private final UserRepository userRepository;
     private final UserMapper userMapper;
+
+    public UserService(UserRepository userRepository, UserMapper userMapper) {
+        this.userRepository = userRepository;
+        this.userMapper = userMapper;
+    }
 
     public Flux<UserResponse> findAll() {
         return userRepository.findAll()
@@ -209,7 +214,6 @@ spring:
 package com.example.infrastructure.client;
 
 import com.example.application.dto.ExternalUserDto;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
@@ -218,10 +222,13 @@ import reactor.util.retry.Retry;
 import java.time.Duration;
 
 @Component
-@RequiredArgsConstructor
 public class ExternalUserClient {
 
     private final WebClient webClient;
+
+    public ExternalUserClient(WebClient webClient) {
+        this.webClient = webClient;
+    }
 
     public Mono<ExternalUserDto> getUser(Long id) {
         return webClient

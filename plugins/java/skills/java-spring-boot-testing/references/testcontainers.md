@@ -51,6 +51,27 @@ class UserServiceIntegrationTest {
 
 ---
 
+## @ServiceConnection (Spring Boot 3.1+)
+
+With `spring-boot-testcontainers` on the test classpath, `@ServiceConnection` replaces the
+`@DynamicPropertySource` block: Boot derives URL, username and password from the container.
+
+```java
+@SpringBootTest
+@Testcontainers
+class UserServiceIntegrationTest {
+
+    @Container
+    @ServiceConnection
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
+}
+```
+
+Prefer it over `@DynamicPropertySource` whenever the container type is supported.
+Do not pin the Testcontainers version; let the Spring Boot BOM manage it.
+
+---
+
 ## Shared Container — AbstractIntegrationTest
 
 Reuse a single container across all integration tests to speed up the suite.

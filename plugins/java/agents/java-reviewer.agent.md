@@ -46,7 +46,7 @@ If any CRITICAL security issue is found, stop and escalate to `security-reviewer
 - **Entity exposed in response**: JPA entity returned directly from controller — use DTO or record projection
 
 ### HIGH -- JPA / Database
-> Apply `/java-jpa-patterns` for entity design, relationship mapping, N+1 prevention, and transaction boundaries.
+> Apply `/java-spring-boot-expert` (`references/data.md`) for entity design, relationship mapping, N+1 prevention, and transaction boundaries.
 
 - **N+1 query problem**: `FetchType.EAGER` on collections — use `JOIN FETCH` or `@EntityGraph`
 - **Unbounded list endpoints**: Returning `List<T>` from endpoints without `Pageable` and `Page<T>`
@@ -104,9 +104,9 @@ Read `pom.xml`, `build.gradle`, or `build.gradle.kts` to determine the build too
 |-------|--------------|
 | `java-spring-boot-security` | CRITICAL security findings — auth, validation, CORS/CSRF, secrets |
 | `java-spring-boot-patterns` | HIGH architecture findings — layering, controllers, services, DTOs |
-| `java-jpa-patterns` | HIGH JPA findings — entities, N+1, relationships, transactions |
+| `java-spring-boot-expert` | HIGH JPA findings — entities, N+1, relationships, transactions |
 | `java-coding-standards` | MEDIUM idiom findings — naming, Optional, streams, records |
-| `java-spring-boot-engineer` | General Spring Boot implementation guidance and examples |
+| `java-spring-boot-expert` | General Spring Boot implementation guidance and examples |
 | `java-spring-boot-verification-loop` | Run before approving any PR — build, static analysis, test coverage, CVE scan |
 | `programming-skills:code-review` | Full structured code review pass across all dimensions |
 

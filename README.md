@@ -203,13 +203,13 @@ Foundation plugin with general software engineering knowledge. All other plugins
 
 Agents, commands and skills for Java development with Spring Boot.
 
-**6 agents** · **7 commands** · **11 skills**
+**6 agents** · **7 commands** · **9 skills**
 
 | Category | Items |
 |----------|-------|
 | 🤖 Agents | `java-architect`, `java-build-resolver`, `java-feature-development`, `java-mcp-developer`, `java-reviewer`, `java-spring-boot` |
 | ⚡ Commands | `/create-project`, `/docs`, `/junit`, `/mcp-server-generator`, `/refactoring-extract-method`, `/refactoring-remove-parameter`, `/spring-boot` |
-| 🧰 Skills | `java-architect`, `java-code-review`, `java-coding-standards`, `java-jackknife`, `java-tools`, `java-jpa-patterns`, `java-performance`, `java-spring-boot-expert`, `java-spring-boot-security`, `java-spring-boot-testing`, `java-spring-boot-verification-loop`, `java-feature-development` |
+| 🧰 Skills | `java-code-review`, `java-coding-standards`, `java-jackknife`, `java-tools`, `java-performance`, `java-spring-boot-expert`, `java-spring-boot-security`, `java-spring-boot-testing`, `java-spring-boot-verification-loop`, `java-feature-development` |
 
 ---
 
@@ -231,7 +231,7 @@ Agents, commands and skills for Python development.
 
 Agents, commands and skills for Node.js/JavaScript/TypeScript development.
 
-**3 agents** · **2 commands** · **11 skills**
+**3 agents** · **2 commands** · **9 skills**
 
 | Category | Items |
 |----------|-------|

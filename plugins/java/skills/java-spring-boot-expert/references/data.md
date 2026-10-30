@@ -14,10 +14,6 @@ metadata:
     @Index(name = "idx_username", columnList = "username")
 })
 @EntityListeners(AuditingEntityListener.class)
-@Getter @Setter
-@NoArgsConstructor
-@AllArgsConstructor
-@Builder
 public class User {
 
     @Id
@@ -34,11 +30,9 @@ public class User {
     private String username;
 
     @Column(nullable = false)
-    @Builder.Default
     private Boolean active = true;
 
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
-    @Builder.Default
     private List<Address> addresses = new ArrayList<>();
 
     @ManyToMany
@@ -47,7 +41,6 @@ public class User {
         joinColumns = @JoinColumn(name = "user_id"),
         inverseJoinColumns = @JoinColumn(name = "role_id")
     )
-    @Builder.Default
     private Set<Role> roles = new HashSet<>();
 
     @CreatedDate
@@ -60,6 +53,44 @@ public class User {
 
     @Version
     private Long version;
+
+    // Required by JPA; not for application code
+    protected User() {
+    }
+
+    public User(String email, String username, String password) {
+        this.email = email;
+        this.username = username;
+        this.password = password;
+    }
+
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
+
+    public String getPassword() { return password; }
+    public void setPassword(String password) { this.password = password; }
+
+    public String getUsername() { return username; }
+    public void setUsername(String username) { this.username = username; }
+
+    public Boolean getActive() { return active; }
+    public void setActive(Boolean active) { this.active = active; }
+
+    public List<Address> getAddresses() { return addresses; }
+
+    public Set<Role> getRoles() { return roles; }
+    public void setRoles(Set<Role> roles) { this.roles = roles; }
+
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+    public LocalDateTime getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+
+    public Long getVersion() { return version; }
 
     // Helper methods for bidirectional relationships
     public void addAddress(Address address) {
@@ -135,9 +166,12 @@ public class UserSpecifications {
 
 // Usage in service
 @Service
-@RequiredArgsConstructor
 public class UserService {
     private final UserRepository userRepository;
+
+    public UserService(UserRepository userRepository) {
+        this.userRepository = userRepository;
+    }
 
     public Page<User> searchUsers(UserSearchCriteria criteria, Pageable pageable) {
         Specification<User> spec = Specification
@@ -154,7 +188,6 @@ public class UserService {
 
 ```java
 @Service
-@RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class OrderService {
     private final OrderRepository orderRepository;
@@ -162,13 +195,21 @@ public class OrderService {
     private final InventoryService inventoryService;
     private final NotificationService notificationService;
 
+    public OrderService(
+            OrderRepository orderRepository,
+            PaymentService paymentService,
+            InventoryService inventoryService,
+            NotificationService notificationService) {
+        this.orderRepository = orderRepository;
+        this.paymentService = paymentService;
+        this.inventoryService = inventoryService;
+        this.notificationService = notificationService;
+    }
+
     @Transactional
     public Order createOrder(OrderCreateRequest request) {
         // All operations in single transaction
-        Order order = Order.builder()
-            .customerId(request.customerId())
-            .status(OrderStatus.PENDING)
-            .build();
+        Order order = new Order(request.customerId(), OrderStatus.PENDING);
 
         request.items().forEach(item -> {
             inventoryService.reserveStock(item.productId(), item.quantity());
@@ -238,7 +279,6 @@ public class JpaAuditingConfig {
 
 @MappedSuperclass
 @EntityListeners(AuditingEntityListener.class)
-@Getter @Setter
 public abstract class AuditableEntity {
 
     @CreatedDate
@@ -256,6 +296,11 @@ public abstract class AuditableEntity {
     @LastModifiedBy
     @Column(nullable = false, length = 100)
     private String updatedBy;
+
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public String getCreatedBy() { return createdBy; }
+    public LocalDateTime getUpdatedAt() { return updatedAt; }
+    public String getUpdatedBy() { return updatedBy; }
 }
 ```
 
@@ -295,11 +340,15 @@ List<UserSummaryDto> dtos = userRepository.findAllBy(UserSummaryDto.class);
 
 ```java
 @Service
-@RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class UserQueryService {
     private final UserRepository userRepository;
     private final EntityManager entityManager;
+
+    public UserQueryService(UserRepository userRepository, EntityManager entityManager) {
+        this.userRepository = userRepository;
+        this.entityManager = entityManager;
+    }
 
     // N+1 problem solved with JOIN FETCH
     @Query("SELECT DISTINCT u FROM User u " +
@@ -384,3 +433,17 @@ CREATE INDEX idx_addresses_user_id ON addresses(user_id);
 | `@Modifying` | Marks query as UPDATE/DELETE |
 | `@EntityGraph` | Defines fetch graph for associations |
 | `@Version` | Optimistic locking version field |
+
+## Connection Pool and Diagnostics Notes
+
+```properties
+# PostgreSQL LOB handling
+spring.jpa.properties.hibernate.jdbc.lob.non_contextual_creation=true
+
+# Batch writes (saveAll)
+spring.jpa.properties.hibernate.jdbc.batch_size=50
+
+# Log SQL and bind parameters when checking query efficiency
+logging.level.org.hibernate.SQL=DEBUG
+logging.level.org.hibernate.orm.jdbc.bind=TRACE
+```

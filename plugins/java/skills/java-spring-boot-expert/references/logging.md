@@ -224,13 +224,6 @@ import org.slf4j.LoggerFactory;
 public class OrderService {
     private static final Logger log = LoggerFactory.getLogger(OrderService.class);
 }
-
-// Or with Lombok
-@Slf4j
-@Service
-public class OrderService {
-    // use `log` directly
-}
 ```
 
 ### Parameterized Logging
@@ -429,8 +422,8 @@ void methodB() {
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    @ExceptionHandler(Exception.class)
-    public ResponseEntity<?> handle(Exception e, HttpServletRequest request) {
+    @ExceptionHandler(RuntimeException.class)
+    public ResponseEntity<?> handle(RuntimeException e, HttpServletRequest request) {
         log.error("Request failed",
             kv("path", request.getRequestURI()),
             kv("method", request.getMethod()),
@@ -509,5 +502,5 @@ cat app.log | jq 'select(.requestId == "abc123") | {time: .timestamp, step: .ste
 ## Related Skills
 
 - `spring-boot-patterns` - Spring Boot configuration
-- `jpa-patterns` - Database logging (SQL queries)
+- `data.md` - Database logging (SQL queries)
 - Future: `observability-patterns` - Metrics, tracing, full observability

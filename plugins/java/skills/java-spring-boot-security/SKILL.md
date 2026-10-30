@@ -139,8 +139,8 @@ public User register(CreateUserDto dto) {
 
 ## CSRF Protection
 
-- For browser session apps, keep CSRF enabled; include token in forms/headers
-- For pure APIs with Bearer tokens, disable CSRF and rely on stateless auth
+- Controllers that serve browser sessions or forms (cookie-based auth): keep CSRF enabled and send the token in forms/headers
+- REST controllers authenticated only by a Bearer token (stateless, no session cookie): disable CSRF and rely on stateless auth
 
 ```java
 http
@@ -211,36 +211,9 @@ http.cors(cors -> cors.configurationSource(corsConfigurationSource()));
 
 ## Rate Limiting
 
-- Apply Bucket4j or gateway-level limits on expensive endpoints
+- Apply gateway-level limits or Bucket4j on expensive endpoints
 - Log and alert on bursts; return 429 with retry hints
-
-```java
-// Using Bucket4j for per-endpoint rate limiting
-@Component
-public class RateLimitFilter extends OncePerRequestFilter {
-  private final Map<String, Bucket> buckets = new ConcurrentHashMap<>();
-
-  private Bucket createBucket() {
-    return Bucket.builder()
-        .addLimit(Bandwidth.classic(100, Refill.intervally(100, Duration.ofMinutes(1))))
-        .build();
-  }
-
-  @Override
-  protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
-      FilterChain chain) throws ServletException, IOException {
-    String clientIp = request.getRemoteAddr();
-    Bucket bucket = buckets.computeIfAbsent(clientIp, k -> createBucket());
-
-    if (bucket.tryConsume(1)) {
-      chain.doFilter(request, response);
-    } else {
-      response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-      response.getWriter().write("{\"error\": \"Rate limit exceeded\"}");
-    }
-  }
-}
-```
+- Implementation (including the client-IP and proxy caveats): `java-spring-boot-expert` → `references/patterns.md` ("Rate Limiting")
 
 ## Dependency Security
 

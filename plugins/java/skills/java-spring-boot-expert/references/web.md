@@ -11,9 +11,12 @@ metadata:
 @RestController
 @RequestMapping("/api/v1/users")
 @Validated
-@RequiredArgsConstructor
 public class UserController {
     private final UserService userService;
+
+    public UserController(UserService userService) {
+        this.userService = userService;
+    }
 
     @GetMapping
     public ResponseEntity<Page<UserResponse>> getUsers(
@@ -119,8 +122,9 @@ public record UserResponse(
 
 ```java
 @RestControllerAdvice
-@Slf4j
 public class GlobalExceptionHandler {
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotFound(
@@ -170,9 +174,9 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(error, HttpStatus.CONFLICT);
     }
 
-    @ExceptionHandler(Exception.class)
+    @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<ErrorResponse> handleGlobalException(
-            Exception ex, WebRequest request) {
+            RuntimeException ex, WebRequest request) {
         log.error("Unexpected error", ex);
         ErrorResponse error = new ErrorResponse(
             HttpStatus.INTERNAL_SERVER_ERROR.value(),
@@ -212,9 +216,12 @@ public @interface UniqueEmail {
 }
 
 @Component
-@RequiredArgsConstructor
 public class UniqueEmailValidator implements ConstraintValidator<UniqueEmail, String> {
     private final UserRepository userRepository;
+
+    public UniqueEmailValidator(UserRepository userRepository) {
+        this.userRepository = userRepository;
+    }
 
     @Override
     public boolean isValid(String email, ConstraintValidatorContext context) {
@@ -247,9 +254,12 @@ public class WebClientConfig {
 }
 
 @Service
-@RequiredArgsConstructor
 public class ExternalApiService {
     private final WebClient webClient;
+
+    public ExternalApiService(WebClient webClient) {
+        this.webClient = webClient;
+    }
 
     public Mono<ExternalDataResponse> fetchData(String id) {
         return webClient

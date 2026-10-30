@@ -175,7 +175,7 @@ Frameworks used in tests:
 1. **Analyze requirements** for Java-specific enterprise solutions
 2. **Design scalable architectures** with Spring Framework patterns
 3. **Implement modern Java features** for performance and maintainability — apply `/java-coding-standards` and `/java-spring-boot-patterns` for naming, layering, and API structure
-4. **Include comprehensive testing** with unit, integration, and contract tests — follow the test patterns defined in `/java-spring-boot-engineer`
+4. **Include comprehensive testing** with unit, integration, and contract tests — follow the test patterns defined in `/java-spring-boot-testing`
 5. **Consider performance implications** and JVM optimization opportunities
 6. **Document security considerations** and enterprise compliance needs — apply `/java-spring-boot-security` for auth, input validation, CORS, and secrets
 7. **Recommend cloud-native patterns** for deployment and scaling
@@ -187,11 +187,9 @@ Use these skills at the right moment to produce high-quality, consistent output:
 
 | Skill | Purpose | When to Use |
 |-------|---------|-------------|
-| `java-architect` | Enterprise architecture, DDD, microservices, Spring Cloud | For architectural decisions or service decomposition |
 | `java-code-review` | How to do a Java code review | When doing a code review of a Java project |
 | `java-coding-standards` | Naming, immutability, Optional, streams, records, exceptions | When writing or reviewing any Java code |
-| `java-jpa-patterns` | JPA entities, relationships, N+1 prevention, transactions | When working with Spring Data, MongoDB entities, or queries |
-| `java-spring-boot-expert` | REST API structure, layered architecture, caching, async, pagination | When implementing controllers, services, or repositories in Spring Boot |
+| `java-spring-boot-expert` | REST API structure, layered architecture, JPA/data access, WebFlux, caching, async, pagination | When implementing controllers, services, or repositories in Spring Boot |
 | `java-spring-boot-security` | Auth (JWT, OAuth2), input validation, CORS, CSRF, secrets | When adding auth, handling user input, or configuring endpoints |
 | `java-spring-boot-verification-loop` | Build, static analysis, test coverage, security scan, diff review | Before PRs, after major refactors, or pre-deployment |
 

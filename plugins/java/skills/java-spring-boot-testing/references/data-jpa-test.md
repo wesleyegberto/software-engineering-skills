@@ -45,9 +45,7 @@ class UserRepositoryTest {
     @Test
     @DisplayName("Should find user by email")
     void shouldFindUserByEmail() {
-        User user = User.builder()
-            .email("test@example.com").password("password")
-            .username("testuser").active(true).build();
+        User user = new User("test@example.com", "testuser", "password");
         entityManager.persistAndFlush(user);
 
         Optional<User> found = userRepository.findByEmail("test@example.com");
@@ -59,9 +57,7 @@ class UserRepositoryTest {
     @Test
     @DisplayName("Should check if email exists")
     void shouldCheckIfEmailExists() {
-        User user = User.builder()
-            .email("test@example.com").password("password")
-            .username("testuser").active(true).build();
+        User user = new User("test@example.com", "testuser", "password");
         entityManager.persistAndFlush(user);
 
         assertThat(userRepository.existsByEmail("test@example.com")).isTrue();
@@ -70,12 +66,11 @@ class UserRepositoryTest {
     @Test
     @DisplayName("Should fetch user with roles")
     void shouldFetchUserWithRoles() {
-        Role adminRole = Role.builder().name("ADMIN").build();
+        Role adminRole = new Role("ADMIN");
         entityManager.persist(adminRole);
 
-        User user = User.builder()
-            .email("admin@example.com").password("password")
-            .username("admin").active(true).roles(Set.of(adminRole)).build();
+        User user = new User("admin@example.com", "admin", "password");
+        user.setRoles(Set.of(adminRole));
         entityManager.persistAndFlush(user);
         entityManager.clear(); // detach to force lazy load
 

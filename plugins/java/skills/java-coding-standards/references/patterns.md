@@ -122,5 +122,5 @@ String message = switch (result) {
 ## References
 
 See skill: `java-spring-boot-expert` for Spring Boot architecture patterns.
-See skill: `java-jpa-patterns` for entity design and query optimization.
+See skill: `java-spring-boot-expert` (`references/data.md`) for entity design and query optimization.
 

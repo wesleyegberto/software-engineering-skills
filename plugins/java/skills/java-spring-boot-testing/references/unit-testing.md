@@ -22,8 +22,8 @@ class UserServiceTest {
         UserCreateRequest request = new UserCreateRequest(
             "test@example.com", "Password123", "testuser", 25);
 
-        User user = User.builder()
-            .id(1L).email(request.email()).username(request.username()).build();
+        User user = new User(request.email(), request.username(), "encodedPassword");
+        user.setId(1L);
 
         when(userRepository.existsByEmail(request.email())).thenReturn(false);
         when(passwordEncoder.encode(request.password())).thenReturn("encodedPassword");
@@ -107,9 +107,10 @@ public class UserTestBuilder {
     public UserTestBuilder inactive()               { this.active = false; return this; }
 
     public User build() {
-        return User.builder()
-            .id(id).email(email).username(username).active(active)
-            .build();
+        User user = new User(email, username, "password");
+        user.setId(id);
+        user.setActive(active);
+        return user;
     }
 }
 ```
