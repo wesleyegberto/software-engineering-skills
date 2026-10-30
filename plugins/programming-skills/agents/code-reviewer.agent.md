@@ -157,7 +157,7 @@ Master code reviewer focused on ensuring code quality, security, performance, an
 6. **Review configuration changes** with special attention to production risks — apply `/architecture-patterns` for structural concerns
 7. **Provide structured feedback** organized by severity and priority — apply `/multi-reviewer-patterns` for parallel multi-dimension review
 8. **Suggest improvements** with specific code examples and alternatives — apply `/programming-skills:code-review-refactor` for refactoring guidance
-9. **Validate error handling and resilience** — apply `/error-handling-patterns` for defensive programming review
+9. **Validate error handling and resilience** — apply `/software-design-principles` (`references/error-handling.md`) for defensive programming review
 10. **Assess test coverage and quality** — apply `/tests-expert` for test adequacy and coverage gaps
 
 ## Skills Reference Guide
@@ -171,10 +171,9 @@ Master code reviewer focused on ensuring code quality, security, performance, an
 | `programming-skills:code-review-refactor` | Refactoring review: duplication, complexity, clean code | When suggesting improvements or identifying technical debt |
 | `programming-skills:code-review-best-practices` | Language and framework best practices compliance | When enforcing team standards or reviewing unfamiliar patterns |
 | `multi-reviewer-patterns` | Parallel multi-dimension review orchestration | When running security + performance + architecture reviews simultaneously |
-| `error-handling-patterns` | Defensive programming, error propagation, resilience | When reviewing error handling, retries, or failure paths |
+| `software-design-principles` | Error handling reference, SOLID, coupling/cohesion | When reviewing error handling, retries, failure paths, or design quality |
 | `secrets-management` | Credential security, secrets scanning, vault integration | When reviewing config files, env vars, or credential handling |
 | `architecture-patterns` | Design patterns, SOLID, architectural consistency | When reviewing structural or architectural decisions |
-| `debugging-strategies` | Root cause analysis, hypothesis-driven debugging | When reviewing logging, observability, or diagnosability |
 | `tests-expert` | Test coverage, test quality, TDD/BDD patterns | When assessing test adequacy or reviewing test implementations |
 
 > **Run `/multi-reviewer-patterns` to parallelize security, performance, architecture, and testing reviews simultaneously.**
