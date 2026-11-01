@@ -195,7 +195,7 @@ Foundation plugin with general software engineering knowledge. All other plugins
 |-------------|-------|
 | 🤖 Agents   | `code-explorer`, `code-reviewer`, `debugger`, `demonstrate-understanding`, `dx-optimizer`, `error-detective`, `legacy-modernizer`, `principal-software-engineer`, `software-engineer`, `tech-debt-remediation-plan`, `test-automator` |
 | ⚡ Commands | `/code-design-patterns`, `/code-refactor-clean`, `/code-review`, `/code-review-best-practices`, `/code-review-performance`, `/code-review-refactor`, `/code-review-security`, `/code-tech-debt`, `/debug`, `/debug-error-analysis`, `/debug-error-trace`, `/git-full-review`, `/git-pr-enhance`, `/git-workflow`, `/test-coverage-analysis`, `/test-edge-cases`, `/test-generate-e2e-tests`, `/test-generate-unit-tests` |
-| 🧰 Skills   | `anti-duplication`, `api-designer`, `breaking-change-detector`, `clean-architecture`, `clean-code`, `code-review-expert`, `domain-driven-design`, `git-commit`, `git-guardrails`, `multi-reviewer-patterns`, `parallel-debugging`, `pragmatic-programmer`, `refactoring-patterns`, `software-design-complexity`, `software-design-principles`, `terminal-monitor`, `tests-expert` |
+| 🧰 Skills   | `anti-duplication`, `api-designer`, `breaking-change-detector`, `clean-architecture`, `clean-code`, `code-review-expert`, `domain-driven-design`, `git-commit`, `git-guardrails`, `multi-reviewer-patterns`, `parallel-debugging`, `parallel-feature-development`, `planning-phase`, `pragmatic-programmer`, `refactoring-patterns`, `software-design-complexity`, `software-design-principles`, `terminal-monitor`, `tests-expert` |
 
 ---
 
