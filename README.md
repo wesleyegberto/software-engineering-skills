@@ -353,6 +353,8 @@ Contributions are welcome! To add a new skill, agent or command:
 
 ## Resources
 
+- [Skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)
+
 Credits and references used.
 
 - [Jeffallan](https://github.com/Jeffallan/claude-skills)
