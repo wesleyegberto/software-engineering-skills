@@ -14,6 +14,18 @@ Classify the work in one line and tell the user. The skills only suggest a path;
 
 A change is **not** a quick fix when it touches more than about 3 files or more than one layer, changes an API/schema/event contract, needs a design decision (several valid approaches with trade-offs), or has unclear scope.
 
+The `size` frontmatter value in `prd.md` and `plan.md` uses the same labels: `XS | S | M | L | XL`.
+
+## Maturity checklist
+
+Shared by `/workflow-explore-idea` (interview) and `/workflow-intake` (gap report). Classify each item as covered, partial or missing, and ask only about the rest:
+
+problem · target users · proposed solution · alternatives considered (and why this one) · non-negotiable requirements · main use cases · acceptance criteria · dependencies and risks · success criteria · scope (smallest increment that delivers value) and out of scope. Add API, data, integrations and NFRs when they apply to the delivery type.
+
+## Questions
+
+Use `AskUserQuestion`; group **independent** questions in one call (up to 4). Ask one at a time only when an answer changes the next question.
+
 ## Status values (frontmatter `status`, always lowercase)
 
 | File | Values and who sets them |
@@ -26,7 +38,7 @@ Status is also used to keep lists short: planning lists only PRDs without a plan
 
 ## Folder argument
 
-Every skill that follows another accepts a feature folder as argument: exact name, unique fragment or Jira key (folders created from Jira start with the lowercase key). Validate that the folder exists and has the file the step needs; otherwise say so. A fragment matching several folders lists only those.
+Every skill that follows another accepts a feature folder as argument (e.g. `/workflow-prd-to-plan 2026-10-27-export-orders`): exact name, unique fragment or Jira key (folders created from Jira start with the lowercase key). When given, use it and skip the search and the question. Validate that the folder exists and has the file the step needs; otherwise say so. A fragment matching several folders lists only those.
 
 ## Project folders (`/workflow-setup`)
 

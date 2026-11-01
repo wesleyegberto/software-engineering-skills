@@ -144,15 +144,15 @@ Maturity checklist: problem, target users, solution, alternatives, non-negotiabl
 | Step | Action |
 |------|--------|
 | 0 — Load plan | Loads `plan.md`; resumes progress; single-story plans run inline without subagents |
-| 0.5 / 0.6 | Optional `--worktree` and `--monitor` |
-| 1–2 — Stack | Detects the stack and maps it to a `*-feature-development` skill |
-| 3 — Tracker | `implementation-status.md` |
-| 4 — Enablers | Sequential, in dependency order |
-| 5 — Stories | Parallel by dependency tier |
-| 6 — Tests | Runs the suite |
-| 7–8 — Artifacts, report | Consolidates artifacts under `artifacts/<stack>/<slug>/` |
+| 0.5 — Flags | Optional `--worktree` (`references/worktree.md`) and `--monitor` (`references/monitor.md`) |
+| 1 — Stack | Detects the stack and picks the `*-feature-development` agent (single table: agent, temp dir, artifacts folder, test command) |
+| 2 — Tracker | `implementation-status.md` |
+| 3 — Enablers | Sequential, in dependency order |
+| 4 — Stories | Parallel by dependency tier |
+| 5 — Tests | Runs the suite; at most 2 auto-fix rounds |
+| 6–7 — Artifacts, report | Consolidates artifacts under `artifacts/<stack>/<slug>/`; cleanup and final report |
 
-Agents get file paths and a "Pre-supplied context (workflow mode)" block: the `*-feature-development` skills skip their own interview, analysis and architecture phases and start at implementation.
+The agent prompt template lives in `references/agent-prompt.md`. Agents get file paths and a "Pre-supplied context (workflow mode)" block: the `*-feature-development` skills skip their own interview, analysis and architecture phases and start at implementation.
 
 | Detected stack | Skill used |
 |----------------|------------|

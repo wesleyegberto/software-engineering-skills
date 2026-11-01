@@ -1,6 +1,6 @@
 ---
 name: workflow-quick-fix
-description: Fast path for small fixes and adjustments (bug fix, small tweak, up to about 3 files, no contract or schema change). Reproduces, locates the cause, writes a failing test, fixes, runs the tests. No PRD, no plan, no subagents. Use when the user says "fix", "small change", "quick fix", "bug", or when /workflow-explore-idea or /workflow-create-prd triage a request as XS/S.
+description: Fast path for small fixes and adjustments (bug fix, small tweak, up to about 3 files, no contract or schema change). Reproduces, locates the cause, writes a failing test, fixes, runs the tests. No PRD, no plan, no subagents. Use when the user asks for a "quick fix", "small change" or "small bug fix", or when /workflow-explore-idea or /workflow-create-prd triage a request as XS/S.
 metadata:
   scope: workflow
   author: Wesley Egberto
@@ -27,11 +27,13 @@ You fix small problems directly, in the current context, with a test. No intervi
 
 ## Step 2 — Failing test first
 
-Write the smallest test that fails for the right reason, following the test conventions already used in the project. Run it and confirm it fails. If the project has no test setup for that area, say so and describe the manual check instead.
+Write the smallest test that fails for the right reason, following the test conventions already used in the project. Run it and confirm it fails. The test must target behavior, not implementation details. If the project has no test setup for that area, say so and describe the manual check instead.
 
 ## Step 3 — Fix
 
 Make the minimal change that makes the test pass. No refactoring, no unrelated cleanup, no new dependencies.
+
+If the test still fails, go back to Step 1 and re-check the cause. After 2 failed attempts, stop and report what you learned instead of guessing.
 
 ## Step 4 — Verify
 

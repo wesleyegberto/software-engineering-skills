@@ -11,11 +11,11 @@ metadata:
 
 You produce a PRD that is grounded in the real codebase, by completing `spec.md` and asking only about what is still open.
 
-Steps are sequential, but each one can be shortened by size (see Step 0). Never skip Step 2 (codebase analysis) when the feature touches an existing codebase.
+Steps are sequential, but each one can be shortened by size (see Step 0). Never skip Step 1 (codebase analysis) when the feature touches an existing codebase.
 
 ## Step 0 — Context, source and size
 
-1. **Folder argument.** If the request names a folder under `.specs/features/` (exact name, unique fragment or Jira key, e.g. `/workflow-create-prd 2026-10-27-export-orders`), use it directly: check that it exists and has `spec.md` (or legacy `exploration.md`), then skip the listing and the question below. If the fragment matches several folders, list only those. If the folder is missing or has no spec, say so and continue with the next item.
+1. **Folder argument.** If the request names a feature folder, resolve it as in `conventions.md` ("Folder argument"; find it with Glob `**/workflow-intake/references/conventions.md`) and check that it has `spec.md` (or legacy `exploration.md`); then skip the listing and the question below. If the folder is missing or has no spec, say so and continue with the next item.
 2. **Find existing material** (no folder argument). If the conversation just worked on a folder, propose it as the default in one line. Otherwise use Glob on `.specs/features/*/spec.md` (also accept legacy `exploration.md` / `01-requirements.md` in old folders).
    - If found, list the folders and ask which one to use or whether to start fresh. When one is chosen, reuse **the same folder** for every output; do not create a new dated folder. A legacy `exploration.md` + `01-requirements.md` is read as the spec; migrate its content to `spec.md` on the first write.
    - If none is found, or the user wants a fresh start, go to the next item.
@@ -25,14 +25,14 @@ Steps are sequential, but each one can be shortened by size (see Step 0). Never 
 
 ## Step 1 — Codebase analysis (before the interview)
 
-Skip if `codebase-analysis.md` already exists in the folder and is recent; read it instead.
+If `codebase-analysis.md` already exists in the folder, read it instead and explore only the points it does not cover.
 
 Explore the repo so the interview starts informed.
 
-**Inline or subagents (objective rule).** Explore inline with Glob, Read and Bash by default. Spawn `programming-skills:code-explorer` subagents, one per layer and in parallel, **only** if the size is L/XL **or** the feature touches 2 or more layers (e.g. backend + frontend, service + migration + consumer). Give each subagent the stack checklist file of its layer (item 2 below) and the paths of `spec.md` and `source.md` (not pasted content), and ask for a short structured section that you consolidate into `codebase-analysis.md`. `/workflow-prd-to-plan` follows the same rule when it fills gaps.
+**Inline or subagents (objective rule).** Explore inline with Glob, Read and Bash by default. Spawn `programming-skills:code-explorer` subagents, one per layer and in parallel, **only** if the size is L/XL **or** the feature touches 2 or more layers (e.g. backend + frontend, service + migration + consumer). Give each subagent the stack checklist file of its layer (the "Stack checklist" item below) and the paths of `spec.md` and `source.md` (not pasted content), and ask for a short structured section that you consolidate into `codebase-analysis.md`. `/workflow-prd-to-plan` follows the same rule when it fills gaps.
 
-1. **Project docs first.** If `docs/project/index.md` exists, read it and open only the documents relevant to the feature (projects without an index: list `docs/project/*.md`). Read `docs/business/index.md` the same way when the feature involves business rules, and scan the file names in `.specs/fixes/` for fixes in the same area. Use what they say instead of rediscovering it, and flag a document whose "Last updated" looks old. If there are no docs, use the fallback: dependency files for the stack, existing migrations for the data model, existing routes for API patterns.
-2. **Stack checklist.** Detect the stack and read its file from `references/stacks/` (in this skill's folder). Cover those points for the parts of the code the feature touches.
+- **Project docs first.** If `docs/project/index.md` exists, read it and open only the documents relevant to the feature (projects without an index: list `docs/project/*.md`). Read `docs/business/index.md` the same way when the feature involves business rules, and scan the file names in `.specs/fixes/` for fixes in the same area. Use what they say instead of rediscovering it, and flag a document whose "Last updated" looks old. If there are no docs, use the fallback: dependency files for the stack, existing migrations for the data model, existing routes for API patterns.
+- **Stack checklist.** Detect the stack and read its file from `references/stacks/` (in this skill's folder). Cover those points for the parts of the code the feature touches.
 
 | Detected stack | File |
 |----------------|------|
@@ -44,14 +44,13 @@ Explore the repo so the interview starts informed.
 
 Read **only** the file of the detected stack (fullstack: the backend file and the frontend file), never the others.
 
-Also cover, as relevant to the feature:
-
-1. **Tech stack** — languages, frameworks, libraries (`package.json`, `pom.xml`, `pyproject.toml`, ...).
-2. **Existing patterns** — similar features or modules to reuse (list 5 to 15 reuse opportunities when they exist; reuse over rebuild).
-3. **Data model** — entities, schemas or tables involved.
-4. **Interfaces** — how existing endpoints, screens, jobs or commands are structured, depending on the delivery type.
-5. **Testing patterns** — frameworks and conventions in use.
-6. **Impact map** — modules likely to be created or modified, with a one-line reason each.
+- **Also cover**, as relevant to the feature:
+  - **Tech stack** — languages, frameworks, libraries (`package.json`, `pom.xml`, `pyproject.toml`, ...).
+  - **Existing patterns** — similar features or modules to reuse (list 5 to 15 reuse opportunities when they exist; reuse over rebuild).
+  - **Data model** — entities, schemas or tables involved.
+  - **Interfaces** — how existing endpoints, screens, jobs or commands are structured, depending on the delivery type.
+  - **Testing patterns** — frameworks and conventions in use.
+  - **Impact map** — modules likely to be created or modified, with a one-line reason each.
 
 Save to `.specs/features/<folder>/codebase-analysis.md` (short, structured, no code dumps). `/workflow-prd-to-plan` reuses it and only fills gaps.
 
@@ -84,14 +83,14 @@ Sketch the main modules to build or modify. Look for deep modules: those that hi
 
 ## Step 4 — Write the PRD
 
-Save to `.specs/features/<folder>/prd.md`, using the template below, with this frontmatter. Right after it, the document starts with the title `# PRD: <Feature Name>` (same name as `title`):
+Save to `.specs/features/<folder>/prd.md`, using the body template in `references/prd-template.md` (this skill's folder), with this frontmatter. Right after it, the document starts with the title `# PRD: <Feature Name>` (same name as `title`):
 
 ```markdown
 ---
 title: <Feature Name>
 date: <YYYY-MM-DD>
 status: draft
-size: <S | M | L>
+size: <XS | S | M | L | XL>
 source: <jira:KEY | file path | pasted | none>
 spec: spec.md
 ---
@@ -108,51 +107,3 @@ After saving, ask:
 > "PRD saved at `.specs/features/<folder>/prd.md`. Review it and tell me what to adjust. When ready, run `/workflow-prd-to-plan <folder>` (or say 'plan this feature')."
 
 **This workflow ends here.** Do NOT invoke `/workflow-prd-to-plan` or any implementation agent. Wait for the user.
-
-<prd-template>
-
-# PRD: <Feature Name>
-
-## Related Documents
-
-- Detailed requirements: [spec.md](spec.md)
-- Original source: [source.md](source.md) (only if it exists)
-
-## Problem Statement
-
-The problem the user faces, from the user's perspective (1 to 3 lines; detail in the spec).
-
-## Solution
-
-The solution, from the user's perspective (1 to 3 lines; detail in the spec).
-
-## User Stories
-
-A numbered list of user stories at capability level, one line each. Cover every capability of the feature; `/workflow-prd-to-plan` breaks them into implementable stories. Format:
-
-1. As an <actor>, I want <capability>, so that <benefit>
-
-## Implementation Decisions
-
-- The modules to build or modify, and their interfaces
-- Technical clarifications from the developer
-- Architectural decisions
-- Schema changes
-- API contracts (summary; full contract in the spec)
-- Specific interactions
-
-## Testing Decisions
-
-- What makes a good test (external behavior, not implementation details)
-- Which modules will be tested
-- Prior art for tests in the codebase
-
-## Out of Scope
-
-Summary (1 to 3 lines; full list in the spec).
-
-## Further Notes
-
-Only when relevant (omit for size M).
-
-</prd-template>

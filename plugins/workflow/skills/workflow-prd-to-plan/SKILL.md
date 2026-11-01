@@ -16,7 +16,7 @@ Reuse what earlier phases already produced. Do not re-explore what `codebase-ana
 
 ## Step 0 — Context Check
 
-1. **Folder argument.** If the request names a folder under `.specs/features/` (exact name, unique fragment or Jira key, e.g. `/workflow-prd-to-plan 2026-10-27-export-orders`), use it: check that `prd.md` exists there and skip the search and the question. If it does not exist, say so. If the fragment matches several folders, list only those.
+1. **Folder argument.** If the request names a feature folder, resolve it as in `conventions.md` ("Folder argument"; find it with Glob `**/workflow-intake/references/conventions.md`) and check that `prd.md` exists there; then skip the search and the question.
 2. Without a folder argument: if the conversation just worked on a folder with a `prd.md`, propose it as the default in one line. Otherwise Glob `.specs/features/*/prd.md`, keep only folders that have no `plan.md` yet (or a plan with `status: draft`), and list them most recent first; ask which to plan. If none, ask whether to create a PRD with `/workflow-create-prd` or paste the PRD.
 3. Read the PRD. Use the **same folder** for all outputs; do NOT create a new dated folder.
 4. Set the PRD frontmatter `status: approved` (starting the planning is the approval; see `conventions.md`).
@@ -27,15 +27,15 @@ Reuse what earlier phases already produced. Do not re-explore what `codebase-ana
 
 ## Step 1 — Codebase Analysis (fill gaps only)
 
-> **Reference:** use the `planning-phase` skill as a guide: project docs loading, code reuse analysis, data model, API contracts, complexity estimation.
+> **Reference:** use the `programming-skills:planning-phase` skill as a guide: project docs loading, code reuse analysis, data model, API contracts, complexity estimation.
 
-0. Read `docs/project/index.md` if it exists and open only the relevant documents (no index: `docs/project/*.md`; no docs at all: dependency files, migrations, existing routes) before exploring. Do the same with `docs/business/index.md` for business rules.
-1. If `codebase-analysis.md` exists: read it and compare it with the **stack checklist** of the detected stack: one file in `references/stacks/` of the `workflow-create-prd` skill (`java-spring-boot.md`, `node-nestjs.md`, `python.md`, `react.md` or `nextjs.md`; find the folder with Glob `**/workflow-create-prd/references/stacks/`). Read only the file(s) of the detected stack. Explore only the points the analysis does not cover (e.g. frontend structure when the feature has UI, security, migrations, test conventions) and append them to the same file.
-2. If it does not exist: create it now with the same scope as in `/workflow-create-prd` Step 1 (project docs, stack checklist, reuse opportunities, data model, interfaces, testing patterns, impact map).
-3. **When to use subagents (objective rule).** Spawn them, in parallel, only if the size is L/XL **or** the feature touches 2 or more layers (e.g. backend + frontend, service + database migration + consumer). Otherwise explore inline.
+1. Read `docs/project/index.md` if it exists and open only the relevant documents (no index: `docs/project/*.md`; no docs at all: dependency files, migrations, existing routes) before exploring. Do the same with `docs/business/index.md` for business rules.
+2. If `codebase-analysis.md` exists: read it and compare it with the **stack checklist** of the detected stack: one file in `references/stacks/` of the `workflow-create-prd` skill (`java-spring-boot.md`, `node-nestjs.md`, `python.md`, `react.md` or `nextjs.md`; find the folder with Glob `**/workflow-create-prd/references/stacks/`). Read only the file(s) of the detected stack. Explore only the points the analysis does not cover (e.g. frontend structure when the feature has UI, security, migrations, test conventions) and append them to the same file.
+3. If it does not exist: create it now with the same scope as in `/workflow-create-prd` Step 1 (project docs, stack checklist, reuse opportunities, data model, interfaces, testing patterns, impact map).
+4. **When to use subagents (objective rule).** Spawn them, in parallel, only if the size is L/XL **or** the feature touches 2 or more layers (e.g. backend + frontend, service + database migration + consumer). Otherwise explore inline.
    - One `programming-skills:code-explorer` per layer that needs deeper exploration, using the template below with that stack's checklist file.
    - `frontend:ui-ux-designer` only if the PRD has a user interface.
-4. Code reuse: before designing, list reusable services, repositories, validators, components, schemas and hooks (path + how to reuse). Reuse over rebuild.
+5. Code reuse: before designing, list reusable services, repositories, validators, components, schemas and hooks (path + how to reuse). Reuse over rebuild.
 
 **Explorer prompt template** (replace the bracketed parts with the detected stack; pass paths, do not paste documents):
 
@@ -50,8 +50,8 @@ Agent:
 
     Document only what is missing there, for this layer, following the checklist file of
     <stack> in the workflow-create-prd skill (references/stacks/<stack>.md; find it with
-    Glob **/workflow-create-prd/references/stacks/<stack>.md). Do not read other stacks' files,
-    plus an impact map (files or packages likely created/modified, one reason each).
+    Glob **/workflow-create-prd/references/stacks/<stack>.md). Do not read other stacks' files.
+    Also deliver an impact map (files or packages likely created/modified, one reason each).
 
     Return a short structured markdown section to append to codebase-analysis.md.
 ```
@@ -148,7 +148,8 @@ Decompose the PRD capabilities into thin vertical slices that cut through all la
 - [ ] All tasks completed
 - [ ] Acceptance criteria met
 - [ ] Code review approved
-- [ ] Unit and integration tests passing
+- [ ] Unit and integration tests written and passing
+- [ ] Documentation updated
 - [ ] No regressions introduced
 
 ### User Validation Steps
@@ -191,7 +192,7 @@ Save to `.specs/features/<folder>/plan.md`:
 title: Plan — <Feature Name>
 date: <YYYY-MM-DD>
 status: draft
-size: <S | M | L>
+size: <XS | S | M | L | XL>
 source: <from the PRD frontmatter>
 prd: prd.md
 spec: spec.md
@@ -218,7 +219,7 @@ architecture: architecture.md   # only for L/XL; omit otherwise
 <one section per story>
 ```
 
-The Write tool reports failures; re-read the file only if the write returned an error. Then confirm:
+Then confirm:
 
 > "Implementation plan saved at `.specs/features/<folder>/plan.md`."
 

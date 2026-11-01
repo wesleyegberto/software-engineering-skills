@@ -1,6 +1,6 @@
 ---
 name: workflow-intake
-description: Import an external source (Jira issue, file or pasted content) for a feature or fix, snapshot it when needed, pre-fill spec.md and report which maturity items are covered, partial or missing so only the gaps are asked about. Use when /workflow-explore-idea, /workflow-create-prd or /workflow-quick-fix start from a Jira issue, file or pasted content, or when the user says "use this Jira issue", "start from this file" or "import this spec".
+description: Imports an external source (Jira issue, file or pasted content) for a feature or fix, snapshots it when needed, pre-fills spec.md and reports which maturity items are covered, partial or missing so only the gaps are asked about. Use when /workflow-explore-idea, /workflow-create-prd or /workflow-quick-fix start from a Jira issue, file or pasted content, or when the user says "use this Jira issue", "start from this file" or "import this spec".
 metadata:
   scope: workflow
   author: Wesley Egberto
@@ -65,13 +65,9 @@ Frontmatter of `source.md`: `type`, `reference` (key/URL/path), `captured` (date
 | Problem | covered | description |
 | Target users | missing | — |
 
-Items: problem, target users, solution, non-negotiable requirements, main use cases, acceptance criteria, dependencies/risks, success criteria, scope and out of scope. Add API, data, integrations and NFRs when they apply to the delivery type.
+Items: the maturity checklist in `references/conventions.md`.
 
 4. Return to the caller with: the folder, whether `source.md` was written, and the list of partial/missing items. The caller interviews only about those.
-
-## Step 5 — Size hint
-
-Using the size rubric in `references/conventions.md`, if the source is small and clear (XS/S), say so and let the caller offer `/workflow-quick-fix`. The user decides.
 
 ## Optional write-back (Jira)
 

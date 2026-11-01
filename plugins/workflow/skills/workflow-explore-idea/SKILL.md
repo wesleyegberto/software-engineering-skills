@@ -27,15 +27,7 @@ Build a draft of the maturity checklist from everything already known (user mess
 
 ### Checklist
 
-- [ ] Problem clearly defined
-- [ ] Target users identified
-- [ ] Proposed solution addresses the problem
-- [ ] Alternatives considered, with the reason for the choice
-- [ ] Non-negotiable requirements listed
-- [ ] Main use cases mapped
-- [ ] Dependencies and risks identified
-- [ ] Success criteria defined
-- [ ] Scope defined (smallest increment that delivers value) and out of scope
+Use the maturity checklist in `conventions.md` (problem, target users, solution, alternatives, non-negotiables, use cases, acceptance criteria, dependencies/risks, success criteria, scope/out of scope). Mark each item covered, partial or missing from what is already known.
 
 ### Question topics by theme
 
@@ -46,7 +38,7 @@ Build a draft of the maturity checklist from everything already known (user mess
 
 ### How to ask
 
-1. Use `AskUserQuestion`. Group **independent** questions in one call (up to 3). Ask one at a time only when an answer changes the next question.
+1. Use `AskUserQuestion`. Group **independent** questions in one call (up to 4). Ask one at a time only when an answer changes the next question.
 2. For each design decision, give your recommendation and why, then ask.
 3. Do not assume; if something is unclear, ask.
 4. For size M, 3 to 5 questions are usually enough. Stop as soon as the checklist is complete; do not ask to fill the sections for the sake of it.
