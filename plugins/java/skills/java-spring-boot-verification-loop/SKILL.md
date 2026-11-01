@@ -44,7 +44,7 @@ Gradle (if configured):
 
 ```bash
 mvn -T 4 test
-mvn jacoco:report   # verify 85%+ coverage
+mvn jacoco:report   # informational: look for untested branches of real logic, no threshold
 # or
 ./gradlew test jacocoTestReport
 ```

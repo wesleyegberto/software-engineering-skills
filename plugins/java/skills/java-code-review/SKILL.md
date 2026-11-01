@@ -1,411 +1,119 @@
 ---
 name: java-code-review
-description: Systematic code review for Java with null safety, exception handling, concurrency, and performance checks. Use when user says "review code", "check this PR", "code review", or before merging changes.
+description: Code review for Java and Spring Boot changes — security, error handling, Spring/JPA architecture, concurrency, tests and event-driven workflows, with severity levels, a fixed report format and approval criteria. Use when the user says "review code", "check this PR", "code review", or before merging Java changes. This is the single source of review criteria for the java-reviewer agent and for the review step of java-feature-development.
 metadata:
   scope: review
-  version: "1.0.0"
+  version: "2.0.0"
 ---
 
-# Java Code Review Skill
-
-Systematic code review checklist for Java projects.
-
-## When to Use
-- User says "review this code" / "check this PR" / "code review"
-- Before merging a PR
-- After implementing a feature
-
-## Review Strategy
-
-1. **Quick scan** - Understand intent, identify scope
-2. **Checklist pass** - Go through each category below
-3. **Summary** - List findings by severity (Critical → Minor)
-
-## Output Format
-
-```markdown
-## Code Review: [file/feature name]
-
-### Critical
-- [Issue description + line reference + suggestion]
-
-### Improvements
-- [Suggestion + rationale]
-
-### Minor/Style
-- [Nitpicks, optional improvements]
-
-### Good Practices Observed
-- [Positive feedback - important for morale]
-```
-
----
-
-## Review Checklist
-
-### 1. Null Safety
-
-**Check for:**
-```java
-// ❌ NPE risk
-String name = user.getName().toUpperCase();
-
-// ✅ Safe
-String name = Optional.ofNullable(user.getName())
-    .map(String::toUpperCase)
-    .orElse("");
-
-// ✅ Also safe (early return)
-if (user.getName() == null) {
-    return "";
-}
-return user.getName().toUpperCase();
-```
-
-**Flags:**
-- Chained method calls without null checks
-- Missing `@Nullable` / `@NonNull` annotations on public APIs
-- `Optional.get()` without `isPresent()` check
-- Returning `null` from methods that could return `Optional` or empty collection
-
-**Suggest:**
-- Use `Optional` for return types that may be absent
-- Use `Objects.requireNonNull()` for constructor/method params
-- Return empty collections instead of null: `Collections.emptyList()`
-
-### 2. Exception Handling
-
-**Check for:**
-```java
-// ❌ Swallowing exceptions
-try {
-    process();
-} catch (Exception e) {
-    // silently ignored
-}
-
-// ❌ Catching too broad
-catch (Exception e) { }
-catch (Throwable t) { }
-
-// ❌ Losing stack trace
-catch (IOException e) {
-    throw new RuntimeException(e.getMessage());
-}
-
-// ✅ Proper handling
-catch (IOException e) {
-    log.error("Failed to process file: {}", filename, e);
-    throw new ProcessingException("File processing failed", e);
-}
-```
-
-**Flags:**
-- Empty catch blocks
-- Catching `Exception` or `Throwable` broadly
-- Losing original exception (not chaining)
-- Using exceptions for flow control
-- Checked exceptions leaking through API boundaries
-
-**Suggest:**
-- Log with context AND stack trace
-- Use specific exception types
-- Chain exceptions with `cause`
-- Consider custom exceptions for domain errors
-
-### 3. Collections & Streams
-
-**Check for:**
-```java
-// ❌ Modifying while iterating
-for (Item item : items) {
-    if (item.isExpired()) {
-        items.remove(item);  // ConcurrentModificationException
-    }
-}
-
-// ✅ Use removeIf
-items.removeIf(Item::isExpired);
-
-// ❌ Stream for simple operations
-list.stream().forEach(System.out::println);
-
-// ✅ Simple loop is cleaner
-for (Item item : list) {
-    System.out.println(item);
-}
-
-// ❌ Collecting to modify
-List<String> names = users.stream()
-    .map(User::getName)
-    .collect(Collectors.toList());
-names.add("extra");  // Might be immutable!
-
-// ✅ Explicit mutable list
-List<String> names = users.stream()
-    .map(User::getName)
-    .collect(Collectors.toCollection(ArrayList::new));
-```
-
-**Flags:**
-- Modifying collections during iteration
-- Overusing streams for simple operations
-- Assuming `Collectors.toList()` returns mutable list
-- Not using `List.of()`, `Set.of()`, `Map.of()` for immutable collections
-- Parallel streams without understanding implications
-
-**Suggest:**
-- `List.copyOf()` for defensive copies
-- `removeIf()` instead of iterator removal
-- Streams for transformations, loops for side effects
-
-### 4. Concurrency
-
-**Check for:**
-```java
-// ❌ Not thread-safe
-private Map<String, User> cache = new HashMap<>();
-
-// ✅ Thread-safe
-private Map<String, User> cache = new ConcurrentHashMap<>();
-
-// ❌ Check-then-act race condition
-if (!map.containsKey(key)) {
-    map.put(key, computeValue());
-}
-
-// ✅ Atomic operation
-map.computeIfAbsent(key, k -> computeValue());
-
-// ❌ Double-checked locking (broken without volatile)
-if (instance == null) {
-    synchronized(this) {
-        if (instance == null) {
-            instance = new Instance();
-        }
-    }
-}
-```
-
-**Flags:**
-- Shared mutable state without synchronization
-- Check-then-act patterns without atomicity
-- Missing `volatile` on shared variables
-- Synchronized on non-final objects
-- Thread-unsafe lazy initialization
-
-**Suggest:**
-- Prefer immutable objects
-- Use `java.util.concurrent` classes
-- `AtomicReference`, `AtomicInteger` for simple cases
-- Consider `@ThreadSafe` / `@NotThreadSafe` annotations
-
-### 5. Java Idioms
-
-**equals/hashCode:**
-```java
-// ❌ Only equals without hashCode
-@Override
-public boolean equals(Object o) { ... }
-// Missing hashCode!
-
-// ❌ Mutable fields in hashCode
-@Override
-public int hashCode() {
-    return Objects.hash(id, mutableField);  // Breaks HashMap
-}
-
-// ✅ Use immutable fields, implement both
-@Override
-public boolean equals(Object o) {
-    if (this == o) return true;
-    if (!(o instanceof User user)) return false;
-    return Objects.equals(id, user.id);
-}
-
-@Override
-public int hashCode() {
-    return Objects.hash(id);
-}
-```
-
-**toString:**
-```java
-// ❌ Missing - hard to debug
-// No toString()
-
-// ❌ Including sensitive data
-return "User{password='" + password + "'}";
-
-// ✅ Useful for debugging
-@Override
-public String toString() {
-    return "User{id=" + id + ", name='" + name + "'}";
-}
-```
-
-**Builders:**
-```java
-// ✅ For classes with many optional parameters
-User user = User.builder()
-    .name("John")
-    .email("john@example.com")
-    .build();
-```
-
-**Flags:**
-- `equals` without `hashCode`
-- Mutable fields in `hashCode`
-- Missing `toString` on domain objects
-- Constructors with > 3-4 parameters (suggest builder)
-- Not using `instanceof` pattern matching (Java 16+)
-
-### 6. Resource Management
-
-**Check for:**
-```java
-// ❌ Resource leak
-FileInputStream fis = new FileInputStream(file);
-// ... might throw before close
-
-// ✅ Try-with-resources
-try (FileInputStream fis = new FileInputStream(file)) {
-    // ...
-}
-
-// ❌ Multiple resources, wrong order
-try (BufferedWriter writer = new BufferedWriter(new FileWriter(file))) {
-    // FileWriter might not be closed if BufferedWriter fails
-}
-
-// ✅ Separate declarations
-try (FileWriter fw = new FileWriter(file);
-     BufferedWriter writer = new BufferedWriter(fw)) {
-    // Both properly closed
-}
-```
-
-**Flags:**
-- Not using try-with-resources for `Closeable`/`AutoCloseable`
-- Resources opened but not in try-with-resources
-- Database connections/statements not properly closed
-
-### 7. API Design
-
-**Check for:**
-```java
-// ❌ Boolean parameters
-process(data, true, false);  // What do these mean?
-
-// ✅ Use enums or builder
-process(data, ProcessMode.ASYNC, ErrorHandling.STRICT);
-
-// ❌ Returning null for "not found"
-public User findById(Long id) {
-    return users.get(id);  // null if not found
-}
-
-// ✅ Return Optional
-public Optional<User> findById(Long id) {
-    return Optional.ofNullable(users.get(id));
-}
-
-// ❌ Accepting null collections
-public void process(List<Item> items) {
-    if (items == null) items = Collections.emptyList();
-}
-
-// ✅ Require non-null, accept empty
-public void process(List<Item> items) {
-    Objects.requireNonNull(items, "items must not be null");
-}
-```
-
-**Flags:**
-- Boolean parameters (prefer enums)
-- Methods with > 3 parameters (consider parameter object)
-- Inconsistent null handling across similar methods
-- Missing validation on public API inputs
-
-### 8. Performance Considerations
-
-**Check for:**
-```java
-// ❌ String concatenation in loop
-String result = "";
-for (String s : strings) {
-    result += s;  // Creates new String each iteration
-}
-
-// ✅ StringBuilder
-StringBuilder sb = new StringBuilder();
-for (String s : strings) {
-    sb.append(s);
-}
-
-// ❌ Regex compilation in loop
-for (String line : lines) {
-    if (line.matches("pattern.*")) { }  // Compiles regex each time
-}
-
-// ✅ Pre-compiled pattern
-private static final Pattern PATTERN = Pattern.compile("pattern.*");
-for (String line : lines) {
-    if (PATTERN.matcher(line).matches()) { }
-}
-
-// ❌ N+1 in loops
-for (User user : users) {
-    List<Order> orders = orderRepo.findByUserId(user.getId());
-}
-
-// ✅ Batch fetch
-Map<Long, List<Order>> ordersByUser = orderRepo.findByUserIds(userIds);
-```
-
-**Flags:**
-- String concatenation in loops
-- Regex compilation in loops
-- N+1 query patterns
-- Creating objects in tight loops that could be reused
-- Not using primitive streams (`IntStream`, `LongStream`)
-
-### 9. Testing Hints
-
-**Suggest tests for:**
-- Null inputs
-- Empty collections
-- Boundary values
-- Exception cases
-- Concurrent access (if applicable)
-
----
-
-## Severity Guidelines
+# Java Code Review
+
+Report findings only — do not refactor or rewrite the code under review.
+
+## Process
+
+1. **Scope.** Review the change, not the whole file: `git diff -- '*.java'` (or the PR/branch diff). Skip generated code and test fixtures.
+2. **Baseline.** Read `pom.xml` / `build.gradle*` for the Spring Boot version, Java version and build tool. Do not flag patterns that are correct for that baseline (e.g., `@MockBean` is fine on Boot 3.3, wrong on 3.4+/4).
+3. **Build signal.** If the build tool is available, run `./mvnw -q verify` or `./gradlew check` and include failures as findings. Use `java-spring-boot-verification-loop` for the full gate.
+4. **Check the change against the criteria below**, top severity first.
+5. **Report** in the format below.
+
+Report only what you can point to in the diff and fix concretely. If you are not confident, say so in the finding rather than inflating its severity. Group repeated occurrences into one finding with the list of locations.
+
+## Criteria
+
+Apply `java-spring-boot-security` for security details and `java-spring-boot-expert` (`references/data.md`) for JPA details.
+
+### CRITICAL — Security
+- **SQL injection:** string concatenation in `@Query`, `JdbcTemplate` or `EntityManager` queries — require bind parameters.
+- **Command / code injection:** user input reaching `ProcessBuilder`, `Runtime.exec()` or `ScriptEngine.eval()`.
+- **Path traversal:** user input in `new File(...)`, `Paths.get(...)` or streams without canonical-path validation.
+- **Hardcoded secrets:** keys, passwords, tokens in source or committed config.
+- **Sensitive data in logs or responses:** passwords, tokens, PII, full stack traces or internal messages returned to clients.
+- **Missing validation:** `@RequestBody` without `@Valid`; DTOs without constraints.
+- **Missing authorization:** new endpoint with no auth rule, or object-level access (ownership) not checked.
+- **CSRF disabled without justification:** acceptable only for stateless REST controllers using a Bearer token; the reason must be documented.
+
+If a CRITICAL security issue is found, stop and escalate to `security-auditor`.
+
+### CRITICAL — Error handling
+- **Swallowed exceptions:** empty `catch`, or a `catch` that neither logs, rethrows nor handles.
+- **Lost cause:** `throw new X(e.getMessage())` instead of chaining the original exception.
+- **`Optional.get()`** without a presence check — use `orElseThrow`.
+- **Scattered handling:** exception mapping inside controllers instead of one `@RestControllerAdvice`.
+- **Wrong HTTP status:** `200` with a null body instead of `404`; missing `201` on creation; `500` for client errors.
+
+### HIGH — Spring architecture
+- **Business logic in controllers**, or repositories called directly from controllers.
+- **Field injection** (`@Autowired` on fields) — constructor injection is required.
+- **`@Transactional` pitfalls:** on the wrong layer; self-invocation (a call within the same class bypasses the proxy); `private`/`final` methods; checked exceptions do not roll back by default; missing on multi-step writes; missing `readOnly = true` on read-only service methods.
+- **Entity exposed in an API response** — use a DTO or record.
+- **Config hardcoded** (URLs, timeouts, limits) instead of `@ConfigurationProperties`.
+
+### HIGH — JPA / database
+- **N+1 queries:** `FetchType.EAGER` on collections, or lazy access in a loop — use `JOIN FETCH`, `@EntityGraph` or a projection.
+- **Lazy loading outside a transaction** (e.g., while mapping to a DTO in the controller).
+- **Unbounded collection endpoints:** `List<T>` returned without `Pageable`.
+- **`@Query` that mutates** without `@Modifying` (and a transaction).
+- **Dangerous cascade:** `CascadeType.ALL` / `REMOVE` or `orphanRemoval = true` — confirm it is deliberate.
+- **Schema change without a migration** (Flyway/Liquibase), or a migration that is not additive/backward compatible.
+- **Missing index** for new query predicates and foreign keys.
+
+### MEDIUM — Concurrency and state
+- **Mutable fields in singleton beans** (`@Service`, `@Component`) — race condition.
+- **Unbounded `@Async`:** default executor, or no custom `Executor`; MDC/security context not propagated to async threads.
+- **Blocking `@Scheduled`** methods that hold the scheduler thread; non-idempotent scheduled/consumer logic.
+- **Check-then-act** on shared state without atomicity.
+- **Blocking calls inside reactive pipelines** (WebFlux).
+
+### MEDIUM — Tests
+- **Wrong test type:** `@SpringBootTest` where `@WebMvcTest` / `@DataJpaTest` / a plain Mockito test is enough.
+- **H2 instead of the real database** for repository tests — prefer Testcontainers (see `java-spring-boot-testing`).
+- **`Thread.sleep()`** in tests — use Awaitility.
+- **Missing cases for real business rules:** validation errors (400), authorization (401/403), not found (404), boundaries that change the outcome. Do not ask for tests of trivial code.
+- **Assertions that cannot fail,** or tests with no assertion on the behavior they are named after.
+- **Over-testing (flag for removal, same weight as missing tests):**
+  - Mocks of the project's own repositories/policies/services/notifiers ending in `verify(...)` — tests wiring, not behavior; replace with an integration test.
+  - Same flow tested at several layers (unit + service + controller + worker).
+  - `@ParameterizedTest` with more than ~8 rows or combined sources (cartesian product) over a simple rule.
+  - Tests of getters, records, DTOs, entities without logic, plain mapping/JSON round trips, config classes, or test doubles/fakes.
+  - Multiple test classes for one production class (`*FailureTest`, `*EdgeCaseTest`).
+  - New test infrastructure duplicating an existing `Abstract*IT`, fake, or Testcontainers setup.
+
+### MEDIUM — Workflow / event-driven code (payments, messaging)
+- **Idempotency key checked after** the state mutation instead of before.
+- **Illegal state transitions** with no guard (e.g., `CANCELLED → PROCESSING`).
+- **Non-atomic compensation** that can partially succeed.
+- **Retry without jitter** (thundering herd); **no dead-letter handling or alerting** for failed events.
+
+## Severity and approval
 
 | Severity | Criteria |
 |----------|----------|
 | **Critical** | Security vulnerability, data loss risk, production crash |
-| **High** | Bug likely, significant performance issue, breaks API contract |
-| **Medium** | Code smell, maintainability issue, missing best practice |
+| **High** | Bug likely, significant performance issue, broken API contract |
+| **Medium** | Maintainability or robustness issue, missing best practice |
 | **Low** | Style, minor optimization, suggestion |
 
-## Token Optimization
+- **Approved:** no Critical or High findings.
+- **Approved with minor fixes:** Medium or Low findings only.
+- **Requires changes:** any Critical or High finding.
 
-- Focus on changed lines (use `git diff`)
-- Don't repeat obvious issues - group similar findings
-- Reference line numbers, not full code quotes
-- Skip files that are auto-generated or test fixtures
+Before approving, run `java-spring-boot-verification-loop`.
 
-## Quick Reference Card
+## Report format
 
-| Category | Key Checks |
-|----------|------------|
-| Null Safety | Chained calls, Optional misuse, null returns |
-| Exceptions | Empty catch, broad catch, lost stack trace |
-| Collections | Modification during iteration, stream vs loop |
-| Concurrency | Shared mutable state, check-then-act |
-| Idioms | equals/hashCode pair, toString, builders |
-| Resources | try-with-resources, connection leaks |
-| API | Boolean params, null handling, validation |
-| Performance | String concat, regex in loop, N+1 |
+```markdown
+## Code Review: <feature or PR>
+
+**Assessment:** Approved | Approved with minor fixes | Requires changes
+
+### Findings
+- **Severity:** High
+  **File:** `src/main/java/com/example/OrderService.java:87`
+  **Finding:** `@Transactional` missing on a method that performs two writes.
+  **Fix:** Annotate the method so both repository calls commit atomically.
+
+### Positive notes
+- <optional, only if specific and useful>
+```

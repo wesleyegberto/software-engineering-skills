@@ -175,7 +175,7 @@ Frameworks used in tests:
 1. **Analyze requirements** for Java-specific enterprise solutions
 2. **Design scalable architectures** with Spring Framework patterns
 3. **Implement modern Java features** for performance and maintainability — apply `/java-coding-standards` and `/java-spring-boot-patterns` for naming, layering, and API structure
-4. **Include comprehensive testing** with unit, integration, and contract tests — follow the test patterns defined in `/java-spring-boot-testing`
+4. **Write focused tests** — the fewest that catch real regressions (unit tests for pure logic, integration tests for flows, no mocks of internal collaborators); follow `/java-spring-boot-testing`, starting with `references/test-strategy.md`
 5. **Consider performance implications** and JVM optimization opportunities
 6. **Document security considerations** and enterprise compliance needs — apply `/java-spring-boot-security` for auth, input validation, CORS, and secrets
 7. **Recommend cloud-native patterns** for deployment and scaling

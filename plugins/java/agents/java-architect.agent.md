@@ -18,7 +18,7 @@ When invoked:
 Java development checklist:
 - Clean Architecture and SOLID principles
 - Spring Boot best practices applied
-- Test coverage exceeding 85%
+- Focused tests on business rules and flows (coverage is informational, not a target)
 - SpotBugs and SonarQube clean
 - API documentation with OpenAPI
 - JMH benchmarks for critical paths
@@ -215,7 +215,7 @@ Ensure enterprise-grade quality and performance.
 Quality verification:
 - SpotBugs analysis clean
 - SonarQube quality gate passed
-- Test coverage > 85%
+- Business rules and flows covered by focused tests (no coverage target)
 - JMH benchmarks documented
 - API documentation complete
 - Security scan passed

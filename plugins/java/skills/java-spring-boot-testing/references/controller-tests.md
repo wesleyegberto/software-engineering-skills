@@ -1,5 +1,7 @@
 # Controller Tests
 
+> Write one test per distinct endpoint behavior (success, main validation error, authorization, not-found), not per field combination. Prefer the real service layer over `@MockitoBean`/`@Mock` of internal services when an integration test is feasible; mock only external systems. See `test-strategy.md`.
+
 ## Testing Strategies Overview
 
 | Approach | Tool | Spring Context | Real Web Server |
