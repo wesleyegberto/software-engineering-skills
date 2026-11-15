@@ -4,7 +4,7 @@ description: Orchestrate end-to-end Next.js feature development from idea or pla
 license: MIT
 metadata:
   author: Wesley Egberto
-  version: "1.1.0"
+  version: "1.2.0"
   domain: frontend
   triggers: Next.js, App Router, Server Components, Server Actions, feature, implement, build, develop, plan, component, page, route, UI, screen, interface, frontend
   role: orchestrator

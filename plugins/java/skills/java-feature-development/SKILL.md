@@ -4,7 +4,7 @@ description: Orchestrate end-to-end Java Spring Boot feature development from id
 license: MIT
 metadata:
   author: Wesley Egberto
-  version: "2.0.0"
+  version: "2.1.0"
   domain: backend
   triggers: Java, Spring Boot, Spring, feature, implement, build, develop, endpoint, API, service, domain, repository, entity, backend
   role: orchestrator

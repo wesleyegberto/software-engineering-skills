@@ -4,7 +4,7 @@ description: Orchestrate end-to-end React feature development from idea or plan 
 license: MIT
 metadata:
   author: Wesley Egberto
-  version: "1.1.0"
+  version: "1.2.0"
   domain: frontend
   triggers: React, feature, implement, build, develop, plan, component, page, UI, screen, interface, frontend
   role: orchestrator

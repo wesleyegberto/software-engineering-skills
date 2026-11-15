@@ -4,7 +4,7 @@ description: Orchestrate end-to-end Python backend feature development from idea
 license: MIT
 metadata:
   author: Wesley Egberto
-  version: "1.1.0"
+  version: "1.2.0"
   domain: backend
   triggers: Python, FastAPI, Django, Flask, feature, implement, build, endpoint, API, service, module, backend
   role: orchestrator

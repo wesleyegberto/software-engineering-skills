@@ -4,7 +4,7 @@ description: Orchestrate end-to-end Node.js backend feature development from ide
 license: MIT
 metadata:
   author: Wesley Egberto
-  version: "1.1.0"
+  version: "1.2.0"
   domain: backend
   triggers: Node.js, Express, Fastify, NestJS, Koa, TypeScript, JavaScript, feature, implement, build, endpoint, API, service, middleware, module, backend
   role: orchestrator
