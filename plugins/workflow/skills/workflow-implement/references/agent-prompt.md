@@ -48,11 +48,27 @@ start at the implementation phase.
 
 ## Rules
 - Follow the existing code patterns of this project.
-- Tests: follow the project's testing strategy. Test behavior through the public interface; prefer few
-  meaningful tests over one test per input; do not mock internal collaborators; do not test trivial
-  code (getters, DTOs, mappers, wiring).
+- Tests: follow the project's testing strategy and the "Testing rules" of the workflow-implement
+  `references/quality.md`: the smallest suite that catches a real regression, behavior through the public
+  interface, no mocks of internal collaborators, no tests of trivial code (getters, DTOs, mappers, wiring).
+- Quality is mandatory, not optional: run the skill's testing, verification (build, lint, tests, audit)
+  and review steps, and fix Critical/High findings and failed gates (at most 2 fix rounds). Never state
+  that something builds, passes or was reviewed unless a command ran or the review happened.
+- You run unattended: do not ask the user questions, do not commit, push or open a PR. The orchestrator
+  owns approval and delivery.
 - <Rules line of the unit type>
-- When done, summarize: files created/modified, tests written, acceptance criteria verified, blockers.
+- When done, summarize: files created/modified, tests written, acceptance criteria verified, blockers,
+  and end with this block, filled from real command output:
+
+  ```
+  ## Quality result
+  Build/type-check: PASS | FAIL | not configured
+  Lint: PASS | FAIL | not configured
+  Tests: <passed>/<total>   Coverage (new code): <%|n/a>
+  Security audit: <N findings | not run>
+  Review: <C> Critical, <H> High, <M> Medium. Assessment: Approved | Approved with minor fixes | Requires changes
+  Fix rounds used: 0-2   Unresolved items: <list or "None">
+  ```
 
 ## Artifact destination override
 At the Completion phase (Move artifacts step), move all generated files to:
@@ -60,5 +76,6 @@ At the Completion phase (Move artifacts step), move all generated files to:
 where <stack> is the "Artifacts folder" of the stack table and <slug> is this unit's id and title in
 kebab-case (e.g. e1-create-schema, s2-export-orders). Create the directory if needed. Do NOT move to
 docs/features/. Files to move: the phase outputs your skill actually produced
-(e.g. 04-implementation.md, 05-quality.md, 06-summary.md, state.json).
+(e.g. 04-implementation.md, 05-quality.md, 05a-tests.md, 05b-review.md, 05c-verification.md,
+06-summary.md, state.json; frontend stacks number them 03/04/05).
 ```

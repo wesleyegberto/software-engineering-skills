@@ -82,7 +82,7 @@ If the prompt that invoked this skill contains a section named **"Pre-supplied c
 1. Do **not** interview the user, and skip Phases 1 to 3 and PHASE CHECKPOINT 1.
 2. Read the files listed in the prompt. Do not copy them: write one-line pointers to them in the `.java-dev/` phase files that later steps expect (`01-requirements.md`, `02-codebase-analysis.md`, `03-architecture.md`), and set `state.json` to the implementation step.
 3. Where an agent prompt says to read a `.java-dev/` phase file, tell the agent to read the **supplied file** instead (requirements: `spec.md` and the story in `plan.md`; codebase analysis: `codebase-analysis.md`; architecture: `architecture.md`, or the "Architectural Decisions" section of `plan.md` when there is no `architecture.md`).
-4. Continue at **Phase 4** (implementation), then run the quality, review and delivery phases and their checkpoints exactly as written.
+4. Continue at **Phase 4** (implementation), then run the quality phase (tests, verification, review, bounded fix loop) as written. In workflow mode you run unattended inside a subagent: do **not** call `AskUserQuestion`, so PHASE CHECKPOINTS 2 and 3 are not stops (write their summaries into the phase files and your final report instead), and do **not** commit, push or open a PR: in Phase 6, write `06-summary.md` and move the artifacts only, skipping the approval, commit and PR sub-steps. If you cannot spawn subagents, run each quality step inline, in the same order and with the same instructions.
 5. If a required file is missing or contradicts the story, stop and ask instead of guessing.
 
 When no such section is present, ignore this one and follow the full flow.

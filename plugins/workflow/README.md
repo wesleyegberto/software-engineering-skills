@@ -143,16 +143,16 @@ Maturity checklist: problem, target users, solution, alternatives, non-negotiabl
 
 | Step | Action |
 |------|--------|
-| 0 — Load plan | Loads `plan.md`; resumes progress; single-story plans run inline without subagents |
+| 0 — Load plan | Loads `plan.md`; resumes progress; single-story plans run inline without unit subagents (they still go through Step 5) |
 | 0.5 — Flags | Optional `--worktree` (`references/worktree.md`) and `--monitor` (`references/monitor.md`) |
 | 1 — Stack | Detects the stack and picks the `*-feature-development` agent (single table: agent, temp dir, artifacts folder, test command) |
-| 2 — Tracker | `implementation-status.md` |
-| 3 — Enablers | Sequential, in dependency order |
-| 4 — Stories | Parallel by dependency tier |
-| 5 — Tests | Runs the suite; at most 2 auto-fix rounds |
+| 2 — Tracker | `implementation-status.md`, with Tests and Review columns per unit |
+| 3 — Enablers | Sequential, in dependency order; a failing or Partial enabler stops the run |
+| 4 — Stories | Parallel by dependency tier; a story is Done only if its tests pass, its gates did not fail and no Critical/High finding is open |
+| 5 — Feature QA | Full test suite per stack, feature-level gates (build/type-check, lint, audit), feature review (`review.md`) with an acceptance-criteria matrix; at most 2 auto-fix rounds in total |
 | 6–7 — Artifacts, report | Consolidates artifacts under `artifacts/<stack>/<slug>/`; cleanup and final report |
 
-The agent prompt template lives in `references/agent-prompt.md`. Agents get file paths and a "Pre-supplied context (workflow mode)" block: the `*-feature-development` skills skip their own interview, analysis and architecture phases and start at implementation.
+The agent prompt template lives in `references/agent-prompt.md`; testing rules, gates and the feature reviewer prompt in `references/quality.md`. Agents get file paths and a "Pre-supplied context (workflow mode)" block: the `*-feature-development` skills skip their own interview, analysis and architecture phases and start at implementation. Each unit agent still runs its own quality phase (focused tests, verification, review, at most 2 fix rounds), but unattended: no questions to the user, no commit and no PR. The orchestrator reads the unit's `Quality result` and owns approval and delivery.
 
 | Detected stack | Skill used |
 |----------------|------------|
@@ -180,6 +180,7 @@ The agent prompt template lives in `references/agent-prompt.md`. Agents get file
 │       ├── architecture.md           only for L/XL
 │       ├── plan.md
 │       ├── implementation-status.md
+│       ├── review.md                 feature-level review (workflow-implement)
 │       └── artifacts/
 │           └── <stack>/<slug>/       java | node | react | nextjs | python
 └── fixes/

@@ -31,10 +31,10 @@ This skill will coordinate a team of specialist subagents to implement your feat
   🔍 Code Explorer        — maps the existing codebase, patterns, and impact areas
   🏗️  Backend Architect    — designs the module/component structure, API, data model, and security
   🟢 Node.js Developer    — implements router, service, repository, DTOs, and migrations
-  🧪 Test Automator       — writes unit, integration, and API tests
+  🧪 Test Automator       — writes a focused suite: unit tests for pure logic, integration tests per flow (no mocks of internal collaborators)
   🔎 Code Reviewer        — reviews for correctness, security, performance, and consistency
 
-Agents run in parallel where possible to save time.
+Agents run in parallel where possible to save time. After tests and review, the build, lint, tests with coverage and dependency audit are run and recorded.
 Each agent will open in a dedicated terminal pane (tmux or iTerm2) so you can follow progress in real time.
 
 Shall I start the team and begin the feature development workflow?
@@ -60,8 +60,8 @@ use skill `programming-skills:terminal-monitor` — handles detection (tmux / iT
 | 2 – Code Explorer | `subagent` | `🔍 Code Explorer` | `🔍 explorer` | `.node-dev/02-codebase-analysis.md` |
 | 3 – Backend Architect | `subagent` | `🏗️ Backend Architect` | `🏗️ architect` | `.node-dev/03-architecture.md` |
 | 4 – Node.js Developer | `subagent` | `🟢 Node.js Developer` | `🟢 node` | `.node-dev/04-implementation.md` |
-| 5a – Test Automator | `subagent` | `🧪 Test Automator` | `🧪 tests` | `.node-dev/05-quality.md` |
-| 5b – Code Reviewer | `subagent` | `🔎 Code Reviewer` | `🔎 reviewer` | `.node-dev/05-quality.md` |
+| 5a – Test Automator | `subagent` | `🧪 Test Automator` | `🧪 tests` | `.node-dev/05a-tests.md` |
+| 5b – Code Reviewer | `subagent` | `🔎 Code Reviewer` | `🔎 reviewer` | `.node-dev/05b-review.md` |
 
 ---
 
@@ -71,7 +71,7 @@ If the prompt that invoked this skill contains a section named **"Pre-supplied c
 
 1. Do **not** interview the user and skip Phases 1 to 3 and PHASE CHECKPOINT 1.
 2. Read the files listed in the prompt. Do not copy them: write one-line pointers to them in the `.node-dev/` phase files that later steps expect, and set `state.json` to the implementation step. When a later step says to insert the full contents of one of those phase files into a subagent prompt, give the subagent the **path** of the supplied file instead and tell it to read that file first (requirements: `spec.md` and the story in `plan.md`; codebase analysis: `codebase-analysis.md`; architecture: `architecture.md`, or the "Architectural Decisions" section of `plan.md` when there is no `architecture.md`).
-3. Continue at **Phase 4** (implementation), then run the quality, review and delivery phases and their checkpoints exactly as written.
+3. Continue at **Phase 4** (implementation), then run the quality phase (tests, verification, review, bounded fix loop) as written. In workflow mode you run unattended inside a subagent: do **not** call `AskUserQuestion`, so PHASE CHECKPOINTS 2 and 3 are not stops (write their summaries into the phase files and your final report instead), and do **not** commit, push or open a PR: in Phase 6, write the delivery summary and move the artifacts only, skipping the approval, commit and PR sub-steps. If you cannot spawn subagents, run each quality step inline, in the same order and with the same instructions.
 4. If a required file is missing or contradicts the story, stop and ask instead of guessing.
 
 When no such section is present, ignore this one and follow the full flow.
@@ -88,6 +88,7 @@ Follow these rules exactly. Violating any of them is a failure.
 4. **Halt on failure.** If any agent errors or a step cannot be completed, STOP immediately and ask the user how to proceed.
 5. **Architecture before code.** The `backend-architect` step MUST complete and be approved before implementation begins. Do NOT skip or merge it with implementation.
 6. **Never enter plan mode autonomously.** Do NOT call `EnterPlanMode` — this skill IS the plan. Execute it.
+7. **Verified means executed.** Never describe code as built, tested or passing unless a command ran and its result is in a phase file.
 
 ---
 
@@ -207,7 +208,7 @@ Agent:
     patterns and identify exactly what needs to change to implement this feature.
 
     ## Feature Requirements
-    [Insert full contents of .node-dev/01-requirements.md]
+    (Read `.node-dev/01-requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## What to explore and document:
 
@@ -275,10 +276,10 @@ Agent:
     Node.js feature, grounded in the existing codebase patterns.
 
     ## Feature Requirements
-    [Insert full contents of .node-dev/01-requirements.md]
+    (Read `.node-dev/01-requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Existing Codebase Patterns
-    [Insert full contents of .node-dev/02-codebase-analysis.md]
+    (Read `.node-dev/02-codebase-analysis.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Architecture Deliverables
 
@@ -379,13 +380,13 @@ Agent:
     approved architecture and the existing codebase patterns.
 
     ## Feature Requirements
-    [Insert full contents of .node-dev/01-requirements.md]
+    (Read `.node-dev/01-requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Existing Codebase Patterns
-    [Insert full contents of .node-dev/02-codebase-analysis.md]
+    (Read `.node-dev/02-codebase-analysis.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Approved Architecture
-    [Insert full contents of .node-dev/03-architecture.md]
+    (Read `.node-dev/03-architecture.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Implementation Instructions
 
@@ -476,12 +477,12 @@ Do NOT proceed to Phase 5 until the user selects option 1.
 
 ## Phase 5: Quality — Testing & Review (Step 5)
 
-### Step 5: Parallel Testing and Code Review
+### Step 5a + 5b: Tests and Code Review (parallel)
 
 Read `.node-dev/01-requirements.md`, `.node-dev/03-architecture.md`, and `.node-dev/04-implementation.md`.
 
-use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🧪 Test Automator`, `pane-name: 🧪 tests`, `output-file: .node-dev/05-quality.md`
-use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🔎 Code Reviewer`, `pane-name: 🔎 reviewer`, `output-file: .node-dev/05-quality.md`
+use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🧪 Test Automator`, `pane-name: 🧪 tests`, `output-file: .node-dev/05a-tests.md`
+use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🔎 Code Reviewer`, `pane-name: 🔎 reviewer`, `output-file: .node-dev/05b-review.md`
 
 Launch TWO agents in parallel in a single response:
 
@@ -492,41 +493,58 @@ Agent:
   subagent_type: "programming-skills:test-automator"
   description: "Create test suite for $FEATURE"
   prompt: |
-    You are a Node.js test engineer. Create a comprehensive test suite for this
+    You are a Node.js test engineer. Write a focused test suite for this
     Node.js backend feature.
 
-    ## Requirements
-    [Insert full contents of .node-dev/01-requirements.md]
+    ## Read first
+    - The testing skill(s) listed below (their rules override any default habit)
+    - `.node-dev/01-requirements.md`, `.node-dev/03-architecture.md`, `.node-dev/04-implementation.md` (supplied equivalents in workflow mode)
+    - `.node-dev/02-codebase-analysis.md` (existing test infrastructure and patterns)
 
-    ## Architecture
-    [Insert full contents of .node-dev/03-architecture.md]
+    ## Goal
+    Write the SMALLEST test suite that would catch a real regression in this feature.
+    Fewer, higher-value tests beat exhaustive ones. Coverage is NOT a goal.
 
-    ## Implementation Summary
-    [Insert full contents of .node-dev/04-implementation.md]
+    ## Before writing anything
+    1. List existing tests, fixtures, factories, test containers and helpers. REUSE them;
+       do not create parallel infrastructure.
+    2. List existing tests that already cover the flows this feature touches. Extend them
+       instead of adding new files.
+    3. Classify each new/changed production unit: pure logic | orchestration | HTTP
+       endpoint | persistence | trivial. Write only the test type assigned below.
 
-    ## Testing Instructions
+    ## What to write
+    - Pure logic (calculators, policies, validators, state machines): plain unit test.
+      One test per business rule/boundary. Parameterized tests: at most 8 rows, each row a
+      different rule or boundary, never an input enumeration.
+    - Orchestration (services, handlers, workers): ONE integration test per flow against
+      the real stack (real internal modules + real or containerized test database).
+      Fake only the process boundary (external HTTP, broker, clock). Do NOT mock
+      repositories or internal services, and do not end tests with call-count assertions
+      on them.
+    - Simple CRUD (no business logic): end-to-end integration tests ONLY (real HTTP +
+      service + DB): main flow, one 404, one 401/403 if secured, one 400 for schema
+      validation (not per field). No unit tests or mocks.
+    - Endpoints: one test per distinct behavior (success, the main validation error,
+      authorization when secured, not-found when applicable), not one per field.
+    - Persistence: test only custom queries/constraints, on the real database.
+    - The primary happy path is covered by the integration tests above; do not add a
+      duplicate E2E.
 
-    1. Write unit tests for all new service methods.
-       Mock all dependencies (repository, external services).
-       Cover: happy path, business rule violations, edge cases
-       (null/undefined inputs, empty arrays, boundary values).
+    ## Do NOT write tests for
+    Getters/setters, DTOs/schemas/models without logic, plain field mapping, serialization
+    round trips of plain objects, config/wiring, private functions, framework behavior,
+    test doubles.
 
-    2. Write unit tests for all new repository/DAO methods using an
-       in-memory database or test containers if used in the project.
-       Test query correctness, pagination, and filtering.
+    ## Budget
+    - Trivial feature: a handful of tests total.
+    - One test file per production unit; no *-failure / *-edge-cases sibling files.
+    - Before finishing, name the real bug each test would catch; delete the ones you
+      cannot justify and the ones duplicating another test's scenario.
 
-    3. Write integration/API tests for all new endpoints using Supertest
-       (or the project's existing HTTP test client).
-       Cover: valid requests (201/200), validation errors (400),
-       unauthorized access (401/403), not-found cases (404), server errors (500).
-
-    4. Write at least one end-to-end integration test for the primary happy path
-       using a real database connection (test database or Testcontainers).
-
-    5. Follow the existing test patterns, file naming conventions, and directory
-       structure from the codebase analysis.
-
-    6. Target 80%+ coverage for new code.
+    ## Run
+    Run the tests you wrote and fix failures that come from the tests themselves. If a
+    failure points to a bug in the implementation, do not change production code: report it.
 
     Use the `Skill` tool with:
     - "node:javascript-testing-patterns" — for Jest/Vitest patterns, mocking, fixtures
@@ -534,7 +552,7 @@ Agent:
     - "node:playwright-expert" — if E2E browser tests are required
 
     Write all test files directly to the project directory.
-    Report a summary of: test files created, what each covers, and any coverage gaps.
+    Report: test files created (each with its test count), what each covers, what you deliberately did NOT test and why, the test command and its result.
 ```
 
 **5b. Code Reviewer:**
@@ -548,16 +566,16 @@ Agent:
     backend feature implementation.
 
     ## Requirements
-    [Insert full contents of .node-dev/01-requirements.md]
+    (Read `.node-dev/01-requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Approved Architecture (for conformance check)
-    [Insert full contents of .node-dev/03-architecture.md]
+    (Read `.node-dev/03-architecture.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Codebase Patterns (for consistency check)
-    [Insert full contents of .node-dev/02-codebase-analysis.md]
+    (Read `.node-dev/02-codebase-analysis.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Implementation Summary
-    [Insert full contents of .node-dev/04-implementation.md]
+    (Read `.node-dev/04-implementation.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Review Dimensions
 
@@ -609,34 +627,41 @@ Agent:
     Provide an overall assessment: Approved / Approved with minor fixes / Requires changes.
 ```
 
-After both complete, consolidate into:
+After both finish, save their results to `.node-dev/05a-tests.md` and `.node-dev/05b-review.md` (separate files: the two agents run concurrently).
 
-**Output file:** `.node-dev/05-quality.md`
+### Step 5c: Verification (after 5a and 5b finish)
+
+Run the gates yourself on the current tree; do not delegate and do not infer results. Use the project's own scripts (`package.json` / `pyproject.toml` / Makefile); a gate that is not configured is recorded as "not configured", not as passed.
+
+- Build/type-check: the project's `build` script, or `npx tsc --noEmit` for TypeScript.
+- Lint: the project's `lint` script, if configured.
+- Tests with coverage: the project's test script (e.g. `npm test -- --coverage`); record passed/failed/total and coverage of the new code (informational, not a gate).
+- Security: `npm audit --omit=dev` (record findings; do not auto-upgrade).
+
+Save the commands, pass/fail, test counts, coverage % and findings to `.node-dev/05c-verification.md`.
+
+### Consolidate
+
+Write `.node-dev/05-quality.md` from the three files:
 
 ```markdown
 # Quality Report: $FEATURE
 
-## Test Suite
-
-[Summary from test automator — test files created, coverage areas, gaps]
-
-## Code Review Findings
-
-[Consolidated findings list from code reviewer]
-
-### Overall Assessment
-
-[Approved / Approved with minor fixes / Requires changes]
-
-## Action Items (Critical & High severity)
-
-[List of Critical and High findings that MUST be addressed before delivery]
+## Test Suite            (from 5a: files, coverage areas, what was deliberately not tested)
+## Verification Results  (from 5c: build/type-check, lint, tests passed/failed/total, coverage %, security audit)
+## Code Review           (from 5b: findings by severity, overall assessment)
+## Action Items          (Critical and High findings and failed gates that MUST be fixed before delivery)
 ```
 
-**If Critical or High severity findings exist**, address them now:
-1. Apply fixes directly or spawn a focused `node:typescript-developer` (or `javascript-developer`) agent to fix them.
+### Fix loop (bounded)
+
+If there are Critical or High review findings, or failed gates (build, type-check, lint, tests; coverage is informational, not a gate):
+1. Fix them (directly, or with a focused `node:typescript-developer (or node:javascript-developer)` agent).
 2. Update `.node-dev/04-implementation.md` with any additional files changed.
-3. Re-run the code reviewer on the changed files only.
+3. Re-run verification (5c) and re-review only the changed files.
+4. Increment `fix_rounds` in `state.json`.
+
+Do at most **2 fix rounds**. If problems remain after that, stop and present them at the checkpoint (or in the final report, in workflow mode) instead of looping.
 
 Update `state.json`: set `current_step` to `"checkpoint-3"`, add step 5 to `completed_steps`.
 
@@ -649,10 +674,12 @@ You MUST stop here. Ask via `AskUserQuestion`:
 ```
 Testing and code review complete. Review .node-dev/05-quality.md for full details.
 
-Tests: [number of test files created] test files
+Build/type-check: [PASS/FAIL/not configured] | Lint: [PASS/FAIL/not configured]
+Tests: [passed]/[total] | Coverage (new code): [%]
+Security audit: [N findings]
 Code review: [count Critical] Critical | [count High] High | [count Medium] Medium findings
 Overall assessment: [Approved / Approved with minor fixes / Requires changes]
-Critical/High items addressed: [Yes / None found]
+Fix rounds used: [0-2]  Unresolved items: [list, or "None"]
 
 1. Approve — proceed to final delivery
 2. Request changes — tell me what to fix
@@ -812,6 +839,9 @@ mv .node-dev/02-codebase-analysis.md .specs/features/$DATE-$FEATURE_SLUG/artifac
 mv .node-dev/03-architecture.md      .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
 mv .node-dev/04-implementation.md    .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
 mv .node-dev/05-quality.md           .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
+mv .node-dev/05a-tests.md           .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
+mv .node-dev/05b-review.md           .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
+mv .node-dev/05c-verification.md           .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
 mv .node-dev/06-summary.md           .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
 mv .node-dev/state.json              .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
 ```
@@ -833,6 +863,7 @@ Artifacts saved to .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/:
 - 03-architecture.md      — Backend architecture design
 - 04-implementation.md    — Implementation summary
 - 05-quality.md           — Tests & code review
+- 05a-tests.md, 05b-review.md, 05c-verification.md — Quality detail
 - 06-summary.md           — Final delivery summary
 
 Next steps (if any):
