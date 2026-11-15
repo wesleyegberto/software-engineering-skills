@@ -10,7 +10,7 @@ metadata:
   role: specialist
   scope: implementation
   output-format: code
-  related-skills: fullstack-guardian, tests-expert
+  related-skills: tests-expert
 ---
 
 # NestJS Expert

@@ -10,7 +10,6 @@ metadata:
   role: specialist
   scope: implementation
   output-format: code
-  related-skills: fullstack-guardian
 ---
 
 # JavaScript Pro

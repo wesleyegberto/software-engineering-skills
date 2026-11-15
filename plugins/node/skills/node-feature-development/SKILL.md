@@ -4,7 +4,7 @@ description: Orchestrate end-to-end Node.js backend feature development from ide
 license: MIT
 metadata:
   author: Wesley Egberto
-  version: "1.2.0"
+  version: "1.3.0"
   domain: backend
   triggers: Node.js, Express, Fastify, NestJS, Koa, TypeScript, JavaScript, feature, implement, build, endpoint, API, service, middleware, module, backend
   role: orchestrator
@@ -406,6 +406,14 @@ Agent:
     8. Do NOT introduce new libraries unless clearly necessary and explicitly approved
        in the architecture or already present in package.json.
 
+    9. Security checklist for every new endpoint/handler: authentication enforced
+       server-side; authorization checks that the caller owns the resource or has the
+       role (check ownership before read/update/delete, no IDOR); server-side schema
+       validation (never trust client validation); responses built from an explicit
+       schema (no password, token or internal fields); rate limiting on auth and
+       expensive endpoints; security events (auth failures, permission denials,
+       sensitive changes) logged without secrets.
+
     Use the `Skill` tool with the following skills as needed:
     - "node:nodejs-backend-patterns" — for Node.js service architecture, middleware, error handling
     - "node:typescript-advanced-types" — for TypeScript type design (if TypeScript project)
@@ -599,7 +607,10 @@ Agent:
 
     5. **Security**: Missing input validation, SQL/NoSQL injection risks, sensitive
        data exposed in responses, improper auth checks, missing rate limiting
-       where required, prototype pollution risks.
+       where required, prototype pollution risks. Apply the per-endpoint checklist:
+       auth enforced server-side; ownership/role checked before read, update and
+       delete (IDOR); schema validation on the server; explicit response schema;
+       rate limit on auth and expensive endpoints; security events logged.
 
     6. **Performance**: N+1 database query patterns, missing pagination, synchronous
        operations blocking the event loop, unnecessary data fetched from DB,

@@ -4,7 +4,7 @@ description: Orchestrate end-to-end Python backend feature development from idea
 license: MIT
 metadata:
   author: Wesley Egberto
-  version: "1.2.0"
+  version: "1.3.0"
   domain: backend
   triggers: Python, FastAPI, Django, Flask, feature, implement, build, endpoint, API, service, module, backend
   role: orchestrator
@@ -409,6 +409,14 @@ Agent:
     8. Do NOT introduce new dependencies unless clearly necessary and explicitly
        approved in the architecture or already present in `pyproject.toml`.
 
+    9. Security checklist for every new endpoint/handler: authentication enforced
+       server-side; authorization checks that the caller owns the resource or has the
+       role (check ownership before read/update/delete, no IDOR); server-side schema
+       validation (never trust client validation); responses built from an explicit
+       schema (no password, token or internal fields); rate limiting on auth and
+       expensive endpoints; security events (auth failures, permission denials,
+       sensitive changes) logged without secrets.
+
     Use the `Skill` tool with the following skills as needed:
     - "python:python-design-patterns" — for idiomatic structuring and design patterns
     - "python:python-type-safety" — for type hints and static typing decisions
@@ -602,7 +610,10 @@ Agent:
 
     5. **Security**: Missing input validation, SQL injection risks (raw queries),
        sensitive data exposed in responses, improper auth checks, missing rate
-       limiting where required, insecure deserialization.
+       limiting where required, insecure deserialization. Apply the per-endpoint
+       checklist: auth enforced server-side; ownership/role checked before read,
+       update and delete (IDOR); schema validation on the server; explicit response
+       schema; rate limit on auth and expensive endpoints; security events logged.
 
     6. **Performance**: N+1 query patterns (ORM lazy loading), missing pagination,
        synchronous blocking I/O in async paths, unnecessary data fetched from DB,

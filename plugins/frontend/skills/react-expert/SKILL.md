@@ -10,7 +10,7 @@ metadata:
   role: specialist
   scope: implementation
   output-format: code
-  related-skills: fullstack-guardian, playwright-expert, tests-expert
+  related-skills: playwright-expert, tests-expert
 ---
 
 # React Expert

@@ -138,6 +138,9 @@ Decompose the PRD capabilities into thin vertical slices that cut through all la
 | Layer | What changes | Why |
 |-------|--------------|-----|
 
+### Security
+- <authn/authz rule (who may do this, ownership checks), input validation, sensitive data in the response, rate limit, audit log; "none" only if the story has no endpoint, data access or user input>
+
 ### Tasks
 1. [ ] **[Layer]** <task — what and why>
 

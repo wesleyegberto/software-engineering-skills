@@ -237,7 +237,7 @@ Agents, commands and skills for Node.js/JavaScript/TypeScript development.
 |----------|-------|
 | 🤖 Agents | `javascript-developer`, `node-feature-development`, `typescript-developer` |
 | ⚡ Commands | `/mcp-server-generator`, `/setup-pre-commit` |
-| 🧰 Skills | `auth-implementation-patterns`, `fullstack-guardian`, `javascript-coding-standards`, `javascript-expert`, `javascript-modern-patterns`, `javascript-testing-patterns`, `node-tests`, `nodejs-backend-patterns`, `playwright-expert`, `typescript-advanced-types`, `node-feature-development` |
+| 🧰 Skills | `auth-implementation-patterns`, `javascript-coding-standards`, `javascript-expert`, `javascript-modern-patterns`, `javascript-testing-patterns`, `node-tests`, `nodejs-backend-patterns`, `playwright-expert`, `typescript-advanced-types`, `node-feature-development` |
 
 ---
 
