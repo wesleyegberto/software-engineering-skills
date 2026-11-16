@@ -1,0 +1,822 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>wfactory · board</title>
+<meta name="wf-token" content="__WF_TOKEN__">
+<meta name="wf-read-only" content="__WF_READ_ONLY__">
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --line: #e3e6eb; --text: #1d2330; --muted: #667085;
+    --card: #ffffff; --shadow: 0 1px 2px rgb(16 24 40 / .06), 0 1px 3px rgb(16 24 40 / .08);
+    --run: #2563eb; --ok: #15803d; --warn: #b45309; --bad: #b91c1c; --human: #7c3aed;
+    --tag-l: 92%; --tag-text-l: 28%; --tag-s: 70%;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1218; --panel: #161a22; --line: #262c38; --text: #e6e9ef; --muted: #98a2b3;
+      --card: #1b2029; --shadow: 0 1px 2px rgb(0 0 0 / .4);
+      --run: #60a5fa; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171; --human: #a78bfa;
+      --tag-l: 24%; --tag-text-l: 84%; --tag-s: 45%;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+         background: var(--bg); color: var(--text); }
+  header { position: sticky; top: 0; left: 0; z-index: 5; background: var(--panel);
+           border-bottom: 1px solid var(--line); padding: 10px 16px;
+           display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; }
+  header .stats { color: var(--muted); }
+  header .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; }
+  select, input[type=search] { font: inherit; color: inherit; background: var(--bg);
+           border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+  label.toggle { display: inline-flex; gap: 4px; align-items: center; color: var(--muted);
+                 cursor: pointer; user-select: none; }
+  .err-banner { background: var(--bad); color: #fff; padding: 6px 16px; display: none; }
+
+  main { padding: 12px 16px 40px; min-width: 1412px; }
+  .board { display: grid; grid-template-columns: repeat(7, minmax(190px, 1fr)); gap: 0 8px;
+           min-width: 1380px; }
+  .colhead { position: sticky; top: var(--hh, 52px); z-index: 3; background: var(--bg); padding: 6px 4px 8px;
+             font-weight: 600; display: flex; justify-content: space-between; align-items: baseline; }
+  .colhead small { color: var(--muted); font-weight: 400; }
+  .colhead .count { color: var(--muted); font-weight: 500; }
+
+  .lanehead { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+              margin-top: 10px; padding: 6px 10px; background: var(--panel);
+              border: 1px solid var(--line); border-radius: 8px 8px 0 0; cursor: pointer; }
+  .lanehead.collapsed { border-radius: 8px; }
+  .lanehead .chev { width: 12px; color: var(--muted); }
+  .lanehead .meta { color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; }
+  .lanehead .spacer { flex: 1; }
+  .lanehead a { color: var(--run); }
+  .cell { background: color-mix(in srgb, var(--panel) 55%, transparent);
+          border: 1px solid var(--line); border-top: 0; padding: 6px; min-height: 48px;
+          display: flex; flex-direction: column; gap: 6px; }
+  .cell:first-of-type { border-bottom-left-radius: 8px; }
+  .lane-progress { width: 90px; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .lane-progress > div { height: 100%; background: var(--ok); }
+
+  .state { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 10px;
+           border: 1px solid currentColor; white-space: nowrap; }
+  .state.running { color: var(--run); } .state.complete { color: var(--ok); }
+  .state.gate, .state.attention { color: var(--human); } .state.dead, .state.orphan { color: var(--bad); }
+  .state.idle { color: var(--muted); }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor;
+         margin-right: 4px; vertical-align: 1px; }
+  .state.running .dot { animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .25; } }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--line);
+          border-radius: 6px; padding: 7px 8px; box-shadow: var(--shadow); cursor: pointer; }
+  .card:hover { border-color: var(--muted); }
+  .card:focus-visible { outline: 2px solid var(--run); outline-offset: 1px; }
+  .card.c-running { border-left-color: var(--run); } .card.c-done { border-left-color: var(--ok); }
+  .card.c-human { border-left-color: var(--human); } .card.c-blocked { border-left-color: var(--warn); }
+  .card.c-failed, .card.stale { border-left-color: var(--bad); }
+  .card .title { font-weight: 600; }
+  .card .title .id { color: var(--muted); font-weight: 500; margin-right: 4px; }
+  .card .tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 5px 0 4px; }
+  .tag { font-size: 11px; padding: 0 6px; border-radius: 4px; border: 1px solid var(--line);
+         color: var(--muted); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .tag.feature { border: 0; font-weight: 600; cursor: pointer; }
+  .card .meta { display: flex; gap: 10px; color: var(--muted); font-size: 12px; flex-wrap: wrap; }
+  .card .reason { margin-top: 4px; font-size: 12px; color: var(--warn);
+                  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .card.c-failed .reason, .card.stale .reason { color: var(--bad); }
+  .card.c-human .reason { color: var(--human); }
+  .card .deps { margin-top: 3px; font-size: 12px; color: var(--muted); }
+  .badge { font-size: 11px; font-weight: 600; }
+  .badge.ok { color: var(--ok); } .badge.bad { color: var(--bad); }
+
+  .orphan-msg { grid-column: 1 / -1; border: 1px solid var(--line); border-top: 0; padding: 8px 10px;
+                color: var(--bad); border-radius: 0 0 8px 8px; background: var(--panel); }
+  .empty { padding: 60px 20px; text-align: center; color: var(--muted); }
+  .empty code { background: var(--panel); padding: 2px 6px; border-radius: 4px; }
+
+  /* detail drawer */
+  aside { position: fixed; top: 0; right: 0; bottom: 0; width: min(720px, 100vw); z-index: 10;
+          background: var(--panel); border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgb(0 0 0 / .15);
+          transform: translateX(100%); transition: transform .18s ease; display: flex; flex-direction: column; }
+  aside.open { transform: none; }
+  aside .top { padding: 12px 16px; border-bottom: 1px solid var(--line); display: flex; gap: 10px; align-items: flex-start; }
+  aside .top h2 { font-size: 15px; margin: 0; flex: 1; }
+  aside .close { font: inherit; background: none; border: 1px solid var(--line); color: inherit;
+                 border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+  aside .body { overflow-y: auto; padding: 12px 16px; flex: 1; }
+  aside h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 16px 0 6px; }
+  aside dl { display: grid; grid-template-columns: 130px 1fr; gap: 3px 10px; margin: 0; }
+  aside dt { color: var(--muted); } aside dd { margin: 0; word-break: break-word; }
+  pre { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px;
+        overflow: auto; max-height: 260px; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+        white-space: pre-wrap; word-break: break-word; margin: 0; }
+  .cmd { display: flex; gap: 6px; align-items: stretch; }
+  .cmd pre { flex: 1; max-height: none; }
+  .cmd button { font: inherit; border: 1px solid var(--line); background: var(--bg); color: inherit;
+                border-radius: 6px; cursor: pointer; padding: 0 10px; }
+  ul.plain { margin: 0; padding-left: 18px; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+  .tabs button { font: inherit; border: 1px solid var(--line); background: var(--bg); color: var(--muted);
+                 border-radius: 6px; padding: 2px 10px; cursor: pointer; }
+  .tabs button[aria-selected=true] { color: var(--text); border-color: var(--muted); font-weight: 600; }
+  .trace { max-height: 46vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px;
+           background: var(--bg); font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .ev { padding: 5px 8px; border-bottom: 1px solid var(--line); white-space: pre-wrap; word-break: break-word; }
+  .ev .ts { color: var(--muted); margin-right: 6px; }
+  .ev .k { font-weight: 700; margin-right: 6px; }
+  .ev.assistant .k { color: var(--run); } .ev.tool_use .k { color: var(--human); }
+  .ev.tool_result .k { color: var(--muted); } .ev.error .k, .ev.err { color: var(--bad); }
+  .ev.result .k { color: var(--ok); } .ev.thinking { color: var(--muted); font-style: italic; }
+  .btn { font: inherit; font-size: 12px; font-weight: 600; border-radius: 6px; padding: 3px 10px;
+         cursor: pointer; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  .btn:hover { border-color: var(--muted); }
+  .btn.primary { background: var(--human); border-color: var(--human); color: #fff; }
+  .btn.run { color: var(--run); border-color: currentColor; }
+  .btn:disabled { opacity: .5; cursor: wait; }
+  .card .actions { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .lanehead .btn { padding: 1px 8px; }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 20;
+           background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 8px;
+           box-shadow: var(--shadow); max-width: 80vw; display: none; }
+  .toast.err { background: var(--bad); color: #fff; }
+  /* documents popup */
+  dialog.docs { width: min(1200px, 94vw); height: 88vh; padding: 0; border: 1px solid var(--line);
+                border-radius: 10px; background: var(--panel); color: var(--text);
+                box-shadow: 0 20px 60px rgb(0 0 0 / .35); }
+  dialog.docs::backdrop { background: rgb(0 0 0 / .45); }
+  dialog.docs[open] { display: flex; flex-direction: column; }
+  .docs .top { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .docs .top h2 { font-size: 14px; margin: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .docs .top .path { color: var(--muted); font: 12px ui-monospace, Menlo, monospace; }
+  .docs .wrap { display: flex; flex: 1; min-height: 0; }
+  .docs nav { width: 260px; border-right: 1px solid var(--line); overflow-y: auto; padding: 8px; flex-shrink: 0; }
+  .docs nav .grp { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; margin: 10px 6px 4px; }
+  .docs nav button { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: none;
+                     border: 0; border-radius: 6px; padding: 4px 8px; cursor: pointer; overflow: hidden;
+                     text-overflow: ellipsis; white-space: nowrap; }
+  .docs nav button:hover { background: var(--bg); }
+  .docs nav button[aria-current=true] { background: var(--bg); font-weight: 600; box-shadow: inset 2px 0 0 var(--run); }
+  .docs .content { flex: 1; overflow-y: auto; padding: 18px 28px 40px; }
+  .md { max-width: 860px; font-size: 14px; line-height: 1.6; }
+  .md h1, .md h2, .md h3, .md h4 { line-height: 1.3; margin: 1.4em 0 .5em; }
+  .md h1 { font-size: 1.6em; border-bottom: 1px solid var(--line); padding-bottom: .3em; margin-top: 0; }
+  .md h2 { font-size: 1.3em; border-bottom: 1px solid var(--line); padding-bottom: .25em; }
+  .md h3 { font-size: 1.1em; } .md h4, .md h5, .md h6 { font-size: 1em; }
+  .md p, .md ul, .md ol, .md blockquote, .md table, .md pre { margin: 0 0 .9em; }
+  .md ul, .md ol { padding-left: 1.6em; }
+  .md li.task { list-style: none; margin-left: -1.3em; }
+  .md code { font: .9em ui-monospace, Menlo, monospace; background: var(--bg); border: 1px solid var(--line);
+             border-radius: 4px; padding: 0 4px; }
+  .md pre code { border: 0; padding: 0; background: none; }
+  .md pre { max-height: none; }
+  .md blockquote { border-left: 3px solid var(--line); margin-left: 0; padding-left: 12px; color: var(--muted); }
+  .md table { border-collapse: collapse; display: block; overflow-x: auto; }
+  .md th, .md td { border: 1px solid var(--line); padding: 4px 10px; text-align: left; vertical-align: top; }
+  .md th { background: var(--bg); }
+  .md hr { border: 0; border-top: 1px solid var(--line); margin: 1.5em 0; }
+  .md a { color: var(--run); }
+  .md .front { font-size: 12px; margin-bottom: 1.2em; }
+  form.answer textarea { width: 100%; font: 13px/1.5 ui-monospace, Menlo, monospace; color: inherit;
+    background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; resize: vertical; }
+  form.answer textarea:focus { outline: 2px solid var(--human); outline-offset: 0; }
+  .answer-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+  .answer-row .spacer { flex: 1; } .answer-row .hint { color: var(--muted); font-size: 12px; }
+  p.sent { color: var(--ok); }
+  .live { color: var(--run); font-size: 12px; margin-left: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>wfactory</h1>
+  <span class="stats" id="stats">loading…</span>
+  <div class="filters">
+    <input type="search" id="q" placeholder="search (id, title)" aria-label="search">
+    <select id="f-project" aria-label="project"></select>
+    <select id="f-feature" aria-label="feature"></select>
+    <select id="f-stack" aria-label="stack"></select>
+    <label class="toggle"><input type="checkbox" id="f-active"> active only</label>
+    <label class="toggle"><input type="checkbox" id="f-lanes" checked> swimlanes</label>
+  </div>
+</header>
+<div class="err-banner" id="err"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<main><div id="root"></div></main>
+
+<dialog class="docs" id="docs" aria-labelledby="docs-title">
+  <div class="top"><h2 id="docs-title"></h2><span class="path" id="docs-path"></span>
+    <button class="btn" id="docs-approve" hidden></button>
+    <button class="close" id="docs-close" aria-label="close">✕</button></div>
+  <div class="wrap"><nav id="docs-nav" aria-label="documents"></nav>
+    <div class="content"><article class="md" id="docs-body"></article></div></div>
+</dialog>
+
+<aside id="drawer" aria-hidden="true">
+  <div class="top"><h2 id="d-title"></h2><button class="close" id="d-close" aria-label="close">✕</button></div>
+  <div class="body" id="d-body"></div>
+</aside>
+
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) =>
+  ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const hue = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.codePointAt(0)) >>> 0; return h % 360; };
+const tagStyle = (s) => { const h = hue(s);
+  return `background:hsl(${h} var(--tag-s) var(--tag-l));color:hsl(${h} 60% var(--tag-text-l))`; };
+const money = (v) => "$" + (v || 0).toFixed(2);
+const RUN_LABEL = {running: "running", dead: "process dead", gate: "waiting for approval",
+  attention: "needs attention", complete: "complete", idle: "stopped", orphan: "orphan"};
+const TOKEN = document.querySelector('meta[name="wf-token"]').content;
+const READ_ONLY = document.querySelector('meta[name="wf-read-only"]').content === "true";
+const APPROVE_LABEL = {prd: "Approve PRD", plan: "Approve plan", pr: "Approve PR",
+  readiness: "Assume spec is ready"};
+const APPROVE_CONFIRM = {
+  prd: "Approve the PRD of “%s”? The next run writes the plan.",
+  plan: "Approve the plan of “%s”? The next run starts implementing the units.",
+  pr: "Approve the PR of “%s”? The next run pushes the branch and opens the pull request on the remote.",
+  readiness: "Treat the spec of “%s” as ready without answering the questions? The next run writes the PRD.",
+};
+const KIND_ICON = {stage: "📄", integration: "🔀", enabler: "🧱", story: "📘"};
+
+function dur(a, b) {
+  if (!a) return "";
+  const s = Math.max(0, ((b ? new Date(b) : new Date()) - new Date(a)) / 1000);
+  if (s < 60) return Math.round(s) + "s";
+  if (s < 3600) return Math.round(s / 60) + "m";
+  return (s / 3600).toFixed(1) + "h";
+}
+
+// ---------------------------------------------------------------- state and filters
+let data = null;
+const collapsed = new Set(JSON.parse(localStorage.getItem("wf-collapsed") || "[]"));
+const params = new URLSearchParams(location.search);
+const F = {
+  q: params.get("q") || "", project: params.get("project") || "", feature: params.get("feature") || "",
+  stack: params.get("stack") || "", active: params.get("active") === "1", lanes: params.get("lanes") !== "0",
+};
+$("#q").value = F.q; $("#f-active").checked = F.active; $("#f-lanes").checked = F.lanes;
+
+function syncUrl() {
+  const p = new URLSearchParams();
+  if (F.q) p.set("q", F.q); if (F.project) p.set("project", F.project);
+  if (F.feature) p.set("feature", F.feature); if (F.stack) p.set("stack", F.stack);
+  if (F.active) p.set("active", "1"); if (!F.lanes) p.set("lanes", "0");
+  history.replaceState(null, "", "?" + p.toString());
+}
+function bind(id, key, prop = "value") {
+  $(id).addEventListener(prop === "value" ? "input" : "change", (e) => {
+    F[key] = e.target[prop]; syncUrl(); render(); });
+}
+bind("#q", "q"); bind("#f-project", "project"); bind("#f-feature", "feature"); bind("#f-stack", "stack");
+bind("#f-active", "active", "checked"); bind("#f-lanes", "lanes", "checked");
+
+function fillSelect(id, label, values, current) {
+  const el = $(id);
+  el.innerHTML = `<option value="">${esc(label)}</option>` +
+    values.map((v) => `<option value="${esc(v)}"${v === current ? " selected" : ""}>${esc(v)}</option>`).join("");
+}
+
+function laneVisible(l) {
+  if (F.project && l.project !== F.project) return false;
+  if (F.feature && l.key !== F.feature) return false;
+  if (F.active && (l.run_state === "complete" || l.run_state === "orphan")) return false;
+  return true;
+}
+function cardVisible(c) {
+  if (F.stack && c.stack !== F.stack) return false;
+  if (F.q) { const q = F.q.toLowerCase();
+    if (!(c.id.toLowerCase().includes(q) || c.title.toLowerCase().includes(q))) return false; }
+  return true;
+}
+
+// ---------------------------------------------------------------- render
+function cardHtml(c, lane) {
+  const meta = [];
+  if (c.started_at) meta.push(`<span title="duration">⏱ ${dur(c.started_at, c.status === "running" ? null : c.finished_at)}</span>`);
+  if (c.max_attempts) meta.push(`<span title="attempts">🔁 ${c.attempts}/${c.max_attempts}</span>`);
+  if (c.cost_usd) meta.push(`<span title="nominal cost">💲${c.cost_usd.toFixed(2)}</span>`);
+  if (c.tests) meta.push(`<span class="badge ${c.tests.passed ? "ok" : "bad"}">tests ${c.tests.passed ? "✓" : "✗"}</span>`);
+  if (c.review) meta.push(`<span class="badge ${c.review.approved ? "ok" : "bad"}">review ${c.review.approved ? "✓" : "✗ " + c.review.blocking}</span>`);
+  const flags = [];
+  if (c.flags.includes("stale")) flags.push("🔴 process dead");
+  if (c.flags.includes("exhausted")) flags.push("attempts exhausted");
+  if (c.flags.includes("retry")) flags.push("retried on the next run");
+  if (c.flags.includes("provided")) flags.push("provided");
+  if (c.flags.includes("gate")) flags.push("gate");
+  const reason = c.reason;
+  const deps = c.waiting_on.length ? `<div class="deps">⛓ waiting on: ${esc(c.waiting_on.join(", "))}</div>`
+             : c.depends_on.length ? `<div class="deps">⛓ depends on: ${esc(c.depends_on.join(", "))}</div>` : "";
+  return `<div class="card c-${esc(c.column)}${c.flags.includes("stale") ? " stale" : ""}" tabindex="0"
+      data-f="${esc(lane.key)}" data-id="${esc(c.id)}" role="button"
+      aria-label="${esc(c.id + " " + c.title)}">
+    <div class="title"><span class="id">${KIND_ICON[c.type] || ""}${c.type === "stage" ? "" : " " + esc(c.id)}</span>${esc(c.title)}</div>
+    <div class="tags">
+      <span class="tag feature" style="${tagStyle(lane.feature)}" data-filter-feature="${esc(lane.key)}"
+        title="filter by this feature">${esc(lane.feature)}</span>
+      <span class="tag" title="${esc(lane.repo)}">${esc(lane.project)}</span>
+      ${c.stack ? `<span class="tag">${esc(c.stack)}</span>` : ""}
+      ${flags.map((f) => `<span class="tag">${esc(f)}</span>`).join("")}
+    </div>
+    ${meta.length ? `<div class="meta">${meta.join("")}</div>` : ""}
+    ${reason ? `<div class="reason" title="${esc(reason)}">${esc(reason)}</div>` : ""}
+    ${deps}
+    ${actionsHtml(c, lane)}
+  </div>`;
+}
+
+function docButton(lane, path, label) {
+  return `<button class="btn" data-docs="${esc(lane.key)}" data-doc="${esc(path)}">📄 ${esc(label || path.split("/").pop())}</button>`;
+}
+
+function actionsHtml(c, lane, withDocs = true) {
+  const btns = [];
+  if (withDocs && c.approve && c.docs && c.docs.length) btns.push(docButton(lane, c.docs[0], "Read " + c.docs[0].split("/").pop()));
+  if (!READ_ONLY && c.answer && withDocs) btns.push(`<button class="btn primary" data-answer-open="${esc(c.id)}"
+    data-f="${esc(lane.key)}">✍ Answer</button>`);
+  if (!READ_ONLY && c.approve) btns.push(`<button class="btn ${c.approve === "readiness" ? "" : "primary"}"
+    data-approve="${esc(c.approve)}" data-f="${esc(lane.key)}">${esc(APPROVE_LABEL[c.approve] || "Approve")}</button>`);
+  return btns.length ? `<div class="actions">${btns.join("")}</div>` : "";
+}
+
+function laneHead(l) {
+  const pct = l.units_total ? Math.round(100 * l.units_done / l.units_total) : 0;
+  const isCol = collapsed.has(l.key);
+  return `<div class="lanehead${isCol ? " collapsed" : ""}" data-lane="${esc(l.key)}" role="button"
+      tabindex="0" aria-expanded="${!isCol}">
+    <span class="chev">${isCol ? "▸" : "▾"}</span>
+    <span class="tag feature" style="${tagStyle(l.feature)}">${esc(l.feature)}</span>
+    <span class="tag" title="${esc(l.repo)}">${esc(l.project)}</span>
+    <span class="state ${esc(l.run_state)}"><span class="dot"></span>${esc(RUN_LABEL[l.run_state] || l.run_state)}</span>
+    ${l.gate ? `<span class="state gate">gate ${esc(l.gate)}</span>` : ""}
+    <span class="spacer"></span>
+    <span class="meta">
+      ${l.units_total ? `<span>${l.units_done}/${l.units_total} units</span>
+        <span class="lane-progress" aria-hidden="true"><div style="width:${pct}%"></div></span>` : ""}
+      <span>${money(l.cost_usd)}</span>
+      ${l.base_branch ? `<span>base ${esc(l.base_branch)}</span>` : ""}
+      ${l.process && l.run_state === "running" ? `<span>pid ${esc(l.process.pid)} · ${esc(l.process.command)}</span>` : ""}
+      ${l.pr_url ? `<a href="${esc(l.pr_url)}" target="_blank" rel="noopener">PR ↗</a>` : ""}
+    </span>
+    ${l.docs ? `<button class="btn" data-docs="${esc(l.key)}" title="view the Markdown documents of the feature">📄 Docs (${l.docs})</button>` : ""}
+    ${!READ_ONLY && l.can_run ? `<button class="btn run" data-run="${esc(l.key)}"
+      title="runs wfactory run in the background">▶ Resume run</button>` : ""}
+  </div>`;
+}
+
+function render() {
+  if (!data) return;
+  const lanes = data.lanes;
+  fillSelect("#f-project", "all projects", [...new Set(lanes.map((l) => l.project))].sort(), F.project);
+  const fsel = $("#f-feature");
+  fsel.innerHTML = `<option value="">all features</option>` + lanes
+    .filter((l) => !F.project || l.project === F.project)
+    .map((l) => `<option value="${esc(l.key)}"${l.key === F.feature ? " selected" : ""}>${esc(l.feature)} · ${esc(l.project)}</option>`).join("");
+  fillSelect("#f-stack", "all stacks",
+    [...new Set(lanes.flatMap((l) => l.cards.map((c) => c.stack)).filter(Boolean))].sort(), F.stack);
+
+  const visible = lanes.filter(laneVisible).map((l) => ({...l, cards: l.cards.filter(cardVisible)}));
+  const running = lanes.filter((l) => l.run_state === "running").length;
+  const waiting = lanes.filter((l) => ["gate", "attention", "dead"].includes(l.run_state)).length;
+  $("#stats").textContent = `${lanes.length} features · ${new Set(lanes.map((l) => l.project)).size} projects · ` +
+    `${running} running · ${waiting} need attention · updated ${new Date(data.generated_at).toLocaleTimeString()}`;
+
+  const root = $("#root");
+  if (!lanes.length) {
+    root.innerHTML = `<div class="empty">No features registered.<br><br>
+      Run <code>wfactory init</code> or <code>wfactory run</code> in a project, or
+      <code>wfactory dashboard --scan ~/projects</code> to import existing ones.</div>`;
+    return;
+  }
+  const cols = data.columns;
+  const counts = Object.fromEntries(cols.map((c) => [c.id, 0]));
+  visible.forEach((l) => l.cards.forEach((c) => counts[c.column]++));
+  let html = `<div class="board">` + cols.map((c) =>
+    `<div class="colhead" title="${esc(c.hint)}"><span>${esc(c.title)}</span><span class="count">${counts[c.id]}</span></div>`).join("");
+
+  if (F.lanes) {
+    for (const l of visible) {
+      html += laneHead(l);
+      if (l.error) { html += `<div class="orphan-msg">${esc(l.error)} — ${esc(l.folder)}. ` +
+        `Remove it from the registry with <code>wfactory dashboard --prune</code>.</div>`; continue; }
+      if (collapsed.has(l.key)) continue;
+      html += cols.map((c) => `<div class="cell">${l.cards.filter((k) => k.column === c.id)
+        .map((k) => cardHtml(k, l)).join("")}</div>`).join("");
+    }
+  } else {
+    html += cols.map((c) => `<div class="cell" style="border-top:1px solid var(--line);border-radius:8px">` +
+      visible.flatMap((l) => l.cards.filter((k) => k.column === c.id).map((k) => cardHtml(k, l))).join("") +
+      `</div>`).join("");
+  }
+  root.innerHTML = html + `</div>`;
+}
+
+$("#root").addEventListener("click", (e) => {
+  if (handleAction(e)) return;
+  const ff = e.target.closest("[data-filter-feature]");
+  if (ff) { e.stopPropagation(); F.feature = F.feature === ff.dataset.filterFeature ? "" : ff.dataset.filterFeature;
+    syncUrl(); render(); return; }
+  const lh = e.target.closest(".lanehead");
+  if (lh && !e.target.closest("a")) { const k = lh.dataset.lane;
+    collapsed.has(k) ? collapsed.delete(k) : collapsed.add(k);
+    localStorage.setItem("wf-collapsed", JSON.stringify([...collapsed])); render(); return; }
+  const card = e.target.closest(".card");
+  if (card) openDrawer(card.dataset.f, card.dataset.id);
+});
+$("#root").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  if (e.target.closest("button")) return;  // the button handles its own Enter
+  const t = e.target.closest(".card, .lanehead"); if (!t) return;
+  e.preventDefault(); t.click();
+});
+
+// ---------------------------------------------------------------- actions
+function toast(msg, err = false) {
+  const t = $("#toast"); t.textContent = msg; t.className = "toast" + (err ? " err" : "");
+  t.style.display = "block"; clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.style.display = "none", err ? 7000 : 4000);
+}
+
+async function post(path, body) {
+  const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json",
+    "X-WFactory-Token": TOKEN}, body: JSON.stringify(body)});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || "HTTP " + r.status);
+  return d;
+}
+
+function laneByKey(key) { return data?.lanes.find((l) => l.key === key); }
+
+async function approve(btn) {
+  const key = btn.dataset.f, gate = btn.dataset.approve, lane = laneByKey(key);
+  if (!confirm((APPROVE_CONFIRM[gate] || "Approve %s?").replace("%s", lane ? lane.feature : key))) return;
+  btn.disabled = true;
+  try {
+    const d = await post("/api/approve", {f: key, gate});
+    await refresh();
+    const l = laneByKey(key);
+    if (l && l.can_run && confirm(`${d.message}. Resume the run of “${l.feature}” now?`)) await startRun(key);
+    else toast(d.message);
+  } catch (err) { toast("could not approve: " + err.message, true); }
+  finally { btn.disabled = false; }
+}
+
+async function startRun(key) {
+  try { const d = await post("/api/run", {f: key}); toast(d.message); setTimeout(refresh, 1500); }
+  catch (err) { toast("could not start the run: " + err.message, true); }
+}
+
+function handleAction(e) {
+  const ao = e.target.closest("[data-answer-open]");
+  if (ao) { e.stopPropagation(); openDrawer(ao.dataset.f, ao.dataset.answerOpen, true); return true; }
+  const dc = e.target.closest("[data-docs]");
+  if (dc) { e.stopPropagation(); openDocs(dc.dataset.docs, dc.dataset.doc); return true; }
+  const a = e.target.closest("[data-approve]");
+  if (a) { e.stopPropagation(); approve(a); return true; }
+  const r = e.target.closest("[data-run]");
+  if (r) {
+    e.stopPropagation(); const lane = laneByKey(r.dataset.run);
+    if (confirm(`Run \`wfactory run\` on “${lane ? lane.feature : ""}” in the background? The agents run with your permissions.`)) {
+      r.disabled = true; startRun(r.dataset.run).finally(() => r.disabled = false);
+    }
+    return true;
+  }
+  return false;
+}
+
+// ---------------------------------------------------------------- documents
+const docsState = {key: null, path: null};
+
+async function openDocs(key, path) {
+  const lane = laneByKey(key); const dlg = $("#docs");
+  docsState.key = key;
+  $("#docs-title").textContent = `${lane ? lane.feature : ""} · ${lane ? lane.project : ""}`;
+  $("#docs-nav").innerHTML = ""; $("#docs-body").innerHTML = "loading…";
+  if (!dlg.open) dlg.showModal();
+  try {
+    const r = await fetch(`/api/docs?f=${encodeURIComponent(key)}`); const d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    if (!d.docs.length) { $("#docs-body").innerHTML = `<p>No Markdown documents in this feature yet.</p>`; return; }
+    let grp = null, nav = "";
+    for (const p of d.docs) {
+      const g = p.includes("/") ? p.split("/").slice(1, -1).join("/") : "feature";
+      if (g !== grp) { nav += `<div class="grp">${esc(g)}</div>`; grp = g; }
+      nav += `<button data-path="${esc(p)}" title="${esc(p)}">${esc(p.split("/").pop())}</button>`;
+    }
+    $("#docs-nav").innerHTML = nav;
+    showDoc(path && d.docs.includes(path) ? path : d.docs[0]);
+  } catch (err) { $("#docs-body").innerHTML = `<pre class="err">${esc(err.message)}</pre>`; }
+}
+
+async function showDoc(path) {
+  docsState.path = path;
+  document.querySelectorAll("#docs-nav button").forEach((b) => b.setAttribute("aria-current", String(b.dataset.path === path)));
+  $("#docs-path").textContent = path;
+  // approve button when the document is the one waiting for approval
+  const lane = laneByKey(docsState.key);
+  const gateCard = lane?.cards.find((c) => c.approve && c.approve !== "readiness" && c.docs?.[0] === path);
+  const ab = $("#docs-approve");
+  ab.hidden = READ_ONLY || !gateCard;
+  if (gateCard) { ab.dataset.approve = gateCard.approve; ab.dataset.f = lane.key;
+    ab.textContent = APPROVE_LABEL[gateCard.approve]; ab.className = "btn primary"; }
+  try {
+    const r = await fetch(`/api/doc?f=${encodeURIComponent(docsState.key)}&path=${encodeURIComponent(path)}`);
+    const d = await r.json(); if (!r.ok) throw new Error(d.error || r.status);
+    if (docsState.path !== path) return;
+    $("#docs-body").innerHTML = renderMarkdown(d.content);
+    $(".docs .content").scrollTop = 0;
+  } catch (err) { $("#docs-body").innerHTML = `<pre class="err">${esc(err.message)}</pre>`; }
+}
+
+$("#docs-close").addEventListener("click", () => $("#docs").close());
+$("#docs").addEventListener("click", (e) => {
+  if (e.target === $("#docs")) { $("#docs").close(); return; }  // click on the backdrop
+  const nb = e.target.closest("#docs-nav [data-path]"); if (nb) { showDoc(nb.dataset.path); return; }
+  const link = e.target.closest("a[data-doc-link]");
+  if (link) { e.preventDefault(); const base = docsState.path.split("/").slice(0, -1);
+    for (const part of link.dataset.docLink.split("/")) { if (part === "..") base.pop(); else if (part !== ".") base.push(part); }
+    showDoc(base.join("/")); return; }
+  const ab = e.target.closest("#docs-approve"); if (ab) { approve(ab); }
+});
+
+// Markdown -> HTML. Escapes everything before formatting; links only to http(s), anchors or other .md files.
+function inline(text) {
+  const codes = [];
+  let s = esc(text).replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
+  s = s.replace(/!\[([^\]]*)\]\([^)]*\)/g, (_, alt) => `[image: ${alt}]`)
+    .replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)/g, (m, t, u) => {
+      const url = u.replace(/&amp;/g, "&");
+      if (/^https?:\/\//i.test(url)) return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${t}</a>`;
+      if (/^[^:]*\.md(#.*)?$/i.test(url)) return `<a href="#" data-doc-link="${esc(url.split("#")[0])}">${t}</a>`;
+      if (url.startsWith("#")) return `<a href="${esc(url)}">${t}</a>`;
+      return t;
+    })
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/__([^_]+)__/g, "<strong>$1</strong>")
+    .replace(/(^|[^*\w])\*([^*\s][^*]*)\*(?!\w)/g, "$1<em>$2</em>")
+    .replace(/(^|[^_\w])_([^_\s][^_]*)_(?!\w)/g, "$1<em>$2</em>")
+    .replace(/~~([^~]+)~~/g, "<del>$1</del>");
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[+i]}</code>`);
+}
+
+function slug(t) { return t.toLowerCase().replace(/<[^>]+>/g, "").replace(/[^\p{L}\p{N}\s-]/gu, "").trim().replace(/\s+/g, "-"); }
+
+function renderMarkdown(src) {
+  const lines = src.replace(/\r\n?/g, "\n").split("\n");
+  let i = 0, out = "";
+  if (lines[0] === "---") {  // frontmatter YAML
+    const end = lines.indexOf("---", 1);
+    if (end > 0) {
+      const rows = lines.slice(1, end).map((l) => l.match(/^([\w-]+):\s*(.*)$/)).filter(Boolean);
+      out += `<table class="front">${rows.map((m) => `<tr><th>${esc(m[1])}</th><td>${inline(m[2])}</td></tr>`).join("")}</table>`;
+      i = end + 1;
+    }
+  }
+  const isTableSep = (l) => l.includes("-") && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(l);
+  const cells = (l) => l.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
+  const listRe = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) { i++; continue; }
+    let m;
+    if ((m = line.match(/^\s*(```+|~~~+)\s*([\w+-]*)/))) {  // code block
+      const fence = m[1]; const body = []; i++;
+      while (i < lines.length && !lines[i].trim().startsWith(fence)) body.push(lines[i++]);
+      i++; out += `<pre><code>${esc(body.join("\n"))}</code></pre>`; continue;
+    }
+    if ((m = line.match(/^(#{1,6})\s+(.*?)\s*#*\s*$/))) {
+      const h = inline(m[2]); out += `<h${m[1].length} id="${esc(slug(h))}">${h}</h${m[1].length}>`; i++; continue;
+    }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { out += "<hr>"; i++; continue; }
+    if (line.includes("|") && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+      const head = cells(line); i += 2; let rows = "";
+      while (i < lines.length && lines[i].includes("|") && lines[i].trim()) {
+        rows += `<tr>${cells(lines[i]).map((c) => `<td>${inline(c)}</td>`).join("")}</tr>`; i++;
+      }
+      out += `<table><thead><tr>${head.map((c) => `<th>${inline(c)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>`;
+      continue;
+    }
+    if (/^\s*>/.test(line)) {
+      const body = [];
+      while (i < lines.length && /^\s*>/.test(lines[i])) body.push(lines[i++].replace(/^\s*>\s?/, ""));
+      out += `<blockquote>${renderMarkdown(body.join("\n"))}</blockquote>`; continue;
+    }
+    if (listRe.test(line)) {  // lists, nested by indentation; the open <li> is closed later
+      const stack = [];
+      const top = () => stack[stack.length - 1];
+      while (i < lines.length) {
+        const l = lines[i]; const lm = l.match(listRe);
+        if (!lm) {
+          if (l.trim() && /^\s{2,}/.test(l)) { out += " " + inline(l.trim()); i++; continue; }  // continuation
+          break;
+        }
+        const indent = lm[1].replace(/\t/g, "    ").length, tag = /\d/.test(lm[2]) ? "ol" : "ul";
+        while (stack.length && indent < top().indent) out += `</li></${stack.pop().tag}>`;
+        if (stack.length && indent === top().indent && tag !== top().tag) out += `</li></${stack.pop().tag}>`;
+        if (!stack.length || indent > top().indent) { out += `<${tag}>`; stack.push({indent, tag}); }
+        else out += "</li>";
+        const task = lm[3].match(/^\[([ xX])\]\s+(.*)$/);
+        out += task ? `<li class="task">${task[1] === " " ? "☐" : "☑"} ${inline(task[2])}` : `<li>${inline(lm[3])}`;
+        i++;
+      }
+      while (stack.length) out += `</li></${stack.pop().tag}>`;
+      continue;
+    }
+    const para = [];
+    while (i < lines.length && lines[i].trim() && !/^(#{1,6}\s|\s*```|\s*~~~|\s*>)/.test(lines[i])
+           && !listRe.test(lines[i]) && !(lines[i].includes("|") && i + 1 < lines.length && isTableSep(lines[i + 1])))
+      para.push(lines[i++]);
+    if (para.length) out += `<p>${para.map(inline).join(" ")}</p>`;
+    else { out += `<p>${inline(lines[i])}</p>`; i++; }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- polling
+async function refresh() {
+  try {
+    const r = await fetch("/api/board", {cache: "no-store"});
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    data = await r.json(); $("#err").style.display = "none"; render();
+    if (drawer.key) refreshDrawerMeta();
+  } catch (err) {
+    $("#err").textContent = "lost connection to the dashboard: " + err.message; $("#err").style.display = "block";
+  }
+}
+const setHeaderHeight = () => document.documentElement.style.setProperty("--hh", $("header").offsetHeight + "px");
+setHeaderHeight(); new ResizeObserver(setHeaderHeight).observe($("header"));
+refresh(); setInterval(() => { if (!document.hidden) refresh(); }, 2000);
+
+// ---------------------------------------------------------------- drawer
+const drawer = {key: null, id: null, who: null, offset: 0, timer: null};
+
+function closeDrawer() {
+  $("#drawer").classList.remove("open"); $("#drawer").setAttribute("aria-hidden", "true");
+  clearInterval(drawer.timer); drawer.key = null;
+}
+$("#d-close").addEventListener("click", closeDrawer);
+document.addEventListener("keydown", (e) => {
+  // Esc in the answer box would throw the typed answers away
+  if (e.key === "Escape" && !$("#docs").open && e.target.id !== "answer-text") closeDrawer();
+});
+
+function findCard(key, id) {
+  const lane = data?.lanes.find((l) => l.key === key);
+  return [lane, lane?.cards.find((c) => c.id === id)];
+}
+
+function refreshDrawerMeta() {
+  const [lane, card] = findCard(drawer.key, drawer.id);
+  const el = $("#d-summary"); if (!el || !card) return;
+  el.innerHTML = summaryHtml(lane, card);
+}
+
+function summaryHtml(lane, c) {
+  const rows = [["Feature", `${esc(lane.feature)} · ${esc(lane.project)}`], ["Folder", esc(lane.folder)],
+    ["Status", `${esc(c.status)} → column ${esc(c.column)}`]];
+  if (c.max_attempts) rows.push(["Attempts", `${c.attempts}/${c.max_attempts}`]);
+  if (c.cost_usd) rows.push(["Cost (nominal)", money(c.cost_usd)]);
+  if (c.started_at) rows.push(["Started", esc(new Date(c.started_at).toLocaleString())]);
+  if (c.finished_at) rows.push(["Finished", esc(new Date(c.finished_at).toLocaleString())]);
+  if (c.depends_on.length) rows.push(["Depends on", esc(c.depends_on.join(", "))]);
+  if (c.branch) rows.push(["Branch", esc(c.branch)]);
+  if (c.pr_url) rows.push(["PR", `<a href="${esc(c.pr_url)}" target="_blank" rel="noopener">${esc(c.pr_url)}</a>`]);
+  let h = `<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
+  if (c.reason) h += `<h3>Reason</h3><pre>${esc(c.reason)}</pre>`;
+  if (c.docs && c.docs.length) h += `<h3>Documents</h3><div class="actions">${c.docs.map((d) => docButton(lane, d)).join("")}</div>`;
+  if (c.approve && !READ_ONLY) h += `<h3>Approval</h3>${actionsHtml(c, lane, false)}`;
+  if (c.action) h += `<h3>${c.approve && !READ_ONLY ? "Or in the terminal" : "Next step (run in the terminal)"}</h3>
+    <div class="cmd"><pre>${esc(c.action)}</pre><button data-copy="${esc(c.action)}">copy</button></div>`;
+  return h;
+}
+
+async function openDrawer(key, id, focusAnswer = false) {
+  clearInterval(drawer.timer);
+  Object.assign(drawer, {key, id, who: null, offset: 0});
+  const [lane, card] = findCard(key, id);
+  $("#d-title").textContent = `${id} · ${card ? card.title : ""}`;
+  $("#d-body").innerHTML = `<div id="d-summary">${lane && card ? summaryHtml(lane, card) : ""}</div><div id="d-detail">loading…</div>`;
+  $("#drawer").classList.add("open"); $("#drawer").setAttribute("aria-hidden", "false");
+  try {
+    const r = await fetch(`/api/card?f=${encodeURIComponent(key)}&id=${encodeURIComponent(id)}`);
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    if (drawer.key !== key || drawer.id !== id) return;
+    $("#d-detail").innerHTML = detailHtml(d);
+    const ta = $("#answer-text");
+    if (ta && focusAnswer) { ta.scrollIntoView({block: "center"}); ta.focus();
+      const at = ta.value.indexOf("→ "); if (at >= 0) ta.setSelectionRange(at + 2, at + 2); }
+    if (d.traces.length) selectTrace(d.traces.includes("implementer") ? "implementer" : d.traces[0]);
+  } catch (err) { $("#d-detail").innerHTML = `<pre class="err">${esc(err.message)}</pre>`; }
+}
+
+function answerFormHtml(qs, lane) {
+  const draft = qs.length ? qs.map((q, i) => `${i + 1}. ${q}\n→ `).join("\n\n") : "";
+  const busy = lane.run_state === "running";
+  return `<form class="answer" id="answer-form">
+    <h3><label for="answer-text">Your answers</label></h3>
+    <textarea id="answer-text" rows="${Math.min(16, 3 + qs.length * 3)}" spellcheck="true"
+      placeholder="Answer each question; the agent resumes its session with this text.">${esc(draft)}</textarea>
+    <div class="answer-row">
+      <label class="toggle"><input type="checkbox" id="answer-then-run"${busy ? " disabled" : " checked"}>
+        ${busy ? "a run is already going on; it picks this up by itself" : "resume the run after the agent finishes"}</label>
+      <span class="spacer"></span>
+      <span class="hint">⌘/Ctrl + Enter</span>
+      <button class="btn primary" type="submit" id="answer-send">Send answers</button>
+    </div>
+  </form>`;
+}
+
+async function sendAnswer() {
+  const btn = $("#answer-send"), text = $("#answer-text").value.trim();
+  if (!text) { toast("write the answers first", true); return; }
+  const lane = laneByKey(drawer.key);
+  btn.disabled = true;
+  try {
+    const d = await post("/api/answer", {f: drawer.key, id: drawer.id, text,
+      then_run: $("#answer-then-run").checked && !$("#answer-then-run").disabled});
+    toast(d.message);
+    $("#answer-form").outerHTML = `<p class="sent">✓ Answers sent at ${esc(new Date().toLocaleTimeString())}. ` +
+      `Saved in <code>${esc(d.answers)}</code>; the agent output goes to <code>${esc(d.log)}</code>.</p>`;
+    setTimeout(refresh, 1200);
+  } catch (err) { toast("could not send the answers: " + err.message, true); btn.disabled = false; }
+}
+
+function detailHtml(d) {
+  const x = d.data; let h = "";
+  const ho = x.handoff;
+  const qs = (ho && ho.questions) || x.questions || [];
+  if (qs.length) h += `<h3>Questions</h3><ul class="plain">${qs.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>`;
+  const [lane, card] = findCard(drawer.key, drawer.id);
+  if (!READ_ONLY && card && card.answer) h += answerFormHtml(qs, lane);
+  if (ho && ho.criteria_unmet && ho.criteria_unmet.length)
+    h += `<h3>Unmet criteria</h3><ul class="plain">${ho.criteria_unmet.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>`;
+  if (ho && ho.notes) h += `<h3>Implementer notes</h3><pre>${esc(ho.notes)}</pre>`;
+  const rv = x.reviews && x.reviews[x.reviews.length - 1];
+  if (rv && rv.findings && rv.findings.length) h += `<h3>Review (round ${x.reviews.length})</h3><ul class="plain">` +
+    rv.findings.map((f) => `<li><b>[${esc(f.severity)}]</b> ${esc(f.file || "")}${f.line ? ":" + esc(f.line) : ""} ${esc(f.description)}</li>`).join("") + `</ul>`;
+  const t = x.tests && x.tests[x.tests.length - 1];
+  if (t) h += `<h3>Last test run: ${t.passed ? "passed" : t.timed_out ? "timed out" : "failed (" + esc(t.exit_code) + ")"} · ${esc(t.duration_s?.toFixed?.(1) ?? "")}s</h3>
+    <pre>${esc(t.command)}\n\n${esc(d.test_log_tail || t.output_tail || "")}</pre>`;
+  const warns = [...(x.warnings || []), ...(x.permission_denials || []).map((p) => "permission denied: " + p)];
+  if (warns.length) h += `<h3>Warnings</h3><ul class="plain">${warns.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`;
+  if (x.error) h += `<h3>Error</h3><pre>${esc(x.error)}</pre>`;
+  if (x.attempt_refs && x.attempt_refs.length) h += `<h3>Earlier attempts</h3><p style="color:var(--muted)">
+    Saved before each retry; inspect in the terminal:</p><pre>${x.attempt_refs.map((r) => "git show --stat " + esc(r)).join("\n")}</pre>`;
+  if (d.traces.length) h += `<h3>Trace <span class="live" id="d-live"></span></h3>
+    <div class="tabs" role="tablist">${d.traces.map((w) =>
+      `<button role="tab" data-who="${esc(w)}" aria-selected="false">${esc(w)}</button>`).join("")}</div>
+    <div class="trace" id="d-trace"></div>`;
+  else h += `<h3>Trace</h3><p style="color:var(--muted)">No trace for this item yet.</p>`;
+  return h;
+}
+
+$("#d-body").addEventListener("submit", (e) => {
+  if (e.target.id === "answer-form") { e.preventDefault(); sendAnswer(); }
+});
+$("#d-body").addEventListener("keydown", (e) => {
+  if (e.target.id === "answer-text" && e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); sendAnswer(); }
+});
+$("#d-body").addEventListener("click", (e) => {
+  if (handleAction(e)) return;
+  const tab = e.target.closest("[data-who]"); if (tab) selectTrace(tab.dataset.who);
+  const cp = e.target.closest("[data-copy]");
+  if (cp) navigator.clipboard?.writeText(cp.dataset.copy).then(() => { cp.textContent = "copied"; setTimeout(() => cp.textContent = "copy", 1200); });
+});
+
+function selectTrace(who) {
+  clearInterval(drawer.timer);
+  drawer.who = who; drawer.offset = 0;
+  document.querySelectorAll("#d-body [data-who]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.who === who)));
+  $("#d-trace").innerHTML = "";
+  pollTrace(); drawer.timer = setInterval(pollTrace, 1500);
+}
+
+function evHtml(ev) {
+  const ts = ev.ts ? new Date(ev.ts).toLocaleTimeString() : "";
+  return ev.blocks.map((b) => {
+    const kind = ev.role === "result" ? "result" : b.kind === "text" ? ev.role : b.kind;
+    const label = {assistant: "agent", user: "user", tool_use: b.tool || "tool", tool_result: "result",
+                   thinking: "thinking", result: "end", system: "system"}[kind] || kind;
+    return `<div class="ev ${esc(kind)}${b.error || ev.error ? " error" : ""}"><span class="ts">${esc(ts)}</span><span class="k">${esc(label)}</span>${esc(b.text)}</div>`;
+  }).join("");
+}
+
+async function pollTrace() {
+  const {key, id, who, offset} = drawer; if (!key || !who) return;
+  try {
+    const r = await fetch(`/api/trace?f=${encodeURIComponent(key)}&id=${encodeURIComponent(id)}&who=${encodeURIComponent(who)}&offset=${offset}`);
+    const d = await r.json();
+    if (drawer.key !== key || drawer.id !== id || drawer.who !== who) return;
+    const box = $("#d-trace"); if (!box) return;
+    const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+    if (d.events.length) box.insertAdjacentHTML("beforeend", d.events.map(evHtml).join(""));
+    drawer.offset = d.offset;
+    if (atBottom) box.scrollTop = box.scrollHeight;
+    const [, card] = findCard(key, id);
+    $("#d-live").textContent = card && card.status === "running" ? "● live" : "";
+  } catch { /* the next cycle tries again */ }
+}
+</script>
+</body>
+</html>

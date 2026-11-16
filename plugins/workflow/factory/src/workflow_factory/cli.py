@@ -1,0 +1,377 @@
+"""Factory CLI: init, run, status, next, approve, answer, reset, run-unit, clean, dashboard."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from contextlib import contextmanager
+from collections.abc import Iterator
+from pathlib import Path
+
+from . import engine, heartbeat, pipeline, plan, profiles, registry, stacks, state, tester, worktree
+from .models import DEFAULT_MODELS, Autonomy, Factory, NodeStatus
+from .worktree import WorktreeError
+
+STAGES = ("readiness", "prd", "plan")
+
+
+def _register(folder: Path, repo: Path | None = None) -> None:
+    """Registers the feature for the dashboard. Never makes the command fail."""
+    try:
+        registry.register(folder, repo or engine.repo_root(folder))
+    except OSError as exc:
+        print(f"warning: could not register the feature for the dashboard: {exc}",
+              file=sys.stderr)
+
+
+@contextmanager
+def _running(folder: Path, command: str, *, exclusive: bool = True) -> Iterator[None]:
+    """Registers the feature and keeps the heartbeat while the command runs agents.
+
+    `exclusive` refuses to start while another live process runs the feature (two schedulers
+    would fight over the same units). Answering one unit is not exclusive: the dashboard does it
+    while a run goes on.
+    """
+    folder = folder.resolve()
+    if exclusive:
+        live, info = heartbeat.liveness(folder)
+        if live == "alive" and info and info.get("pid") != os.getpid():
+            raise engine.UnitError(
+                f"another wfactory process is running this feature (pid {info.get('pid')}, "
+                f"`{info.get('command')}`, since {info.get('started_at')}); wait for it to end "
+                "or stop it first")
+    _register(folder)
+    with heartbeat.beat(folder, command):
+        yield
+
+
+def _dashboard(a: argparse.Namespace) -> int:
+    from . import dashboard
+
+    for root in a.scan or []:
+        found = registry.scan(root)
+        print(f"{root}: {len(found)} feature(s) registered")
+    if a.prune:
+        gone = registry.prune()
+        print(f"{len(gone)} feature(s) removed from the registry"
+              + "".join(f"\n  {e.folder}" for e in gone))
+    if a.list:
+        for e in registry.entries():
+            print(f"{'ok    ' if e.exists else 'orphan'}  {e.folder}")
+        return 0
+    if a.no_serve:
+        return 0
+    if a.host not in ("127.0.0.1", "localhost", "::1"):
+        print(f"warning: the dashboard is reachable on {a.host}; it exposes paths, errors and agent "
+              "traces" + ("" if a.read_only else ", and lets anyone with the page answer, approve gates and "
+                          "start runs (use --read-only)"), file=sys.stderr)
+    dashboard.serve(a.host, a.port, open_browser=a.open, read_only=a.read_only)
+    return 0
+
+
+def _feature_branch(folder: Path, repo: Path, base: str | None) -> tuple[str | None, str | None]:
+    """Picks the pull request base and the feature branch, checking the latter out if needed.
+
+    On the base branch, creates `feature/<folder>` and checks it out (the feature folder goes
+    along, as with `git switch`). On any other branch, that branch is the feature branch.
+    Returns (base, feature branch); (base, None) when there is nothing to branch from.
+    """
+    if worktree.toplevel(repo) is None or not worktree.has_commits(repo):
+        return worktree.current_branch(repo), None
+    try:
+        rel = str(folder.relative_to(repo))
+    except ValueError:
+        print("warning: the feature folder is outside the repository; no feature branch is used",
+              file=sys.stderr)
+        return worktree.current_branch(repo), None
+    current = worktree.current_branch(repo)
+    if current is None:
+        raise engine.UnitError("the project is on a detached HEAD; check out a branch and run "
+                               "`wfactory init` again")
+    base = base or worktree.default_branch(repo) or current
+    if current != base:
+        return base, current
+    branch = f"feature/{folder.name}"
+    if worktree.branch_exists(repo, branch):
+        raise engine.UnitError(f"branch `{branch}` already exists; run `git switch {branch}` and "
+                               "`wfactory init` again")
+    carried = worktree.changed_outside(repo, rel)
+    worktree.switch_new(repo, branch)
+    print(f"created branch `{branch}` for the feature documents and checked it out "
+          f"(the pull request goes to `{base}`)")
+    if carried:
+        print(f"warning: these uncommitted changes came along to `{branch}` and are not committed "
+              f"by the factory: {', '.join(carried[:8])}", file=sys.stderr)
+    return base, branch
+
+
+def _init(a: argparse.Namespace) -> int:
+    folder = a.folder.resolve()
+    if (folder / state.STATE_FILE).exists() and not a.force:
+        raise engine.UnitError(f"{folder / state.STATE_FILE} already exists; use --force to recreate it")
+    repo = (a.repo or engine.repo_root(folder)).resolve()
+    stages = pipeline.initial_stages(folder)
+    factory = Factory(feature=folder.name, stages=stages) if stages else plan.import_plan(folder, repo)
+    state.validate_dag(factory)
+    policy = factory.policy
+    policy.worktree = not a.no_worktree
+    policy.context = a.context
+    policy.autonomy = Autonomy(a.autonomy)
+    policy.parallel = a.parallel
+    policy.open_pr = not a.no_pr
+    policy.implementer = a.implementer
+    for item in a.model or []:
+        role, sep, model = item.partition("=")
+        if not sep or not model or role not in (*DEFAULT_MODELS, "all"):
+            raise ValueError(f"invalid --model: {item!r} (use <role>=<model>; roles: "
+                             f"{', '.join(DEFAULT_MODELS)}, all)")
+        for target in (DEFAULT_MODELS if role == "all" else [role]):
+            policy.models[target] = model
+    if a.test_command:
+        policy.test_commands = {"*": a.test_command}
+    elif not a.no_tests:
+        found = {s: tester.detect_command(repo, s) for s in stacks.detect(repo)}
+        policy.test_commands = {s: c for s, c in found.items() if c}
+        if not policy.test_commands:
+            print("warning: no test command detected; the test step is turned off "
+                  "(use --test-command)", file=sys.stderr)
+    if policy.worktree:
+        factory.base_branch, factory.feature_branch = _feature_branch(folder, repo, a.base)
+    else:  # no branches, no commits: the work stays in the project directory
+        factory.base_branch = worktree.current_branch(repo)
+    state.save(folder, factory)
+    if factory.feature_branch:
+        pipeline.exclude_run_state(folder, repo)
+        warning = pipeline.sync_docs(folder, repo, factory,
+                                     f"docs({factory.feature}): add the feature documents")
+        if warning:
+            print(f"warning: {warning}", file=sys.stderr)
+    _register(folder, repo)
+    if any(n.stack is None for n in factory.nodes):
+        print("warning: no stack detected; the units run without a stack-specific skill", file=sys.stderr)
+    print(state.render_status(factory))
+    return 0
+
+
+def _show(folder: Path, target: str | None = None) -> int:
+    factory = state.load(folder.resolve())
+    print(state.render_status(factory))
+    if target is None:
+        return 0
+    item = factory.stage(target) if target.lower() in STAGES else factory.node(target)
+    return 0 if item.status is NodeStatus.DONE else 1
+
+
+def _next(folder: Path) -> int:
+    """Tells what to run next. Exit: 0 units are ready; 3 everything is done; 1 nothing is ready."""
+    factory = state.load(folder.resolve())
+    open_stage = next((s for s in factory.stages if s.status is not NodeStatus.DONE), None)
+    gate = state.pending_gate(factory)
+    if open_stage or gate or not factory.nodes:
+        what = f"gate {gate}" if gate else (
+            f"{open_stage.name} ({open_stage.status.value})" if open_stage else "no units")
+        print(f"stage: {what}")
+        return 1
+    ready = state.ready(factory)
+    rest = [n for n in factory.nodes if n.status is not NodeStatus.DONE and n not in ready]
+    stuck = [n for n in rest if n.status is not NodeStatus.PENDING]
+    print("ready: " + (" ".join(n.id for n in ready) or "-"))
+    print("attention: " + (", ".join(f"{n.id} ({n.status.value})" for n in stuck) or "-"))
+    print("waiting: " + (" ".join(n.id for n in rest if n not in stuck) or "-"))
+    if ready:
+        return 0
+    return 3 if not rest else 1
+
+
+def _report(folder: Path, outcome: pipeline.Outcome) -> int:
+    print(state.render_status(state.load(folder.resolve())))
+    label = {pipeline.COMPLETE: "complete", pipeline.GATE: "gate",
+             pipeline.RATE_LIMIT: "rate_limit"}.get(outcome.code, "attention")
+    print(f"\nresult: {label} — {outcome.reason}")
+    return outcome.code
+
+
+def _run(a: argparse.Namespace) -> int:
+    """Exit: 0 complete; 4 stopped at a gate; 5 usage limit; 1 something needs attention."""
+    with _running(a.folder, "run"):
+        outcome = pipeline.advance(a.folder, parallel=a.parallel)
+    return _report(a.folder, outcome)
+
+
+def _clean(a: argparse.Namespace) -> int:
+    items = pipeline.clean(a.folder, apply=a.yes, force=a.force)
+    if not items:
+        print("nothing to clean: this feature has no factory worktrees or branches")
+        return 0
+    done, will = ("removed", "kept") if a.yes else ("remove", "keep")
+    for it in items:
+        print(f"{done if it.remove else will:8} {it.label:12} {it.branch or '—'}  ({it.reason})")
+        if it.path:
+            print(f"{'':8} {'':12} {it.path}")
+        if it.remove and it.discards:
+            more = f" (+{len(it.discards) - 8})" if len(it.discards) > 8 else ""
+            print(f"{'':8} {'':12} discards uncommitted: {', '.join(it.discards[:8])}{more}")
+    if not a.yes:
+        print("\nnothing was removed; run again with --yes to apply"
+              + ("" if a.force or all(i.remove for i in items)
+                 else " (--force includes what is marked to keep; that work is lost)"))
+    return 0
+
+
+def _stacks(only: str | None) -> int:
+    """Shows the profile of each stack: team, structure, instructions, skills, tests and gates."""
+    keys = [only] if only else list(profiles.PROFILES)
+    for key in keys:
+        if key not in profiles.PROFILES:
+            raise ValueError(f"unknown stack: {key} (use: {', '.join(profiles.PROFILES)})")
+        p, s = profiles.PROFILES[key], stacks.STACKS[key]
+        print(f"## {s.label} ({key})")
+        print(f"Persona: {p.persona}")
+        print(f"Delivers: {p.structure}")
+        print(f"Plugin: {s.plugin} · process skill (skill mode): {s.skill} · review: {s.review_skill}")
+        print("Team:")
+        for role in ("explorer", "designer", "developer", "tester", "reviewer"):
+            print(f"  {role:10} {getattr(p.team, role)}")
+        print("What the developer must do well:")
+        for item in p.instructions:
+            print(f"  - {item}")
+        if p.security:
+            print("  - per-endpoint security checklist")
+        print("Knowledge skills:")
+        for name, when in (*p.skills, *p.test_skills, *p.review_skills):
+            print(f"  - {name}: {when}")
+        print(f"Test rules: {p.test_rules}")
+        print("Gates:")
+        for g in p.gates:
+            print(f"  - {g.name}: {g.how}")
+        print("Review focus:")
+        for item in p.review_focus:
+            print(f"  - {item}")
+        print()
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(prog="wfactory", description="Agentic software factory of the workflow plugin")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    def cmd(name: str, help_: str, target: str | None = None) -> argparse.ArgumentParser:
+        sp = sub.add_parser(name, help=help_)
+        sp.add_argument("folder", type=Path, help="feature folder (.specs/features/<name>)")
+        if target:
+            sp.add_argument("target", help=target)
+        return sp
+
+    unit_or_stage = "unit (E1, S1, ...) or stage (readiness, prd, plan)"
+    i = cmd("init", "create factory.json from plan.md, prd.md or spec.md")
+    i.add_argument("--repo", type=Path, help="project root (default: git root of the folder)")
+    i.add_argument("--force", action="store_true", help="recreate an existing factory.json")
+    i.add_argument("--base", help="branch the pull request goes to (default: the repo's default "
+                                  "branch); on it, init creates and checks out feature/<folder>")
+    i.add_argument("--autonomy", choices=[m.value for m in Autonomy], default="gated",
+                   help="full: no gates; gated: prd, plan and pr; supervised: also after every unit")
+    i.add_argument("--parallel", type=int, default=1, help="units at the same time in `run`")
+    i.add_argument("--model", action="append", metavar="PAPEL=MODELO",
+                   help="model of a role (analyst, planner, implementer, reviewer or all); "
+                        "`inherit` uses the Claude Code default. Repeatable")
+    i.add_argument("--implementer", choices=["skill", "internal"], default="skill",
+                   help="skill: follow the stack's *-feature-development skill; internal: follow the "
+                        "stack profile kept by the factory (see `wfactory stacks`)")
+    i.add_argument("--no-pr", action="store_true", help="do not push the branch or open a PR")
+    i.add_argument("--no-worktree", action="store_true", help="run the units in the repository itself")
+    i.add_argument("--context", choices=["lean", "full"], default="lean",
+                   help="lean: only the role's plugins; full: every plugin the user has")
+    i.add_argument("--test-command", help="suite command (default: detected from the stack)")
+    i.add_argument("--no-tests", action="store_true", help="turn off the orchestrator's test step")
+    r = cmd("run", "take the feature forward until it finishes, reaches a gate or needs attention")
+    r.add_argument("--parallel", type=int, help="units at the same time (default: policy)")
+    cmd("status", "show the factory state")
+    cmd("next", "list the units ready to run (dependencies done)")
+    cmd("approve", "approve a gate", target="gate: prd, plan, pr (or readiness, to vouch for the spec)")
+    cmd("run-unit", "run a single unit", target="unit (E1, S1, ...)")
+    ans = cmd("answer", "answer a unit or stage in needs_human and resume it",
+              target=unit_or_stage)
+    ans.add_argument("text", nargs="?", help="answers (or use --file)")
+    ans.add_argument("--file", type=Path, help="file with the answers")
+    ans.add_argument("--then-run", action="store_true",
+                     help="after the agent resumes, take the feature forward as `run` does")
+    cmd("reset", "return a unit or stage to pending", target=unit_or_stage)
+    c = cmd("clean", "remove the local worktrees and branches of the feature (without --yes, only shows)")
+    c.add_argument("--yes", action="store_true", help="apply the removal")
+    c.add_argument("--force", action="store_true",
+                   help="also remove what was not integrated, pushed or merged")
+    d = sub.add_parser("dashboard", help="local kanban board of every registered feature, with "
+                                         "swimlanes, documents, approvals and runs")
+    d.add_argument("--host", default="127.0.0.1", help="address (default: this machine only)")
+    d.add_argument("--port", type=int, default=8765)
+    d.add_argument("--open", action="store_true", help="open the browser")
+    d.add_argument("--scan", type=Path, action="append", metavar="DIR",
+                   help="find .specs/features/*/factory.json below DIR and register them; repeatable")
+    d.add_argument("--prune", action="store_true", help="remove features whose factory.json is gone from the registry")
+    d.add_argument("--list", action="store_true", help="list the registered features and exit")
+    d.add_argument("--read-only", action="store_true",
+                   help="turn off the answer, approve and resume-run actions")
+    d.add_argument("--no-serve", action="store_true", help="apply --scan/--prune without starting the server")
+    st = sub.add_parser("stacks", help="show the profile of each stack (team, structure, gates)")
+    st.add_argument("stack", nargs="?", help="one stack: java, python, node, react, nextjs")
+    a = p.parse_args(argv)
+
+    try:
+        if a.cmd == "stacks":
+            return _stacks(a.stack)
+        if a.cmd == "dashboard":
+            return _dashboard(a)
+        if a.cmd == "init":
+            return _init(a)
+        if a.cmd == "status":
+            return _show(a.folder)
+        if a.cmd == "next":
+            return _next(a.folder)
+        if a.cmd == "run":
+            return _run(a)
+        if a.cmd == "clean":
+            return _clean(a)
+        if a.cmd == "approve":
+            pipeline.approve(a.folder, a.target)
+            return _show(a.folder)
+        stage = a.target.lower() in STAGES
+        if a.cmd == "run-unit":
+            with _running(a.folder, f"run-unit {a.target}"):
+                engine.run_unit(a.folder, a.target)
+        elif a.cmd == "answer":
+            text = a.file.read_text() if a.file else a.text
+            if not text:
+                raise engine.UnitError("provide the answers (text or --file)")
+            with _running(a.folder, f"answer {a.target}" + (" + run" if a.then_run else ""),
+                          exclusive=a.then_run):
+                if stage:
+                    pipeline.run_stage(a.folder, a.target.lower(), answers=text)
+                else:
+                    engine.answer_unit(a.folder, a.target, text)
+                if a.then_run:  # same process, same heartbeat: no gap the board could see
+                    outcome = pipeline.advance(a.folder)
+            if a.then_run:
+                return _report(a.folder, outcome)
+        elif a.cmd == "reset":
+            if stage:
+                pipeline.reset_stage(a.folder, a.target.lower())
+            else:
+                engine.reset_unit(a.folder, a.target)
+            return _show(a.folder)
+        return _show(a.folder, a.target)
+    except engine.RateLimited as exc:
+        print(f"usage limit: {exc}. Nothing was counted as an attempt; run again after that",
+              file=sys.stderr)
+        return pipeline.RATE_LIMIT
+    except (engine.UnitError, WorktreeError, FileNotFoundError, ValueError, KeyError) as exc:
+        message = exc.args[0] if isinstance(exc, KeyError) and exc.args else exc
+        print(f"error: {message}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        print("interrupted; what was running was marked as failed", file=sys.stderr)
+        return 130
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

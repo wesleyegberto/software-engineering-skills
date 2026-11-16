@@ -1,0 +1,118 @@
+---
+name: workflow-factory-run
+description: Runs a feature through the workflow factory, a deterministic orchestrator that takes it from a spec, a PRD or an approved plan to a pull request with headless agents - it writes the PRD and the plan when they are missing, implements each enabler and story in its own git worktree, runs the test suite itself, has each unit reviewed by an independent agent, merges the unit branches and opens the pull request, stopping at approval gates. Alternative to /workflow-implement for unattended, verified execution. Use when the user says "run the factory", "factory run", "implement with the factory", "run the plan unattended", "take this spec to a PR" or wants to resume a factory run. Claude Code only; needs uv and a git repository.
+metadata:
+  scope: workflow
+  author: Wesley Egberto
+  version: "2.0.0"
+---
+
+# Workflow: Factory Run
+
+You drive the `wfactory` command line tool and talk to the user. The tool does the work: it writes the missing documents, picks the order of the units, creates the worktrees, runs the agents, the tests and the reviews, commits, merges and opens the pull request. You start it, wait, relay its questions and gates, and report the result.
+
+Do not write the PRD or the plan, implement, fix or review code yourself in this skill, and do not edit the worktrees. If something cannot pass, report it and let the user decide.
+
+## Factory run or `/workflow-implement`
+
+| | `/workflow-implement` | `/workflow-factory-run` |
+|---|---|---|
+| Starts from | An approved `plan.md` | `spec.md`, `prd.md` or `plan.md` |
+| Who orchestrates | This conversation, with subagents | The `wfactory` tool, outside the conversation |
+| Isolation | One optional worktree for the feature | One worktree and one branch per unit |
+| Tests | At the end | By the tool after every unit, and again on the merged result |
+| Review | Inside the implementing agent | Separate read-only agent, with bounded fix rounds |
+| Result | Changes in the working tree | One commit per unit, an integration branch and a pull request |
+| Works in | Any supported CLI | Claude Code only |
+
+Use one or the other for a feature, not both.
+
+---
+
+## Step 0 — Locate the feature
+
+1. **Folder argument.** Resolve the feature folder as described in `conventions.md` ("Folder argument"; find it with Glob `**/workflow-intake/references/conventions.md`).
+2. Without a folder argument: if the conversation just worked on a folder, propose it in one line. Otherwise Glob `.specs/features/*/` and list, most recent first, the folders that have a `spec.md`, `prd.md` or `plan.md` and whose plan is not `status: done` (mark those that already have a `factory.json`); ask which one to run.
+3. **External source.** If the user starts from a Jira issue, a file or pasted content, invoke `/workflow-intake` first: it creates the folder and `spec.md`. The factory does not read Jira.
+4. The folder needs at least one of `spec.md`, `source.md`, `prd.md`, `plan.md`. If it has none, offer `/workflow-explore-idea` and stop.
+
+Tell the user where the run will start: at the units (there is a `plan.md`), at the plan (there is a `prd.md`) or at the readiness check of the spec.
+
+## Step 1 — Preflight
+
+The tool lives in the `factory` folder of the workflow plugin: from this skill's base directory, `../../factory` (it contains `pyproject.toml`). Resolve it to an absolute path and use it in every command below as `<factory>`:
+
+```bash
+uv run --project <factory> wfactory <command> ...
+```
+
+Run every command from the project root. Check, and stop with a clear message if one fails:
+
+- `uv --version` and `claude --version` work.
+- `<factory>/pyproject.toml` exists.
+- The project is a git repository with at least one commit (`git rev-parse --verify HEAD`). If it is not, tell the user the units will run in the project root with no branches, no commits and no pull request, and ask whether to go on with `--no-worktree`.
+
+## Step 2 — Create or resume the run
+
+**No `factory.json` in the folder.** Ask, in one `AskUserQuestion`:
+
+- **Autonomy:** `gated` (recommended: stops for approval of the PRD, of the plan and before the pull request), `supervised` (also stops after each unit) or `full` (no stops).
+- **Pull request:** open one at the end, or stop at the integration branch (`--no-pr`). Opening it publishes a branch to `origin`; it needs the GitHub CLI logged in.
+- **Parallel units:** 1 (default) or more. More is faster and consumes the usage limit faster.
+
+Then run `wfactory init <folder> --autonomy <choice>` with the matching options (`--no-pr`, `--parallel <n>`, `--no-worktree`) and show its output. Confirm the detected stack and test command (the `Tests:` line). If the user gives another command, re-run `init` with `--force --test-command "<cmd>"`.
+
+`init` versions the feature documents with the code. On the project's default branch it creates and checks out `feature/<folder>` and commits the documents there (its output says so); on another branch, it uses that branch. Tell the user which branch holds the documents and that the checkout must stay on it while the factory runs: the pull request goes from the integration branch into the default branch. If `init` refuses because `feature/<folder>` already exists, ask whether to switch to it (`git switch feature/<folder>`) and run `init` again. If `run` later stops because the checkout left the feature branch, ask before switching back.
+
+**`factory.json` exists.** Run `wfactory status <folder>`, summarize it and ask: resume, or start over. Start over is `wfactory init <folder> --force` and discards the recorded progress; say so before doing it.
+
+When the units start, set `status: implementing` in the `plan.md` frontmatter (see `conventions.md`).
+
+Policy changes the user asks for (a model per role, round limits, timeouts, a custom list of gates) are edits to the `policy` object of `<folder>/factory.json`; the fields are listed in `<factory>/README.md`. Change nothing else in that file.
+
+## Step 3 — Run
+
+Run `wfactory run <folder>` **in the background** (Bash `run_in_background: true`). It can take from minutes to hours. Do not poll and do not sleep: you are notified when it ends. Never run two `wfactory` commands for the same folder at once.
+
+When it ends, read its output. It ends with the status table, the details of anything that needs attention, and a line `result: <complete|gate|attention> — <reason>`. Act on the exit code, then run it again when the table below says so:
+
+| Exit code | Result | Do |
+|---|---|---|
+| 0 | complete | Go to Step 4 |
+| 4 | gate | Handle the gate (below), then run again |
+| 1 | attention | Handle what needs attention (below), then run again |
+| 5 | rate_limit | The account's usage limit (5-hour or weekly) was reached. Tell the user the reset time from the message and end the turn: nothing was lost and no attempt was counted. Do not retry before that time. When the session continues after the limit resets (Claude Code resumes it on its own, saying the usage limit has reset), run `wfactory run` again in the background without asking: it picks up where it stopped |
+| 2 | error | Report the message and stop |
+
+### Gates (exit code 4)
+
+The reason names the gate. Never approve on the user's behalf.
+
+- **`gate prd`** / **`gate plan`**: the tool wrote `prd.md` / `plan.md`. Give the path and a summary of at most ten lines (for the plan: the table of units with their dependencies). Ask: approve, request changes, or stop. On approve: `wfactory approve <folder> <gate>`. On changes to the PRD: edit `prd.md` as the user says, then ask again. On changes to the plan: edit `plan.md` as the user says, keeping the unit headings in the form `## Enabler N: <title>` / `## Story N: <title>`; the tool already imported the units, so they must be imported again with `wfactory init <folder> --force`, which restarts at the units with the edited plan treated as approved. Say so and do it on confirmation.
+- **`gate unit`**: one unit (or one parallel batch) finished. Report it in two lines (tests, review, warnings) and ask whether to continue. Continuing is just running again.
+- **`gate pr`**: everything is implemented and merged in the integration branch named in the reason. Report the units and the branch, then ask: publish the branch and open the pull request, or stop here. Publishing is visible to others. On approve: `wfactory approve <folder> pr`.
+
+### Attention (exit code 1)
+
+The details under the table say what happened.
+
+- **A stage or unit in `needs_human`**: its questions are the lines with `?`. Ask them with `AskUserQuestion`, write the answers to a temporary file (question and answer pairs) and run `wfactory answer <folder> <id> --file <file>` in the background (`<id>` is the unit, or `readiness`, `prd`, `plan`). For `readiness`, the user may instead choose to go on with the spec as it is: `wfactory approve <folder> readiness`.
+- **`blocked` or `failed` with the attempts used up**: show the reason exactly as printed (error, unmet criteria, failing test command and its log path, review findings). Ask what to do: try again (`wfactory reset <folder> <id>`, then run), or stop. Do not reset on your own.
+- **Integration failed**: a merge conflict or a failing suite on the integration branch. Show the message, which names the worktree and the command. This needs a person: offer to help resolve the conflict in that worktree only if the user asks.
+- **Publishing failed**: show the message (no `gh`, not logged in, rejected by the remote). After the user fixes it, run again.
+- **Something `running` although nothing is running** (an earlier session was interrupted): tell the user and, on confirmation, `wfactory reset <folder> <id>`.
+
+If the user stops, go to Step 4 with what is done.
+
+## Step 4 — Report
+
+1. Run `wfactory status <folder>` and show the table.
+2. If every unit is done, set `status: done` in the `plan.md` frontmatter; otherwise leave `implementing`.
+3. Report:
+   - the pull request URL, or the integration branch when no pull request was opened (and why: `--no-pr`, no `origin` remote, gate not approved);
+   - units done out of the total, and what is not done with its reason;
+   - warnings the tool printed (files left out of a commit, files changed outside the feature folder, denied permissions);
+   - where the details are: `<folder>/factory.json`, `<folder>/implementation-status.md` and `<folder>/artifacts/`.
+4. The tool leaves the worktrees and the `factory/...` branches in place. Run `wfactory clean <folder>` (a preview: it removes nothing) and show what it would remove, what it would keep and why, including the uncommitted files it would discard. Ask whether to clean up; on yes, run `wfactory clean <folder> --yes`. It only removes work that is kept somewhere else (a unit contained in the integration branch; an integration branch that was published or merged into the base). Never add `--force` unless the user asks for it after being told that the work marked as kept would be lost.
+
+> **IMPORTANT:** Do not invoke other workflow skills automatically, except `/workflow-intake` in Step 0.

@@ -1,0 +1,707 @@
+"""Factory pipeline: stages before the plan, unit scheduler, integration and PR.
+
+`advance` takes the feature as far as possible and stops in one of three cases: it finished,
+it reached a gate waiting for approval, or something needs a person's attention.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import subprocess
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from . import engine, plan, prompts, stacks, state, tester, worktree
+from .engine import RunFn, UnitError
+from .models import Factory, Handoff, Node, NodeStatus, Readiness, Stage
+from .runner import AgentError, build_options, run_agent
+
+APPROVABLE = ("readiness", "prd", "plan", "pr")
+# (worktree, base, branch, title, body) -> PR URL
+GhFn = Callable[[Path, str | None, str, str, str], str]
+
+COMPLETE, ATTENTION, GATE, RATE_LIMIT = 0, 1, 4, 5
+
+
+@dataclass
+class Outcome:
+    code: int  # COMPLETE | ATTENTION | GATE
+    reason: str
+
+
+# --- stages ---------------------------------------------------------------
+
+def initial_stages(folder: Path) -> list[Stage]:
+    """Stages to run given what the folder already has. Empty: the plan was provided."""
+    if (folder / "plan.md").exists():
+        return []
+    has_prd = (folder / "prd.md").exists()
+    if not has_prd and not any((folder / n).exists() for n in ("spec.md", "source.md")):
+        raise ValueError(f"{folder} has no plan.md, prd.md, spec.md or source.md")
+    given = NodeStatus.DONE if has_prd else NodeStatus.PENDING
+    return [Stage(name="readiness", status=given, provided=has_prd),
+            Stage(name="prd", status=given, provided=has_prd),
+            Stage(name="plan")]
+
+
+def _stage(factory: Factory, name: str) -> Stage:
+    try:
+        return factory.stage(name)
+    except KeyError as exc:
+        raise UnitError(str(exc.args[0])) from exc
+
+
+def _outside(repo: Path, folder: Path) -> set[str]:
+    """Paths changed in the project outside the feature folder (and .claude/)."""
+    if not worktree.toplevel(repo):
+        return set()
+    try:
+        rel = folder.relative_to(repo).as_posix()
+    except ValueError:
+        rel = None
+    out = set()
+    for path in worktree.dirty(repo):
+        path = path.strip('"').rstrip("/")
+        if path.startswith(".claude"):
+            continue
+        if rel and (rel.startswith(path) or path.startswith(rel)):
+            continue
+        out.add(path)
+    return out
+
+
+def _evaluate(name: str, folder: Path, repo: Path, output: Any,
+              ) -> tuple[NodeStatus, str | None, list[str], str, list[Node] | None]:
+    """Stage result: (status, error, questions, notes, imported units)."""
+    if name == "readiness":
+        r: Readiness = output
+        if r.ready and not r.missing:
+            if not (folder / "spec.md").exists():
+                return NodeStatus.FAILED, "spec.md does not exist after the stage", [], r.summary, None
+            return NodeStatus.DONE, None, [], r.summary, None
+        if r.questions:
+            return NodeStatus.NEEDS_HUMAN, None, r.questions, r.summary, None
+        return (NodeStatus.BLOCKED, f"immature spec, with no questions: {', '.join(r.missing)}",
+                [], r.summary, None)
+    h: Handoff = output
+    if h.status == "needs_human":
+        return NodeStatus.NEEDS_HUMAN, None, h.questions, h.notes, None
+    if h.status == "blocked":
+        return NodeStatus.BLOCKED, h.notes or "stage blocked", [], h.notes, None
+    doc = f"{name}.md"
+    if not (folder / doc).exists():
+        return NodeStatus.FAILED, f"{doc} was not created in the feature folder", [], h.notes, None
+    if name == "plan":
+        try:
+            imported = plan.import_plan(folder, repo)
+            state.validate_dag(imported)
+        except ValueError as exc:
+            return NodeStatus.FAILED, f"plan.md is not in the expected format: {exc}", [], h.notes, None
+        return NodeStatus.DONE, None, [], h.notes, imported.nodes
+    return NodeStatus.DONE, None, [], h.notes, None
+
+
+def run_stage(folder: Path, name: str, *, repo: Path | None = None, run: RunFn = run_agent,
+              answers: str | None = None) -> Stage:
+    """Runs (or resumes, with `answers`) a stage before the plan."""
+    folder = folder.resolve()
+    repo = (repo or engine.repo_root(folder)).resolve()
+    with state.transaction(folder) as factory:
+        st = _stage(factory, name)
+        if answers is not None:
+            if st.status is not NodeStatus.NEEDS_HUMAN:
+                raise UnitError(f"{name} is not waiting for an answer (status: {st.status.value})")
+            if not st.session_id:
+                raise UnitError(f"{name} has no session to resume; use `wfactory reset`")
+        else:
+            if st.status is NodeStatus.DONE:
+                raise UnitError(f"{name} is already done")
+            if st.status is NodeStatus.NEEDS_HUMAN:
+                raise UnitError(f"{name} is waiting for an answer; use `wfactory answer`")
+            if st.status is NodeStatus.RUNNING:
+                raise UnitError(f"{name} is already running; if it is stuck, use `wfactory reset`")
+            earlier = factory.stages[: factory.stages.index(st)]
+            if any(s.status is not NodeStatus.DONE for s in earlier):
+                raise UnitError(f"{name} depends on earlier stages that are not done")
+            if st.attempts >= factory.policy.max_attempts:
+                raise UnitError(f"{name} reached max_attempts ({factory.policy.max_attempts}); "
+                                "use `wfactory reset` to try again")
+            st.attempts += 1
+        prior = st.model_copy(deep=True)
+        if answers is None:
+            prior.attempts -= 1  # the attempt counted above does not count if the usage limit interrupts it
+        previous = None if answers is not None else st.error
+        session = st.session_id
+        st.status = NodeStatus.RUNNING
+        policy = factory.policy.model_copy(deep=True)
+
+    readiness = name == "readiness"
+    schema = Readiness if readiness else Handoff
+    art = folder / "artifacts" / "_stages"
+    art.mkdir(parents=True, exist_ok=True)
+    trace = art / f"{name}-trace.jsonl"
+    before = _outside(repo, folder)
+    result: dict[str, Any] = {"status": NodeStatus.FAILED, "error": None, "questions": [],
+                              "notes": "", "nodes": None, "cost": 0.0, "session": session}
+
+    def save() -> Stage:
+        with state.transaction(folder) as factory:
+            st = factory.stage(name)
+            st.status, st.error = result["status"], result["error"]
+            st.questions, st.notes = result["questions"], result["notes"]
+            st.cost_usd += result["cost"]
+            st.session_id, st.trace = result["session"], str(trace)
+            st.warnings = [f"changed outside the feature folder: {p}"
+                           for p in sorted(_outside(repo, folder) - before)]
+            if result["nodes"] is not None:
+                factory.nodes = result["nodes"]
+        return st
+
+    try:
+        prompt = (prompts.stage_answer_prompt(name, answers) if answers is not None
+                  else prompts.stage_prompt(name, folder, previous))
+        options = build_options(role="analyst" if readiness else "planner", cwd=repo,
+                                policy=policy, stack=stacks.detect(repo), add_dirs=[folder],
+                                resume=session if answers is not None else None, schema=schema)
+        res = asyncio.run(run(prompt, options, trace_path=trace,
+                              timeout_s=policy.timeout_s_per_unit, schema=schema))
+        result["cost"], result["session"] = res.cost_usd, res.session_id or session
+        (result["status"], result["error"], result["questions"], result["notes"],
+         result["nodes"]) = _evaluate(name, folder, repo, res.output)
+    except AgentError as exc:
+        if exc.rate_limited:
+            with state.transaction(folder) as factory:
+                st = factory.stage(name)
+                for field in ("status", "attempts", "error", "questions", "session_id"):
+                    setattr(st, field, getattr(prior, field))
+                st.cost_usd += exc.cost_usd
+            raise engine.RateLimited(f"{name}: {exc}", exc.resets_at) from exc
+        result.update(cost=exc.cost_usd, session=exc.session_id or session, error=str(exc))
+    except BaseException as exc:  # includes Ctrl+C: never leave the stage stuck in running
+        result["error"] = f"{type(exc).__name__}: {exc}"
+        save()
+        raise
+    st = save()
+    if st.status is NodeStatus.DONE:
+        warning = sync_docs(folder, repo, state.load(folder), f"docs({folder.name}): {name}")
+        if warning:
+            with state.transaction(folder) as factory:
+                factory.stage(name).warnings.append(warning)
+                st = factory.stage(name)
+    return st
+
+
+def reset_stage(folder: Path, name: str) -> Stage:
+    with state.transaction(folder.resolve()) as factory:
+        st = _stage(factory, name)
+        st.status, st.attempts, st.provided = NodeStatus.PENDING, 0, False
+        st.error = st.session_id = None
+        st.questions = []
+    return st
+
+
+def approve(folder: Path, gate: str) -> Factory:
+    """Approves a gate (prd, plan, pr) or treats the spec as mature (readiness)."""
+    gate = gate.lower()
+    if gate not in APPROVABLE:
+        raise UnitError(f"unknown gate: {gate} (use: {', '.join(APPROVABLE)})")
+    with state.transaction(folder.resolve()) as factory:
+        if gate == "readiness":
+            st = _stage(factory, "readiness")
+            if st.status is NodeStatus.RUNNING:
+                raise UnitError("readiness is running")
+            st.status, st.provided, st.error, st.questions = NodeStatus.DONE, True, None, []
+        elif gate in ("prd", "plan"):
+            if _stage(factory, gate).status is not NodeStatus.DONE:
+                raise UnitError(f"{gate} is not ready for approval yet")
+            if gate not in factory.approvals:
+                factory.approvals.append(gate)
+        else:
+            if factory.integration.status is not NodeStatus.DONE:
+                raise UnitError("the integration has not finished; there is nothing to publish")
+            if gate not in factory.approvals:
+                factory.approvals.append(gate)
+    return factory
+
+
+# --- integration and PR ---------------------------------------------------
+
+# Run state of the factory, relative to the feature folder: local to this machine, never versioned.
+# It goes to .git/info/exclude, not to a tracked .gitignore: the rule must hold on every branch
+# (a .gitignore of the feature branch disappears when the checkout goes back to main).
+RUN_STATE = ("factory.json", ".factory.*", "*.tmp", "implementation-status.md",
+             "artifacts/**/*.jsonl", "artifacts/**/*.log", "artifacts/answers/")
+
+
+def exclude_run_state(folder: Path, repo: Path) -> None:
+    """Keeps the feature's run state out of git, in the local .git/info/exclude."""
+    rel = folder.resolve().relative_to(repo.resolve()).as_posix()
+    worktree.exclude(repo, f"wfactory run state: {rel}", [f"/{rel}/{p}" for p in RUN_STATE])
+    worktree.exclude(repo, "wfactory worktrees", ["/.claude/worktrees/factory-*/"])
+
+
+def sync_docs(folder: Path, repo: Path, factory: Factory, message: str) -> str | None:
+    """Commits the feature documents on the feature branch, in the project checkout.
+
+    Only the documents are committed, never anything else the user has staged. Returns a warning instead of failing when it cannot commit.
+    """
+    branch = factory.feature_branch
+    if not branch or not factory.policy.worktree or not factory.policy.commit_docs:
+        return None
+    folder, repo = folder.resolve(), repo.resolve()
+    current = worktree.current_branch(repo)
+    if current != branch:
+        return (f"the project is on `{current}`, not on `{branch}`; the feature documents were "
+                "not committed")
+    # implementation-status.md is regenerated all the time: tracking it here would leave the
+    # checkout always modified; it goes once, with the integration (see _commit_docs)
+    paths = [str(p.relative_to(repo)) for p in feature_docs(folder)
+             if p.name != state.IMPLEMENTATION_STATUS_FILE]
+    if not paths:
+        return None
+    try:
+        worktree.commit_paths(repo, paths, message)
+    except worktree.WorktreeError as exc:
+        return f"the feature documents were not committed: {exc}"
+    return None
+
+
+def wrong_branch(repo: Path, factory: Factory) -> str | None:
+    """Reason to stop when the project checkout left the feature branch, or None."""
+    branch = factory.feature_branch
+    if not branch or not factory.policy.worktree or factory.integration.status is NodeStatus.DONE:
+        return None  # after the integration nothing reads or writes the documents there any more
+    current = worktree.current_branch(repo)
+    if current == branch:
+        return None
+    return (f"the project is on `{current or 'a detached HEAD'}`, but the feature documents live on "
+            f"`{branch}`; run `git switch {branch}` and `wfactory run` again")
+
+
+def feature_docs(folder: Path) -> list[Path]:
+    """Markdown documents of the feature that go to the pull request with the code.
+
+    The top-level ones (spec, PRD, plan, codebase analysis, architecture, implementation status)
+    and the units' phase documents under `artifacts/`. The factory state, traces, logs and the
+    answers given to the agents stay out.
+    """
+    docs = [p for p in folder.glob("*.md") if p.is_file() and not p.is_symlink()]
+    art = folder / "artifacts"
+    if art.is_dir():
+        docs += [p for p in art.glob("**/*.md") if p.is_file() and not p.is_symlink()
+                 and p.relative_to(art).parts[0] != "answers"]
+    return sorted(docs)
+
+
+def _commit_docs(folder: Path, repo: Path, path: Path, feature: str) -> str | None:
+    """Copies the feature documents into the integration worktree and commits them.
+
+    Returns a warning when they cannot be committed; never fails the integration.
+    """
+    try:
+        rel = folder.resolve().relative_to(repo.resolve())
+    except ValueError:
+        return "the feature folder is outside the repository; its documents were not committed"
+    if worktree.is_ignored(path, str(rel)):
+        return (f"`{rel}` is ignored by the project's .gitignore; the feature documents were not "
+                "committed")
+    target = path / rel
+    forced = []
+    for doc in feature_docs(folder):
+        dest = target / doc.relative_to(folder.resolve())
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(doc.read_bytes())
+        if doc.name == state.IMPLEMENTATION_STATUS_FILE:
+            forced.append(str(dest.relative_to(path)))  # run state in .git/info/exclude
+    worktree.commit_paths(path, [str(rel)], f"docs({feature}): add the feature documents",
+                          force=forced)
+    return None
+
+
+def _suite(folder: Path, path: Path, factory: Factory) -> tuple[list, str | None]:
+    """Runs every test command on the integration worktree; (runs, failing command or None)."""
+    log = folder / "artifacts" / "integration" / "test-output.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    runs = []
+    for command in dict.fromkeys(factory.policy.test_commands.values()):
+        run = tester.run_tests(command, path, timeout_s=factory.policy.test_timeout_s, log_path=log)
+        runs.append(run)
+        if not run.passed:
+            return runs, command
+    return runs, None
+
+
+def _tested_key(path: Path, factory: Factory) -> str:
+    """Integration commit plus the test commands: a green run counts only for both."""
+    commands = "|".join(sorted(set(factory.policy.test_commands.values())))
+    return f"{worktree.head(path)} {commands}"
+
+
+def integrate_done(folder: Path, repo: Path) -> str | None:
+    """Incremental integration: merges the units done since the last call into the integration
+    branch and runs the suite there when its head changed. Returns the problem, if any.
+
+    Conflicts and broken combinations show up as soon as the unit that causes them is done, not
+    at the end; the units that start later branch from the integration branch.
+    """
+    factory = state.load(folder)
+    if not (factory.policy.worktree and factory.policy.incremental_integration):
+        return None
+    integ = factory.integration
+    done = [n for n in factory.nodes if n.status is NodeStatus.DONE and n.branch]
+    fresh = [n for n in done if n.id not in integ.merged]
+    if integ.cleaned or (not fresh and (not integ.branch or integ.status is NodeStatus.DONE)):
+        return None  # nothing new, or already finished (and maybe cleaned): leave it alone
+    ids = ", ".join(n.id for n in fresh)
+    # the feature branch goes in too: documents committed after the integration branch was cut
+    # (an answered spec, an updated plan) reach the units that start from it
+    sources = ([factory.feature_branch] if factory.feature_branch else []) + [n.branch for n in fresh]
+    try:
+        path, branch = worktree.ensure(repo, factory.feature, "integration", sources,
+                                       base=factory.feature_branch)
+    except (worktree.WorktreeError, OSError) as exc:
+        with state.transaction(folder) as f:
+            f.integration.status, f.integration.error = NodeStatus.FAILED, str(exc)
+        return f"integration failed while merging {ids}: {exc}"
+    with state.transaction(folder) as f:
+        i = f.integration
+        i.branch, i.worktree, i.error = branch, str(path), None
+        i.merged += [n.id for n in fresh if n.id not in i.merged]
+    current = _tested_key(path, factory)
+    if current == integ.tested_head or not factory.policy.test_commands:
+        return None
+    runs, failing = _suite(folder, path, factory)
+    with state.transaction(folder) as f:
+        i = f.integration
+        i.tests = runs
+        if failing:
+            i.status = NodeStatus.FAILED
+            i.error = f"the suite fails on the integration branch: `{failing}`"
+        else:
+            i.tested_head = current
+    if failing:
+        what = f" after merging {ids}" if ids else ""
+        return (f"the suite fails on the integration branch{what}: `{failing}`. Fix it in "
+                f"{path} (commit there) and run again; log: {runs[-1].log}")
+    return None
+
+
+def integrate(folder: Path, repo: Path) -> None:
+    """Final integration: every unit on the integration branch, the suite on the result, and the
+    final documents commit. With incremental integration most of it is already done."""
+    factory = state.load(folder)
+    branches = [n.branch for n in factory.nodes if n.branch]
+    if not factory.policy.worktree or (not branches and not factory.integration.branch):
+        with state.transaction(folder) as f:  # no-worktree mode: the work is in the project
+            f.integration.status, f.integration.error = NodeStatus.DONE, None
+        return
+    with state.transaction(folder) as f:
+        f.integration.status = NodeStatus.RUNNING
+    error, tests, path, branch = None, factory.integration.tests, None, None
+    try:
+        sources = ([factory.feature_branch] if factory.feature_branch else []) + branches
+        path, branch = worktree.ensure(repo, factory.feature, "integration", sources,
+                                       base=factory.feature_branch)
+        current = _tested_key(path, factory)
+        if current != factory.integration.tested_head:  # else: nothing new since the last green run
+            tests, failing = _suite(folder, path, factory)
+            if failing:
+                error = f"the suite failed on the integration branch: `{failing}`"
+            else:
+                factory.integration.tested_head = current
+    except (worktree.WorktreeError, OSError) as exc:
+        error = str(exc)
+    with state.transaction(folder) as f:
+        i = f.integration
+        i.status = NodeStatus.FAILED if error else NodeStatus.DONE
+        i.error, i.tests, i.warnings = error, tests, []
+        i.tested_head = factory.integration.tested_head
+        i.merged = [n.id for n in f.nodes if n.branch or n.id in i.merged]
+        if branch:
+            i.branch, i.worktree = branch, str(path)
+    # After the state is saved, so implementation-status.md already shows the integration done.
+    if not error and path and factory.policy.commit_docs:
+        folder = folder.resolve()
+        try:
+            warning = _commit_docs(folder, repo, path, factory.feature)
+        except (worktree.WorktreeError, OSError) as exc:
+            warning = f"the feature documents were not committed: {exc}"
+        if warning:
+            with state.transaction(folder) as f:
+                f.integration.warnings = [warning]
+    if not error and factory.policy.delete_unit_branches:
+        _delete_integrated_units(folder, repo)
+
+
+def _delete_integrated_units(folder: Path, repo: Path) -> list[str]:
+    """Removes the worktree, branch and attempt refs of every unit the integration contains.
+
+    A worktree with uncommitted changes to tracked files is kept (untracked caches and build
+    output are not a reason to keep it). Returns the ids removed.
+    """
+    factory = state.load(folder)
+    integ = factory.integration.branch
+    gone = []
+    for n in factory.nodes:
+        if not n.branch or not worktree.branch_exists(repo, n.branch):
+            continue
+        if not worktree.is_ancestor(repo, n.branch, integ):
+            continue
+        path = Path(n.worktree) if n.worktree else None
+        if path and path.exists() and worktree.tracked_changes(path):
+            continue
+        try:
+            worktree.remove(repo, path if path and path.exists() else None, n.branch)
+            worktree.delete_refs(repo, engine.attempts_prefix(factory, n))
+        except worktree.WorktreeError:
+            continue
+        gone.append(n.id)
+    if gone:
+        with state.transaction(folder) as f:
+            for n in f.nodes:
+                if n.id in gone:
+                    n.worktree = n.branch = None
+                    n.attempt_refs = []
+    return gone
+
+
+def gh_create(path: Path, base: str | None, branch: str, title: str, body: str) -> str:
+    """Opens the PR with the GitHub CLI and returns its URL."""
+    args = ["gh", "pr", "create", "--head", branch, "--title", title, "--body", body]
+    if base:
+        args += ["--base", base]
+    try:
+        proc = subprocess.run(args, cwd=path, capture_output=True, text=True)
+    except FileNotFoundError as exc:
+        raise RuntimeError("GitHub CLI (`gh`) is not installed") from exc
+    if proc.returncode != 0:
+        raise RuntimeError(f"gh pr create: {(proc.stderr or proc.stdout).strip()}")
+    lines = proc.stdout.strip().splitlines()
+    return lines[-1] if lines else ""
+
+
+def publish(folder: Path, gh: GhFn = gh_create) -> str | None:
+    """Pushes the integration branch and opens the PR. Returns the error, if any."""
+    factory = state.load(folder)
+    integ = factory.integration
+    path = Path(integ.worktree or "")
+    title = f"feat: {factory.feature.split('-', 3)[-1].replace('-', ' ')}"
+    pushed, url, error = integ.pushed, None, None
+    try:
+        worktree.publish(path, integ.branch or "")
+        pushed = True
+        url = gh(path, factory.base_branch, integ.branch or "", title, prompts.pr_body(factory))
+    except (worktree.WorktreeError, RuntimeError, OSError) as exc:
+        error = str(exc)
+    with state.transaction(folder) as f:
+        f.integration.pushed, f.integration.pr_url, f.integration.pr_error = pushed, url, error
+    return error
+
+
+# --- cleanup --------------------------------------------------------------
+
+@dataclass
+class CleanItem:
+    label: str  # unit id or "integration"
+    path: str | None
+    branch: str | None
+    remove: bool
+    reason: str
+    discards: list[str]  # uncommitted changes that go away with the worktree
+
+
+def clean(folder: Path, *, repo: Path | None = None, apply: bool = False,
+          force: bool = False) -> list[CleanItem]:
+    """Removes the local worktrees and branches of the feature. Without `apply`, only reports.
+
+    Without `force`, only what is kept somewhere else goes: a unit branch contained in
+    the integration branch; the integration branch once pushed or contained in the base.
+    """
+    folder = folder.resolve()
+    repo = (repo or engine.repo_root(folder)).resolve()
+    factory = state.load(folder)
+    integ = factory.integration
+    busy = [n.id for n in factory.nodes if n.status is NodeStatus.RUNNING]
+    if busy or integ.status is NodeStatus.RUNNING:
+        raise UnitError(f"work is running ({', '.join(busy) or 'integration'}); "
+                        "wait for it to finish or use `wfactory reset`")
+
+    def item(label: str, path: str | None, branch: str | None, safe: bool, why: str) -> CleanItem:
+        p = Path(path) if path else None
+        left = worktree.dirty(p) if p and p.exists() else []
+        if safe:
+            return CleanItem(label, path, branch, True, why, left)
+        if force:
+            return CleanItem(label, path, branch, True, f"FORCED: {why}", left)
+        return CleanItem(label, path, branch, False, why, left)
+
+    items: list[CleanItem] = []
+    integrated = integ.status is NodeStatus.DONE and bool(integ.branch)
+    for n in factory.nodes:
+        if not (n.worktree or n.branch):
+            continue
+        merged = integrated and bool(n.branch) and worktree.is_ancestor(repo, n.branch, integ.branch)
+        items.append(item(n.id, n.worktree, n.branch, merged,
+                          f"contained in `{integ.branch}`" if merged
+                          else "not in the integration branch yet"))
+    if integ.branch and (integ.worktree or worktree.branch_exists(repo, integ.branch)):
+        base = factory.base_branch
+        in_base = bool(base) and worktree.is_ancestor(repo, integ.branch, base)
+        why = (f"contained in `{base}`" if in_base else "pushed to the remote" if integ.pushed
+               else f"neither pushed nor merged into `{base or 'unknown base'}`")
+        items.append(item("integration", integ.worktree, integ.branch, in_base or integ.pushed, why))
+
+    if apply:
+        by_id = {n.id: n for n in factory.nodes}
+        for it in items:
+            if it.remove:
+                worktree.remove(repo, Path(it.path) if it.path else None, it.branch)
+                if it.label in by_id:
+                    worktree.delete_refs(repo, engine.attempts_prefix(factory, by_id[it.label]))
+        gone = {it.label for it in items if it.remove}
+        with state.transaction(folder) as f:
+            for n in f.nodes:
+                if n.id in gone:
+                    n.worktree = n.branch = None
+                    n.attempt_refs = []
+            if "integration" in gone:
+                f.integration.worktree, f.integration.cleaned = None, True
+    return items
+
+
+# --- scheduler ------------------------------------------------------------
+
+def _run_units(folder: Path, repo: Path, run: RunFn, ids: list[str]) -> tuple[str | None, bool]:
+    """Runs a batch of units (in parallel when there is more than one).
+
+    Returns (error, usage limit reached).
+    """
+    def one(node_id: str) -> UnitError | None:
+        try:
+            engine.run_unit(folder, node_id, repo=repo, run=run)
+        except UnitError as exc:
+            return exc
+        return None
+
+    if len(ids) == 1:
+        errors = [e for e in [one(ids[0])] if e]
+    else:
+        with ThreadPoolExecutor(max_workers=len(ids)) as pool:
+            errors = [e for e in pool.map(one, ids) if e]
+    limited = [e for e in errors if isinstance(e, engine.RateLimited)]
+    if limited:  # one message is enough: every unit hit the same limit
+        return str(limited[0]), True
+    return "; ".join(str(e) for e in errors) or None, False
+
+
+def _describe(nodes: list[Node]) -> str:
+    return ", ".join(f"{n.id} ({n.status.value})" for n in nodes)
+
+
+def advance(folder: Path, *, repo: Path | None = None, run: RunFn = run_agent,
+            parallel: int | None = None, gh: GhFn = gh_create) -> Outcome:
+    """Takes the feature forward: stages, units, integration and PR, honouring the gates."""
+    folder = folder.resolve()
+    repo = (repo or engine.repo_root(folder)).resolve()
+    reason = wrong_branch(repo, state.load(folder))
+    if reason:
+        return Outcome(ATTENTION, reason)
+
+    # 1. Stages before the plan
+    while True:
+        factory = state.load(folder)
+        gate = state.pending_gate(factory)
+        if gate:
+            return Outcome(GATE, f"gate {gate}: review {gate}.md and approve it with "
+                                 f"`wfactory approve <folder> {gate}`")
+        st = next((s for s in factory.stages if s.status is not NodeStatus.DONE), None)
+        if st is None:
+            break
+        if st.status is NodeStatus.NEEDS_HUMAN:
+            return Outcome(ATTENTION, f"stage {st.name} is waiting for answers "
+                                      f"(`wfactory answer <folder> {st.name}`)")
+        if st.status is NodeStatus.RUNNING:
+            return Outcome(ATTENTION, f"stage {st.name} is marked as running; if it is stuck, "
+                                      f"`wfactory reset <folder> {st.name}`")
+        if st.attempts >= factory.policy.max_attempts:
+            return Outcome(ATTENTION, f"stage {st.name} is {st.status.value} and has no "
+                                      f"attempts left: {st.error}")
+        try:
+            run_stage(folder, st.name, repo=repo, run=run)
+        except engine.RateLimited as exc:
+            return Outcome(RATE_LIMIT, f"{exc}. Run `wfactory run` again after that")
+
+    # 2. Units
+    factory = state.load(folder)
+    if not factory.nodes:
+        return Outcome(ATTENTION, "the plan has no units")
+    # The units start from the feature branch: whatever changed in the documents goes in first.
+    sync_docs(folder, repo, factory, f"docs({factory.feature}): update the feature documents")
+    # A broken integration (left by an earlier run) would break every unit that starts from it:
+    # check it before spending any agent run. Cheap when nothing changed since the last green run.
+    problem = integrate_done(folder, repo)
+    if problem:
+        return Outcome(ATTENTION, problem)
+    gates = factory.policy.active_gates()
+    isolated = factory.policy.worktree and worktree.toplevel(repo) is not None
+    workers = (parallel or factory.policy.parallel) if isolated else 1
+    while True:
+        factory = state.load(folder)
+        batch = state.runnable(factory)[:workers]
+        if not batch:
+            break
+        error, limited = _run_units(folder, repo, run, [n.id for n in batch])
+        with state.transaction(folder) as changed:  # units changed: integrate again
+            changed.integration.status = NodeStatus.PENDING
+        problem = integrate_done(folder, repo)  # early: conflicts surface with the unit
+        if problem:
+            return Outcome(ATTENTION, problem)
+        if limited:
+            return Outcome(RATE_LIMIT, f"{error}. Nothing was lost or counted as an attempt; "
+                                       "run `wfactory run` again after that")
+        if error:
+            return Outcome(ATTENTION, error)
+        factory = state.load(folder)
+        if "unit" in gates and any(n.status is not NodeStatus.DONE for n in factory.nodes):
+            ran = _describe([factory.node(n.id) for n in batch])
+            return Outcome(GATE, f"gate unit: {ran}. Review and run `wfactory run` again "
+                                 "to continue")
+    factory = state.load(folder)
+    open_ = [n for n in factory.nodes if n.status is not NodeStatus.DONE]
+    if open_:
+        stuck = [n for n in open_ if n.status is not NodeStatus.PENDING]
+        return Outcome(ATTENTION, f"units that need attention: {_describe(stuck)}"
+                       + (f"; waiting: {', '.join(n.id for n in open_ if n not in stuck)}"
+                          if len(stuck) < len(open_) else ""))
+
+    # 3. Integration
+    if factory.integration.status is not NodeStatus.DONE:
+        integrate(folder, repo)
+        factory = state.load(folder)
+        if factory.integration.status is not NodeStatus.DONE:
+            return Outcome(ATTENTION, f"integration failed: {factory.integration.error}")
+
+    # 4. PR
+    integ = factory.integration
+    if integ.cleaned:
+        return Outcome(COMPLETE, "complete; the worktrees were already removed"
+                       + (f"; PR: {integ.pr_url}" if integ.pr_url else ""))
+    if integ.pr_url:
+        return Outcome(COMPLETE, f"complete; PR: {integ.pr_url}")
+    if not integ.branch:
+        return Outcome(COMPLETE, "complete (no worktree: the work is in the project directory)")
+    if not factory.policy.open_pr:
+        return Outcome(COMPLETE, f"complete; branch `{integ.branch}` (PR turned off in the policy)")
+    if not worktree.remote_url(repo):
+        return Outcome(COMPLETE, f"complete; branch `{integ.branch}` (no `origin` remote, "
+                                 "PR not opened)")
+    if "pr" in gates and "pr" not in factory.approvals:
+        return Outcome(GATE, f"gate pr: branch `{integ.branch}` is ready. Push it and open "
+                             "the PR with `wfactory approve <folder> pr` and `wfactory run` again")
+    error = publish(folder, gh)
+    if error:
+        return Outcome(ATTENTION, f"publishing failed: {error}")
+    return Outcome(COMPLETE, f"complete; PR: {state.load(folder).integration.pr_url}")

@@ -230,6 +230,6 @@ Then confirm:
 
 ## Step 7 — Handoff
 
-> "Review the plan at `.specs/features/<folder>/plan.md`. When you are satisfied, run `/workflow-implement <folder>` to start the implementation (add `--worktree` or `--monitor` if you want them)."
+> "Review the plan at `.specs/features/<folder>/plan.md`. When you are satisfied, run `/workflow-implement <folder>` to start the implementation (add `--worktree` or `--monitor` if you want them). On Claude Code you can run `/workflow-factory-run <folder>` instead: unattended, one branch per unit, with tests and an independent review after each unit."
 
-**This workflow ends here.** Do NOT invoke `/workflow-implement` or any implementation agent without explicit user confirmation.
+**This workflow ends here.** Do NOT invoke `/workflow-implement`, `/workflow-factory-run` or any implementation agent without explicit user confirmation.

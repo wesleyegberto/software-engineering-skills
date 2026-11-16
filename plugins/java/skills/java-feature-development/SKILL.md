@@ -4,7 +4,7 @@ description: Orchestrate end-to-end Java Spring Boot feature development from id
 license: MIT
 metadata:
   author: Wesley Egberto
-  version: "2.1.0"
+  version: "2.1.1"
   domain: backend
   triggers: Java, Spring Boot, Spring, feature, implement, build, develop, endpoint, API, service, domain, repository, entity, backend
   role: orchestrator
@@ -84,6 +84,8 @@ If the prompt that invoked this skill contains a section named **"Pre-supplied c
 3. Where an agent prompt says to read a `.java-dev/` phase file, tell the agent to read the **supplied file** instead (requirements: `spec.md` and the story in `plan.md`; codebase analysis: `codebase-analysis.md`; architecture: `architecture.md`, or the "Architectural Decisions" section of `plan.md` when there is no `architecture.md`).
 4. Continue at **Phase 4** (implementation), then run the quality phase (tests, verification, review, bounded fix loop) as written. In workflow mode you run unattended inside a subagent: do **not** call `AskUserQuestion`, so PHASE CHECKPOINTS 2 and 3 are not stops (write their summaries into the phase files and your final report instead), and do **not** commit, push or open a PR: in Phase 6, write `summary.md` and move the artifacts only, skipping the approval, commit and PR sub-steps. If you cannot spawn subagents, run each quality step inline, in the same order and with the same instructions.
 5. If a required file is missing or contradicts the story, stop and ask instead of guessing.
+
+**External review.** If the prompt also contains a section named **"External review (factory mode)"** (sent by the workflow factory), an independent reviewer and the orchestrator's own test run follow your work. In that case skip this skill's code review: do not spawn the code reviewer, do not write its review file and do not run the review part of the fix loop. Still write the tests, run them and run the verification step, and still fix failed tests and failed verification gates within the bounded fix loop. In the quality summary, where the code review findings would go, write that the code review was left to the external reviewer.
 
 When no such section is present, ignore this one and follow the full flow.
 

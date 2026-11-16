@@ -24,7 +24,6 @@ Plugins are available for specific stacks: Java, Node.js, Python, Angular, React
   - [Quick Plugin Reference](#quick-plugin-reference)
   - [Install](#install)
     - [Claude Code](#claude-code)
-    - [Gemini](#gemini)
   - [Usage](#usage)
   - [Plugins](#plugins)
     - [Agent Colors](#agent-colors)
@@ -86,7 +85,7 @@ programming-skills  (base — required by all)
 | [`devops`](#devops) | 12 | 1 | 21 | CI/CD / Kubernetes / Terraform |
 | [`docs`](#docs) | 6 | 5 | 1 | Technical Writing / Documentation |
 | [`architecture`](#architecture) | 9 | 6 | 13 | System Design / C4 / ADRs |
-| [`workflow`](#workflow) | 0 | 0 | 7 | Development Lifecycle / Any methodology |
+| [`workflow`](#workflow) | 0 | 0 | 8 | Development Lifecycle / Any methodology |
 
 ## Install
 
@@ -118,26 +117,6 @@ claude plugin install devops@software-engineering-skills
 claude plugin install docs@software-engineering-skills
 claude plugin install architecture@software-engineering-skills
 claude plugin install workflow@software-engineering-skills
-```
-
-### Gemini
-
-To install just link the extension with the folder:
-
-```bash
-# Local path
-git clone https://github.com/wesleyegberto/software-engineering-skills.git
-
-# Install extensions
-gemini extensions link ./software-engineering-skills/plugins/programming-skills/
-gemini extensions link ./software-engineering-skills/plugins/java/
-gemini extensions link ./software-engineering-skills/plugins/python/
-gemini extensions link ./software-engineering-skills/plugins/node/
-gemini extensions link ./software-engineering-skills/plugins/frontend/
-gemini extensions link ./software-engineering-skills/plugins/devops/
-gemini extensions link ./software-engineering-skills/plugins/docs/
-gemini extensions link ./software-engineering-skills/plugins/architecture/
-gemini extensions link ./software-engineering-skills/plugins/workflow/
 ```
 
 ### Antigravity
@@ -301,11 +280,11 @@ Agents, commands and skills for software architecture design and documentation.
 
 Skills to orchestrate the software development lifecycle — from a raw idea, a Jira issue or a file to implementation. Compatible with any methodology (Scrum, Kanban, Shape Up) and applicable at any granularity: feature, story, or fix.
 
-**0 agents** · **0 commands** · **7 skills**
+**0 agents** · **0 commands** · **8 skills**
 
 | Category | Items |
 |----------|-------|
-| 🧰 Skills | `workflow-explore-idea`, `workflow-create-prd`, `workflow-prd-to-plan`, `workflow-implement`, `workflow-quick-fix`, `workflow-intake`, `workflow-setup` |
+| 🧰 Skills | `workflow-explore-idea`, `workflow-create-prd`, `workflow-prd-to-plan`, `workflow-implement`, `workflow-factory-run`, `workflow-quick-fix`, `workflow-intake`, `workflow-setup` |
 
 Recommended flow:
 
@@ -313,11 +292,23 @@ Recommended flow:
 Raw idea | Jira issue | file ─┬─ small fix ──────────────→ workflow-quick-fix
                               └─ feature → workflow-explore-idea → workflow-create-prd
                                            → workflow-prd-to-plan → workflow-implement
+                                             (or workflow-factory-run: unattended, Claude Code only;
+                                              it can also start from the spec and open the PR)
 (workflow-intake imports the Jira issue / file / pasted content for the skills above;
  workflow-setup configures the doc folders and the CLAUDE.md pointers once per project)
 ```
 
 Documents are saved in `.specs/features/<date>-<name>/`: `spec.md`, `codebase-analysis.md`, `prd.md`, `plan.md` (and `architecture.md` for large features).
+
+**Agentic software factory:** `workflow-factory-run` drives `wfactory`, a deterministic orchestrator that takes a feature from a spec, a PRD or a plan to a pull request with headless agents (a worktree, tests and review per unit). It also runs from a terminal, with a local dashboard to follow every run:
+
+```bash
+./install_factory.sh                    # once: puts wfactory on the PATH
+wfactory run .specs/features/<folder>   # after `wfactory init <folder>`
+wfactory dashboard --open               # kanban of every run: live traces, docs, answer, approve
+```
+
+See the [factory README](plugins/workflow/factory/README.md) for the flow, the gates and the dashboard.
 
 For detailed usage of each skill in any workflow, see the [Workflow Plugin README](plugins/workflow/README.md).
 

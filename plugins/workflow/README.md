@@ -34,24 +34,31 @@ Skills to orchestrate the software development lifecycle — from a raw idea, a 
                             │ /workflow-       │  specialized agents
                             │ implement        │  per stack and story
                             └──────────────────┘
-
- /workflow-intake is called by explore-idea, create-prd and quick-fix when the
- work starts from a Jira issue, a file or pasted content.
-────────────────────────────────────────────────────────────────────
- Each skill ends with a user confirmation step before the next one.
- No automatic transitions — the user controls when to advance.
-────────────────────────────────────────────────────────────────────
- Handoff: each skill prints the next command with the feature folder, e.g.
- /workflow-prd-to-plan 2026-10-27-export-orders  (exact name, unique fragment
- or Jira key). With the folder, the next skill skips the search and the question.
-────────────────────────────────────────────────────────────────────
- Shortcuts
- • New project?                → /workflow-setup (once)
- • Small fix or adjustment?  → /workflow-quick-fix
- • Have a clear idea?        → skip to /workflow-create-prd
- • Have a ready PRD?         → skip to /workflow-prd-to-plan
- • Have an approved plan?    → go straight to /workflow-implement
+                               or, on Claude Code:
+                            ┌──────────────────┐
+                            │ /workflow-       │  unattended: worktree, tests,
+                            │ factory-run       │  review and commit per unit,
+                            └──────────────────┘  integration and pull request
+                            (can also start from spec.md or prd.md and write
+                             the PRD and the plan itself, with approval gates)
 ```
+
+- `/workflow-intake` is called by explore-idea, create-prd and quick-fix when the work starts from a Jira issue, a file or pasted content.
+- Each skill ends with a user confirmation step before the next one.
+- No automatic transitions — the user controls when to advance.
+- Handoff: each skill prints the next command with the feature folder, e.g.
+- `/workflow-prd-to-plan 2026-10-27-export-orders` (exact name, unique fragment or Jira key). With the folder, the next skill skips the search and the question.
+
+
+Shortcuts:
+
+- New project?              → /workflow-setup (once)
+- Small fix or adjustment?  → /workflow-quick-fix
+- Have a clear idea?        → skip to /workflow-create-prd
+- Have a ready PRD?         → skip to /workflow-prd-to-plan
+- Have an approved plan?    → go straight to /workflow-implement (or /workflow-factory-run on Claude Code)
+- Following a factory run?  → wfactory dashboard --open (in a terminal)
+
 
 ### Size triage
 
@@ -73,7 +80,6 @@ Frontmatter `status` is always lowercase: `spec.md` `explored` → `specified`; 
 
 ## Principles to save tokens and time
 
-- **One spec file.** `spec.md` replaces the old `exploration.md` + `01-requirements.md`. Each skill completes it instead of creating new requirement files.
 - **Each fact lives in one file.** Other documents summarize in 1 to 3 lines and link.
 - **Gap-driven interviews.** Skills pre-fill what they already know (message, source, code) and ask only about what is open. Independent questions are grouped.
 - **Analyze the code once.** `codebase-analysis.md` is created before the interview and reused by planning and implementation. Agents receive file paths, not pasted documents.
@@ -167,6 +173,70 @@ The agent prompt template lives in `references/agent-prompt.md`; testing rules, 
 
 ---
 
+### `/workflow-factory-run`
+
+**Goal:** take a feature to a pull request unattended, through the workflow factory (`factory/`, the `wfactory` command line tool). It starts from an approved plan, from a PRD or from a spec: the missing PRD and plan are written by headless agents. Alternative to `/workflow-implement`; use one or the other for a feature. Claude Code only; needs `uv` and a git repository.
+
+The tool, not the conversation, orchestrates. It checks that the spec is mature (and asks when it is not), writes the PRD and the plan, then for each enabler and story creates a git worktree and a branch, runs a headless implementing agent, runs the test suite itself, has the work reviewed by a separate read-only agent (with bounded fix rounds) and commits the approved unit. At the end it merges the unit branches into an integration branch, runs the suite on it and opens the pull request. It stops at approval gates chosen by the autonomy level: `gated` (PRD, plan, pull request), `supervised` (also each unit) or `full` (none). The skill starts the tool, waits, relays questions and gates to the user and reports the result.
+
+| Step | Action |
+|------|--------|
+| 0 — Locate the feature | Finds the folder (argument or list); imports a Jira issue or file with `/workflow-intake` |
+| 1 — Preflight | Checks `uv`, `claude`, the factory folder and the git repository |
+| 2 — Create or resume | Asks autonomy, pull request and parallelism; `wfactory init`, or resumes an existing `factory.json` |
+| 3 — Run | `wfactory run` in the background, repeated until it completes; gates wait for the user's approval, questions go to the user, failures wait for a decision |
+| 4 — Report | Pull request or integration branch, units, warnings |
+
+**Branches:** the documents are versioned with the code. On the default branch, `wfactory init` creates and checks out `feature/<folder>` and commits the spec, the PRD and the plan there; the units start from it, and the pull request carries documents and code into the default branch. The run state (`factory.json`, traces, logs) stays out of git through `.git/info/exclude`.
+
+**Usage limits:** when the subscription's 5-hour or weekly limit is reached, the factory pauses without losing work or spending an attempt. With the skill, Claude Code waits for the reset and continues the session, and the skill resumes the run on its own; the session must stay open. Details in [`factory/README.md`](factory/README.md#flow-overview).
+
+**Output:** `prd.md` and `plan.md` when they were missing, `implementation-status.md`, one commit per unit on `factory/<feature>/<unit>` branches, the `factory/<feature>/integration` branch, the pull request, and `factory.json` and `artifacts/` in the feature folder. Details, flow and policy in [`factory/README.md`](factory/README.md).
+
+| | `/workflow-implement` | `/workflow-factory-run` |
+|---|---|---|
+| Starts from | An approved `plan.md` | `spec.md`, `prd.md` or `plan.md` |
+| Who orchestrates | The conversation, with subagents | The `wfactory` tool |
+| Isolation | One optional worktree for the feature | One worktree and one branch per unit |
+| Tests | At the end | After every unit, and again on the merged result |
+| Review | Inside the implementing agent | Separate read-only agent |
+| Result | Changes in the working tree | Commits per unit, integration branch, pull request |
+| Works in | Any supported CLI | Claude Code only |
+
+#### The factory in a terminal
+
+The skill runs the copy of the factory shipped with the plugin (`uv run --project`), so it needs no install. To also use `wfactory` in a terminal (to follow a run, to run one without the skill, or to work across projects), install the command once from the root of this repository:
+
+```bash
+./install_factory.sh   # checks the requirements and puts wfactory on the PATH
+```
+
+#### Following a run on the dashboard
+
+While `/workflow-factory-run` (or `wfactory run`) works, open the dashboard in another terminal:
+
+```bash
+wfactory dashboard --open              # http://localhost:8765
+wfactory dashboard --scan ~/projects   # once: register features created before the dashboard
+```
+
+<img src="factory/img/dashboard-exemple.png" alt="wfactory dashboard" width="1000px" />
+
+It is a local kanban board of every feature the factory knows about, across all projects on this machine, with one swimlane per feature. Every `wfactory init`, `run` and `answer` registers the feature, so there is nothing to set up per project.
+
+- **Columns:** backlog, ready, running, waiting for you, blocked, failed and done. The stages (readiness, PRD, plan) and the integration and pull request are cards too.
+- **Live state:** each lane shows whether a process is running, waiting at a gate, needs attention or crashed (`process dead`), with progress, cost and the pull request link.
+- **Detail panel:** click a card for its questions, unmet criteria, review findings, the last test log and the live trace of the implementer and reviewer agents.
+- **Documents:** a popup renders the feature's Markdown (`spec.md`, `prd.md`, `plan.md`, `implementation-status.md` and the units' phase documents).
+- **Actions:** answer questions (*✍ Answer*), approve gates (*Approve PRD / plan / PR*) and resume the run (*▶ Resume run*) from the browser.
+
+> [!NOTE]
+> The skill also relays questions and gates in the chat. Act in one place: if you answer or approve on the board, tell the skill instead of answering it again. To only watch, start the board with `wfactory dashboard --read-only`.
+
+Options, security and sample data in [`factory/README.md`](factory/README.md#visual-monitoring-web-dashboard).
+
+---
+
 ## Directory Structure
 
 ```
@@ -179,7 +249,8 @@ The agent prompt template lives in `references/agent-prompt.md`; testing rules, 
 │       ├── prd.md
 │       ├── architecture.md           only for L/XL
 │       ├── plan.md
-│       ├── implementation-status.md
+│       ├── implementation-status.md  (workflow-implement / workflow-factory-run)
+│       ├── factory.json               state of the factory run (workflow-factory-run)
 │       ├── review.md                 feature-level review (workflow-implement)
 │       └── artifacts/
 │           └── <stack>/<slug>/       java | node | react | nextjs | python
