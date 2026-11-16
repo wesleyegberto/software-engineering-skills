@@ -12,8 +12,8 @@ Agent:
     Spring Boot / Java baseline.
 
     ## Read first
-    - .java-dev/01-requirements.md
-    - .java-dev/02-codebase-analysis.md  (starts with the project baseline)
+    - .java-dev/requirements.md
+    - .java-dev/codebase-analysis.md  (starts with the project baseline)
 
     ## Architecture deliverables
 

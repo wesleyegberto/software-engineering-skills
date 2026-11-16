@@ -24,7 +24,7 @@ Shared by every stack and by the small-plan shortcut:
 
 ## Reading a unit's quality result
 
-After each unit agent returns, open `artifacts/<stack>/<slug>/` and read the quality file (`05-quality.md` for Java, Node.js and Python; `04-quality.md` for React and Next.js). If it is missing, the unit skipped its quality phase: mark it ⚠️ Partial ("quality phase not run") and do not treat it as done.
+After each unit agent returns, open `artifacts/<stack>/<slug>/` and read the quality file (`quality.md`). If it is missing, the unit skipped its quality phase: mark it ⚠️ Partial ("quality phase not run") and do not treat it as done.
 
 Extract into `implementation-status.md`:
 

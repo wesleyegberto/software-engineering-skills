@@ -57,11 +57,11 @@ use skill `programming-skills:terminal-monitor` — handles detection (tmux / iT
 
 | Step | `mode` | `label` | `pane-name` | `output-file` |
 |------|--------|---------|------------|---------------|
-| 2 – Code Explorer | `subagent` | `🔍 Code Explorer` | `🔍 explorer` | `.python-dev/02-codebase-analysis.md` |
-| 3 – Backend Architect | `subagent` | `🏗️ Backend Architect` | `🏗️ architect` | `.python-dev/03-architecture.md` |
-| 4 – Python Developer | `subagent` | `🐍 Python Developer` | `🐍 python` | `.python-dev/04-implementation.md` |
-| 5a – Test Automator | `subagent` | `🧪 Test Automator` | `🧪 tests` | `.python-dev/05a-tests.md` |
-| 5b – Code Reviewer | `subagent` | `🔎 Code Reviewer` | `🔎 reviewer` | `.python-dev/05b-review.md` |
+| 2 – Code Explorer | `subagent` | `🔍 Code Explorer` | `🔍 explorer` | `.python-dev/codebase-analysis.md` |
+| 3 – Backend Architect | `subagent` | `🏗️ Backend Architect` | `🏗️ architect` | `.python-dev/architecture.md` |
+| 4 – Python Developer | `subagent` | `🐍 Python Developer` | `🐍 python` | `.python-dev/implementation.md` |
+| 5a – Test Automator | `subagent` | `🧪 Test Automator` | `🧪 tests` | `.python-dev/tests.md` |
+| 5b – Code Reviewer | `subagent` | `🔎 Code Reviewer` | `🔎 reviewer` | `.python-dev/review.md` |
 
 ---
 
@@ -150,7 +150,7 @@ Gather requirements through interactive Q&A using `AskUserQuestion`. Ask ONE que
 
 After gathering answers, write:
 
-**Output file:** `.python-dev/01-requirements.md`
+**Output file:** `.python-dev/requirements.md`
 
 ```markdown
 # Requirements: $FEATURE
@@ -185,7 +185,7 @@ After gathering answers, write:
 [From Q7]
 ```
 
-Update `state.json`: set `current_step` to 2, add `"01-requirements.md"` to `files_created`.
+Update `state.json`: set `current_step` to 2, add `"requirements.md"` to `files_created`.
 
 ---
 
@@ -193,9 +193,9 @@ Update `state.json`: set `current_step` to 2, add `"01-requirements.md"` to `fil
 
 ### Step 2: Codebase Exploration
 
-Read `.python-dev/01-requirements.md`.
+Read `.python-dev/requirements.md`.
 
-use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🔍 Code Explorer`, `pane-name: 🔍 explorer`, `output-file: .python-dev/02-codebase-analysis.md`
+use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🔍 Code Explorer`, `pane-name: 🔍 explorer`, `output-file: .python-dev/codebase-analysis.md`
 
 Launch the codebase explorer:
 
@@ -208,7 +208,7 @@ Agent:
     patterns and identify exactly what needs to change to implement this feature.
 
     ## Feature Requirements
-    (Read `.python-dev/01-requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.python-dev/requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## What to explore and document:
 
@@ -253,7 +253,7 @@ Agent:
 
 Save the output to:
 
-**Output file:** `.python-dev/02-codebase-analysis.md`
+**Output file:** `.python-dev/codebase-analysis.md`
 
 Update `state.json`: set `current_step` to 3, add step 2 to `completed_steps`.
 
@@ -263,9 +263,9 @@ Update `state.json`: set `current_step` to 3, add step 2 to `completed_steps`.
 
 ### Step 3: Backend Architecture Design
 
-Read `.python-dev/01-requirements.md` and `.python-dev/02-codebase-analysis.md`.
+Read `.python-dev/requirements.md` and `.python-dev/codebase-analysis.md`.
 
-use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🏗️ Backend Architect`, `pane-name: 🏗️ architect`, `output-file: .python-dev/03-architecture.md`
+use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🏗️ Backend Architect`, `pane-name: 🏗️ architect`, `output-file: .python-dev/architecture.md`
 
 Launch the architecture agent:
 
@@ -278,10 +278,10 @@ Agent:
     Python feature, grounded in the existing codebase patterns.
 
     ## Feature Requirements
-    (Read `.python-dev/01-requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.python-dev/requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Existing Codebase Patterns
-    (Read `.python-dev/02-codebase-analysis.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.python-dev/codebase-analysis.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Architecture Deliverables
 
@@ -334,7 +334,7 @@ Agent:
 
 Save the output to:
 
-**Output file:** `.python-dev/03-architecture.md`
+**Output file:** `.python-dev/architecture.md`
 
 Update `state.json`: set `current_step` to `"checkpoint-1"`, add step 3 to `completed_steps`.
 
@@ -345,7 +345,7 @@ Update `state.json`: set `current_step` to `"checkpoint-1"`, add step 3 to `comp
 You MUST stop here. Present a concise summary and ask via `AskUserQuestion`:
 
 ```
-Architecture design complete. Review .python-dev/03-architecture.md for full details.
+Architecture design complete. Review .python-dev/architecture.md for full details.
 
 Components: [list router/service/repository/model names from the design]
 Data model: [summary of new models/tables and schema changes]
@@ -358,7 +358,7 @@ Security: [auth requirements summary]
 ```
 
 Do NOT proceed to Phase 4 until the user selects option 1.
-If they select option 2, revise `.python-dev/03-architecture.md` and re-checkpoint.
+If they select option 2, revise `.python-dev/architecture.md` and re-checkpoint.
 If option 3, update `state.json` status to `"paused"` and stop.
 
 ---
@@ -367,9 +367,9 @@ If option 3, update `state.json` status to `"paused"` and stop.
 
 ### Step 4: Implement the Feature
 
-Read `.python-dev/01-requirements.md`, `.python-dev/02-codebase-analysis.md`, and `.python-dev/03-architecture.md`.
+Read `.python-dev/requirements.md`, `.python-dev/codebase-analysis.md`, and `.python-dev/architecture.md`.
 
-use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🐍 Python Developer`, `pane-name: 🐍 python`, `output-file: .python-dev/04-implementation.md`
+use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🐍 Python Developer`, `pane-name: 🐍 python`, `output-file: .python-dev/implementation.md`
 
 Then launch the implementation agent:
 
@@ -382,13 +382,13 @@ Agent:
     approved architecture and the existing codebase patterns.
 
     ## Feature Requirements
-    (Read `.python-dev/01-requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.python-dev/requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Existing Codebase Patterns
-    (Read `.python-dev/02-codebase-analysis.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.python-dev/codebase-analysis.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Approved Architecture
-    (Read `.python-dev/03-architecture.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.python-dev/architecture.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Implementation Instructions
 
@@ -435,7 +435,7 @@ Agent:
 
 Save the agent's summary to:
 
-**Output file:** `.python-dev/04-implementation.md`
+**Output file:** `.python-dev/implementation.md`
 
 ```markdown
 # Implementation Summary: $FEATURE
@@ -472,7 +472,7 @@ Update `state.json`: set `current_step` to `"checkpoint-2"`, add step 4 to `comp
 You MUST stop here. Ask via `AskUserQuestion`:
 
 ```
-Implementation complete. Review .python-dev/04-implementation.md for full details.
+Implementation complete. Review .python-dev/implementation.md for full details.
 
 Files created: [count] | Files modified: [count]
 Key changes: [2-3 bullet points of most important changes]
@@ -491,10 +491,10 @@ Do NOT proceed to Phase 5 until the user selects option 1.
 
 ### Step 5a + 5b: Tests and Code Review (parallel)
 
-Read `.python-dev/01-requirements.md`, `.python-dev/03-architecture.md`, and `.python-dev/04-implementation.md`.
+Read `.python-dev/requirements.md`, `.python-dev/architecture.md`, and `.python-dev/implementation.md`.
 
-use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🧪 Test Automator`, `pane-name: 🧪 tests`, `output-file: .python-dev/05a-tests.md`
-use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🔎 Code Reviewer`, `pane-name: 🔎 reviewer`, `output-file: .python-dev/05b-review.md`
+use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🧪 Test Automator`, `pane-name: 🧪 tests`, `output-file: .python-dev/tests.md`
+use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🔎 Code Reviewer`, `pane-name: 🔎 reviewer`, `output-file: .python-dev/review.md`
 
 Launch TWO agents in parallel in a single response:
 
@@ -510,8 +510,8 @@ Agent:
 
     ## Read first
     - The testing skill(s) listed below (their rules override any default habit)
-    - `.python-dev/01-requirements.md`, `.python-dev/03-architecture.md`, `.python-dev/04-implementation.md` (supplied equivalents in workflow mode)
-    - `.python-dev/02-codebase-analysis.md` (existing test infrastructure and patterns)
+    - `.python-dev/requirements.md`, `.python-dev/architecture.md`, `.python-dev/implementation.md` (supplied equivalents in workflow mode)
+    - `.python-dev/codebase-analysis.md` (existing test infrastructure and patterns)
 
     ## Goal
     Write the SMALLEST test suite that would catch a real regression in this feature.
@@ -577,16 +577,16 @@ Agent:
     backend feature implementation.
 
     ## Requirements
-    (Read `.python-dev/01-requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.python-dev/requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Approved Architecture (for conformance check)
-    (Read `.python-dev/03-architecture.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.python-dev/architecture.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Codebase Patterns (for consistency check)
-    (Read `.python-dev/02-codebase-analysis.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.python-dev/codebase-analysis.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Implementation Summary
-    (Read `.python-dev/04-implementation.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.python-dev/implementation.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Review Dimensions
 
@@ -640,7 +640,7 @@ Agent:
     Provide an overall assessment: Approved / Approved with minor fixes / Requires changes.
 ```
 
-After both finish, save their results to `.python-dev/05a-tests.md` and `.python-dev/05b-review.md` (separate files: the two agents run concurrently).
+After both finish, save their results to `.python-dev/tests.md` and `.python-dev/review.md` (separate files: the two agents run concurrently).
 
 ### Step 5c: Verification (after 5a and 5b finish)
 
@@ -651,11 +651,11 @@ Run the gates yourself on the current tree; do not delegate and do not infer res
 - Tests with coverage: `pytest --cov` (or the project's command); record passed/failed/total and coverage of the new code (informational, not a gate).
 - Security: `pip-audit` and/or `bandit` if available (record findings; do not auto-upgrade).
 
-Save the commands, pass/fail, test counts, coverage % and findings to `.python-dev/05c-verification.md`.
+Save the commands, pass/fail, test counts, coverage % and findings to `.python-dev/verification.md`.
 
 ### Consolidate
 
-Write `.python-dev/05-quality.md` from the three files:
+Write `.python-dev/quality.md` from the three files:
 
 ```markdown
 # Quality Report: $FEATURE
@@ -670,7 +670,7 @@ Write `.python-dev/05-quality.md` from the three files:
 
 If there are Critical or High review findings, or failed gates (build, type-check, lint, tests; coverage is informational, not a gate):
 1. Fix them (directly, or with a focused `python:python-developer` agent).
-2. Update `.python-dev/04-implementation.md` with any additional files changed.
+2. Update `.python-dev/implementation.md` with any additional files changed.
 3. Re-run verification (5c) and re-review only the changed files.
 4. Increment `fix_rounds` in `state.json`.
 
@@ -685,7 +685,7 @@ Update `state.json`: set `current_step` to `"checkpoint-3"`, add step 5 to `comp
 You MUST stop here. Ask via `AskUserQuestion`:
 
 ```
-Testing and code review complete. Review .python-dev/05-quality.md for full details.
+Testing and code review complete. Review .python-dev/quality.md for full details.
 
 Build/type-check: [PASS/FAIL/not configured] | Lint: [PASS/FAIL/not configured]
 Tests: [passed]/[total] | Coverage (new code): [%]
@@ -711,7 +711,7 @@ Do NOT proceed to Phase 6 until the user selects option 1.
 
 Read all `.python-dev/*.md` files and write:
 
-**Output file:** `.python-dev/06-summary.md`
+**Output file:** `.python-dev/summary.md`
 
 ```markdown
 # Feature Delivery Summary: $FEATURE
@@ -722,7 +722,7 @@ Read all `.python-dev/*.md` files and write:
 
 ## Files Created
 
-[Complete list from 04-implementation.md + 05-quality.md test files]
+[Complete list from implementation.md + quality.md test files]
 
 ## Files Modified
 
@@ -771,7 +771,7 @@ Feature implementation is complete. Here's what was built:
 Please:
 1. Review the code in the files listed above
 2. Run the test suite: [insert the project's test command, e.g., `pytest`]
-3. Perform manual verification using the steps in .python-dev/06-summary.md
+3. Perform manual verification using the steps in .python-dev/summary.md
 
 When you're ready:
 1. Approve — commit the changes
@@ -821,7 +821,7 @@ Would you like to open a Pull Request?
 If the user says yes, create the PR using `gh pr create`:
 
 - **Title**: `feat(<module>): [feature name]` (short, under 70 characters)
-- **Body**: Include What Was Built, API Surface, files changed, how to test manually, and Points of Attention from `.python-dev/06-summary.md`
+- **Body**: Include What Was Built, API Surface, files changed, how to test manually, and Points of Attention from `.python-dev/summary.md`
 
 Return the PR URL to the user.
 
@@ -847,15 +847,15 @@ Create the destination directory and move all generated files:
 ```bash
 DATE=$(date +%Y-%m-%d)
 mkdir -p .specs/features/$DATE-$FEATURE_SLUG/artifacts/python
-mv .python-dev/01-requirements.md      .specs/features/$DATE-$FEATURE_SLUG/artifacts/python/
-mv .python-dev/02-codebase-analysis.md .specs/features/$DATE-$FEATURE_SLUG/artifacts/python/
-mv .python-dev/03-architecture.md      .specs/features/$DATE-$FEATURE_SLUG/artifacts/python/
-mv .python-dev/04-implementation.md    .specs/features/$DATE-$FEATURE_SLUG/artifacts/python/
-mv .python-dev/05-quality.md           .specs/features/$DATE-$FEATURE_SLUG/artifacts/python/
-mv .python-dev/05a-tests.md           .specs/features/$DATE-$FEATURE_SLUG/artifacts/python/
-mv .python-dev/05b-review.md           .specs/features/$DATE-$FEATURE_SLUG/artifacts/python/
-mv .python-dev/05c-verification.md           .specs/features/$DATE-$FEATURE_SLUG/artifacts/python/
-mv .python-dev/06-summary.md           .specs/features/$DATE-$FEATURE_SLUG/artifacts/python/
+mv .python-dev/requirements.md      .specs/features/$DATE-$FEATURE_SLUG/artifacts/python/
+mv .python-dev/codebase-analysis.md .specs/features/$DATE-$FEATURE_SLUG/artifacts/python/
+mv .python-dev/architecture.md      .specs/features/$DATE-$FEATURE_SLUG/artifacts/python/
+mv .python-dev/implementation.md    .specs/features/$DATE-$FEATURE_SLUG/artifacts/python/
+mv .python-dev/quality.md           .specs/features/$DATE-$FEATURE_SLUG/artifacts/python/
+mv .python-dev/tests.md           .specs/features/$DATE-$FEATURE_SLUG/artifacts/python/
+mv .python-dev/review.md           .specs/features/$DATE-$FEATURE_SLUG/artifacts/python/
+mv .python-dev/verification.md           .specs/features/$DATE-$FEATURE_SLUG/artifacts/python/
+mv .python-dev/summary.md           .specs/features/$DATE-$FEATURE_SLUG/artifacts/python/
 mv .python-dev/state.json              .specs/features/$DATE-$FEATURE_SLUG/artifacts/python/
 ```
 
@@ -871,13 +871,13 @@ Present the final message:
 Python backend feature development complete: $FEATURE
 
 Artifacts saved to .specs/features/$DATE-$FEATURE_SLUG/artifacts/python/:
-- 01-requirements.md      — Requirements
-- 02-codebase-analysis.md — Codebase exploration
-- 03-architecture.md      — Backend architecture design
-- 04-implementation.md    — Implementation summary
-- 05-quality.md           — Tests & code review
-- 05a-tests.md, 05b-review.md, 05c-verification.md — Quality detail
-- 06-summary.md           — Final delivery summary
+- requirements.md      — Requirements
+- codebase-analysis.md — Codebase exploration
+- architecture.md      — Backend architecture design
+- implementation.md    — Implementation summary
+- quality.md           — Tests & code review
+- tests.md, review.md, verification.md — Quality detail
+- summary.md           — Final delivery summary
 
 Next steps (if any):
 [List any deferred items from points of attention]

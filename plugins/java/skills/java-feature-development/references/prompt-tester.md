@@ -14,10 +14,10 @@ Agent:
     ## Read first
     - Skill "java:java-spring-boot-testing" → references/test-strategy.md (mandatory;
       its rules override any default habit)
-    - .java-dev/01-requirements.md
-    - .java-dev/03-architecture.md
-    - .java-dev/04-implementation.md
-    - .java-dev/02-codebase-analysis.md  (baseline, existing test infra and patterns)
+    - .java-dev/requirements.md
+    - .java-dev/architecture.md
+    - .java-dev/implementation.md
+    - .java-dev/codebase-analysis.md  (baseline, existing test infra and patterns)
 
     ## Before writing anything
     1. List existing tests, base classes (Abstract*IT), Testcontainers config, fakes and

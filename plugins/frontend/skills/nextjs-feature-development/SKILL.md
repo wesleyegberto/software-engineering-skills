@@ -57,11 +57,11 @@ use skill `programming-skills:terminal-monitor` — handles detection (tmux / iT
 
 | Step | `mode` | `label` | `pane-name` | `output-file` |
 |------|--------|---------|------------|---------------|
-| 2a – Code Explorer | `subagent` | `🔍 Code Explorer` | `🔍 explorer` | `.nextjs-dev/02-analysis.md` |
-| 2b – UX Designer | `subagent` | `🎨 UX Designer` | `🎨 ux` | `.nextjs-dev/02-analysis.md` |
-| 3 – Next.js Developer | `subagent` | `▲ Next.js Developer` | `▲ nextjs` | `.nextjs-dev/03-implementation.md` |
-| 4a – Test Automator | `subagent` | `🧪 Test Automator` | `🧪 tests` | `.nextjs-dev/04a-tests.md` |
-| 4b – Code Reviewer | `subagent` | `🔎 Code Reviewer` | `🔎 reviewer` | `.nextjs-dev/04b-review.md` |
+| 2a – Code Explorer | `subagent` | `🔍 Code Explorer` | `🔍 explorer` | `.nextjs-dev/analysis.md` |
+| 2b – UX Designer | `subagent` | `🎨 UX Designer` | `🎨 ux` | `.nextjs-dev/analysis.md` |
+| 3 – Next.js Developer | `subagent` | `▲ Next.js Developer` | `▲ nextjs` | `.nextjs-dev/implementation.md` |
+| 4a – Test Automator | `subagent` | `🧪 Test Automator` | `🧪 tests` | `.nextjs-dev/tests.md` |
+| 4b – Code Reviewer | `subagent` | `🔎 Code Reviewer` | `🔎 reviewer` | `.nextjs-dev/review.md` |
 
 ---
 
@@ -149,7 +149,7 @@ Gather requirements through interactive Q&A using `AskUserQuestion`. Ask ONE que
 
 After gathering answers, write:
 
-**Output file:** `.nextjs-dev/01-requirements.md`
+**Output file:** `.nextjs-dev/requirements.md`
 
 ```markdown
 # Requirements: $FEATURE
@@ -180,16 +180,16 @@ After gathering answers, write:
 [From Q6]
 ```
 
-Update `state.json`: set `current_step` to 2, add `"01-requirements.md"` to `files_created`.
+Update `state.json`: set `current_step` to 2, add `"requirements.md"` to `files_created`.
 
 ---
 
 ### Step 2: Parallel Analysis — Codebase + UX Design
 
-Read `.nextjs-dev/01-requirements.md`. Then open monitoring panes and launch TWO agents in parallel in a single response using the `Agent` tool:
+Read `.nextjs-dev/requirements.md`. Then open monitoring panes and launch TWO agents in parallel in a single response using the `Agent` tool:
 
-use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🔍 Code Explorer`, `pane-name: 🔍 explorer`, `output-file: .nextjs-dev/02-analysis.md`
-use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🎨 UX Designer`, `pane-name: 🎨 ux`, `output-file: .nextjs-dev/02-analysis.md`
+use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🔍 Code Explorer`, `pane-name: 🔍 explorer`, `output-file: .nextjs-dev/analysis.md`
+use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🎨 UX Designer`, `pane-name: 🎨 ux`, `output-file: .nextjs-dev/analysis.md`
 
 **2a. Codebase Explorer:**
 
@@ -202,7 +202,7 @@ Agent:
     patterns and identify what needs to change to implement this feature.
 
     ## Feature Requirements
-    (Read `.nextjs-dev/01-requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.nextjs-dev/requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## What to explore and document:
     1. **App Router structure**: `app/` directory layout, route groups, layouts,
@@ -239,7 +239,7 @@ Agent:
     Analyze the feature requirements and propose a detailed UX/UI design approach.
 
     ## Feature Requirements
-    (Read `.nextjs-dev/01-requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.nextjs-dev/requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Your deliverables:
     1. **User flows**: Step-by-step interaction flow from the user's perspective. Use a simple numbered or flowchart-style format.
@@ -258,7 +258,7 @@ Agent:
 
 After both agents complete, consolidate their outputs into:
 
-**Output file:** `.nextjs-dev/02-analysis.md`
+**Output file:** `.nextjs-dev/analysis.md`
 
 ```markdown
 # Codebase & UX Analysis: $FEATURE
@@ -281,7 +281,7 @@ Update `state.json`: set `current_step` to `"checkpoint-1"`, add step 2 to `comp
 You MUST stop here. Present a concise summary and ask via `AskUserQuestion`:
 
 ```
-Analysis complete. Review .nextjs-dev/02-analysis.md for full details.
+Analysis complete. Review .nextjs-dev/analysis.md for full details.
 
 Codebase summary: [2-3 bullet points from explorer — key patterns and impact map]
 UX design summary: [2-3 bullet points from designer — user flows and route/component hierarchy]
@@ -292,7 +292,7 @@ UX design summary: [2-3 bullet points from designer — user flows and route/com
 ```
 
 Do NOT proceed to Phase 2 until the user selects option 1.
-If they select option 2, revise the relevant section of `.nextjs-dev/02-analysis.md` and re-checkpoint.
+If they select option 2, revise the relevant section of `.nextjs-dev/analysis.md` and re-checkpoint.
 If option 3, update `state.json` status to `"paused"` and stop.
 
 ---
@@ -301,9 +301,9 @@ If option 3, update `state.json` status to `"paused"` and stop.
 
 ### Step 3: Implement the Feature
 
-Read `.nextjs-dev/01-requirements.md` and `.nextjs-dev/02-analysis.md`.
+Read `.nextjs-dev/requirements.md` and `.nextjs-dev/analysis.md`.
 
-use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: ▲ Next.js Developer`, `pane-name: ▲ nextjs`, `output-file: .nextjs-dev/03-implementation.md`
+use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: ▲ Next.js Developer`, `pane-name: ▲ nextjs`, `output-file: .nextjs-dev/implementation.md`
 
 Then launch the Next.js developer agent:
 
@@ -316,10 +316,10 @@ Agent:
     requirements and analysis.
 
     ## Feature Requirements
-    (Read `.nextjs-dev/01-requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.nextjs-dev/requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Codebase & UX Analysis
-    (Read `.nextjs-dev/02-analysis.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.nextjs-dev/analysis.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Implementation Instructions
     1. Follow the route/component hierarchy and user flows from the UX analysis exactly.
@@ -351,7 +351,7 @@ Agent:
 
 Save the agent's summary to:
 
-**Output file:** `.nextjs-dev/03-implementation.md`
+**Output file:** `.nextjs-dev/implementation.md`
 
 ```markdown
 # Implementation Summary: $FEATURE
@@ -387,7 +387,7 @@ Update `state.json`: set `current_step` to `"checkpoint-2"`, add step 3 to `comp
 You MUST stop here. Present a summary and ask via `AskUserQuestion`:
 
 ```
-Implementation complete. Review .nextjs-dev/03-implementation.md for full details.
+Implementation complete. Review .nextjs-dev/implementation.md for full details.
 
 Files created: [count] | Files modified: [count]
 Key changes: [2-3 bullet points of most important changes]
@@ -405,10 +405,10 @@ Do NOT proceed to Phase 3 until the user selects option 1.
 
 ### Step 4a + 4b: Tests and Code Review (parallel)
 
-Read `.nextjs-dev/01-requirements.md`, `.nextjs-dev/02-analysis.md`, and `.nextjs-dev/03-implementation.md`.
+Read `.nextjs-dev/requirements.md`, `.nextjs-dev/analysis.md`, and `.nextjs-dev/implementation.md`.
 
-use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🧪 Test Automator`, `pane-name: 🧪 tests`, `output-file: .nextjs-dev/04a-tests.md`
-use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🔎 Code Reviewer`, `pane-name: 🔎 reviewer`, `output-file: .nextjs-dev/04b-review.md`
+use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🧪 Test Automator`, `pane-name: 🧪 tests`, `output-file: .nextjs-dev/tests.md`
+use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🔎 Code Reviewer`, `pane-name: 🔎 reviewer`, `output-file: .nextjs-dev/review.md`
 
 Launch TWO agents in parallel in a single response:
 
@@ -424,8 +424,8 @@ Agent:
 
     ## Read first
     - The testing skill(s) listed below (their rules override any default habit)
-    - `.nextjs-dev/01-requirements.md`, `.nextjs-dev/03-implementation.md` (supplied equivalents in workflow mode)
-    - `.nextjs-dev/02-analysis.md` (existing test infrastructure and patterns)
+    - `.nextjs-dev/requirements.md`, `.nextjs-dev/implementation.md` (supplied equivalents in workflow mode)
+    - `.nextjs-dev/analysis.md` (existing test infrastructure and patterns)
 
     ## Goal
     Write the SMALLEST test suite that would catch a real regression in this feature.
@@ -482,13 +482,13 @@ Agent:
     feature implementation.
 
     ## Requirements
-    (Read `.nextjs-dev/01-requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.nextjs-dev/requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Codebase Patterns (for consistency check)
-    (Read the "Codebase Findings" section of `.nextjs-dev/02-analysis.md` yourself.)
+    (Read the "Codebase Findings" section of `.nextjs-dev/analysis.md` yourself.)
 
     ## Implementation Summary
-    (Read `.nextjs-dev/03-implementation.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.nextjs-dev/implementation.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Review Dimensions
     Review ALL of these dimensions. For each finding, include severity
@@ -519,7 +519,7 @@ Agent:
     Provide an overall assessment: Approved / Approved with minor fixes / Requires changes.
 ```
 
-After both finish, save their results to `.nextjs-dev/04a-tests.md` and `.nextjs-dev/04b-review.md` (separate files: the two agents run concurrently).
+After both finish, save their results to `.nextjs-dev/tests.md` and `.nextjs-dev/review.md` (separate files: the two agents run concurrently).
 
 ### Step 4c: Verification (after 4a and 4b finish)
 
@@ -531,11 +531,11 @@ Run the gates yourself on the current tree; do not delegate and do not infer res
 - Tests with coverage: the project's test script; record passed/failed/total and coverage of the new code (informational, not a gate).
 - Security: `npm audit --omit=dev` (record findings; do not auto-upgrade).
 
-Save the commands, pass/fail, test counts, coverage % and findings to `.nextjs-dev/04c-verification.md`.
+Save the commands, pass/fail, test counts, coverage % and findings to `.nextjs-dev/verification.md`.
 
 ### Consolidate
 
-Write `.nextjs-dev/04-quality.md` from the three files:
+Write `.nextjs-dev/quality.md` from the three files:
 
 ```markdown
 # Quality Report: $FEATURE
@@ -550,7 +550,7 @@ Write `.nextjs-dev/04-quality.md` from the three files:
 
 If there are Critical or High review findings, or failed gates (build, type-check, lint, tests; coverage is informational, not a gate):
 1. Fix them (directly, or with a focused `frontend:nextjs-developer` agent).
-2. Update `.nextjs-dev/03-implementation.md` with any additional files changed.
+2. Update `.nextjs-dev/implementation.md` with any additional files changed.
 3. Re-run verification (4c) and re-review only the changed files.
 4. Increment `fix_rounds` in `state.json`.
 
@@ -565,7 +565,7 @@ Update `state.json`: set `current_step` to `"checkpoint-3"`, add step 4 to `comp
 You MUST stop here. Ask via `AskUserQuestion`:
 
 ```
-Testing and code review complete. Review .nextjs-dev/04-quality.md for full details.
+Testing and code review complete. Review .nextjs-dev/quality.md for full details.
 
 Build/type-check: [PASS/FAIL/not configured] | Lint: [PASS/FAIL/not configured]
 Tests: [passed]/[total] | Coverage (new code): [%]
@@ -592,7 +592,7 @@ Do NOT proceed to Phase 4 until the user selects option 1.
 
 Read all `.nextjs-dev/*.md` files and write:
 
-**Output file:** `.nextjs-dev/05-summary.md`
+**Output file:** `.nextjs-dev/summary.md`
 
 ```markdown
 # Feature Delivery Summary: $FEATURE
@@ -603,7 +603,7 @@ Read all `.nextjs-dev/*.md` files and write:
 
 ## Files Created
 
-[Complete list from 03-implementation.md + 04-quality.md test files]
+[Complete list from implementation.md + quality.md test files]
 
 ## Files Modified
 
@@ -642,7 +642,7 @@ Feature implementation is complete. Here's what was built:
 Please:
 1. Review the code in the files listed above
 2. Run the test suite: [insert the project's test command, e.g., `npm test`]
-3. Perform manual verification using the steps in .nextjs-dev/05-summary.md
+3. Perform manual verification using the steps in .nextjs-dev/summary.md
 
 When you're ready:
 1. Approve — commit the changes
@@ -691,7 +691,7 @@ Would you like to open a Pull Request?
 If the user says yes, create the PR using `gh pr create`:
 
 - **Title**: `feat: [feature name]` (short, under 70 characters)
-- **Body**: Include What Was Built, files changed, how to test manually, and the points of attention from `.nextjs-dev/05-summary.md`
+- **Body**: Include What Was Built, files changed, how to test manually, and the points of attention from `.nextjs-dev/summary.md`
 
 Return the PR URL to the user.
 
@@ -717,14 +717,14 @@ Create the destination directory and move all generated files:
 ```bash
 DATE=$(date +%Y-%m-%d)
 mkdir -p .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs
-mv .nextjs-dev/01-requirements.md    .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/
-mv .nextjs-dev/02-analysis.md        .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/
-mv .nextjs-dev/03-implementation.md  .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/
-mv .nextjs-dev/04-quality.md         .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/
-mv .nextjs-dev/04a-tests.md         .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/
-mv .nextjs-dev/04b-review.md         .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/
-mv .nextjs-dev/04c-verification.md         .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/
-mv .nextjs-dev/05-summary.md         .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/
+mv .nextjs-dev/requirements.md    .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/
+mv .nextjs-dev/analysis.md        .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/
+mv .nextjs-dev/implementation.md  .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/
+mv .nextjs-dev/quality.md         .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/
+mv .nextjs-dev/tests.md         .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/
+mv .nextjs-dev/review.md         .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/
+mv .nextjs-dev/verification.md         .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/
+mv .nextjs-dev/summary.md         .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/
 mv .nextjs-dev/state.json            .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/
 ```
 
@@ -740,12 +740,12 @@ Present the final message:
 Next.js feature development complete: $FEATURE
 
 Artifacts saved to .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/:
-- 01-requirements.md    — Requirements
-- 02-analysis.md        — Codebase & UX analysis
-- 03-implementation.md  — Implementation summary
-- 04-quality.md         — Tests & code review
-- 04a-tests.md, 04b-review.md, 04c-verification.md — Quality detail
-- 05-summary.md         — Final delivery summary
+- requirements.md    — Requirements
+- analysis.md        — Codebase & UX analysis
+- implementation.md  — Implementation summary
+- quality.md         — Tests & code review
+- tests.md, review.md, verification.md — Quality detail
+- summary.md         — Final delivery summary
 
 Next steps (if any):
 [List any deferred items from points of attention]

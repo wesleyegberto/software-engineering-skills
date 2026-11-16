@@ -57,11 +57,11 @@ use skill `programming-skills:terminal-monitor` — handles detection (tmux / iT
 
 | Step | `mode` | `label` | `pane-name` | `output-file` |
 |------|--------|---------|------------|---------------|
-| 2a – Code Explorer | `subagent` | `🔍 Code Explorer` | `🔍 explorer` | `.react-dev/02-analysis.md` |
-| 2b – UX Designer | `subagent` | `🎨 UX Designer` | `🎨 ux` | `.react-dev/02-analysis.md` |
-| 3 – React Developer | `subagent` | `⚛️ React Developer` | `⚛️ react` | `.react-dev/03-implementation.md` |
-| 4a – Test Automator | `subagent` | `🧪 Test Automator` | `🧪 tests` | `.react-dev/04a-tests.md` |
-| 4b – Code Reviewer | `subagent` | `🔎 Code Reviewer` | `🔎 reviewer` | `.react-dev/04b-review.md` |
+| 2a – Code Explorer | `subagent` | `🔍 Code Explorer` | `🔍 explorer` | `.react-dev/analysis.md` |
+| 2b – UX Designer | `subagent` | `🎨 UX Designer` | `🎨 ux` | `.react-dev/analysis.md` |
+| 3 – React Developer | `subagent` | `⚛️ React Developer` | `⚛️ react` | `.react-dev/implementation.md` |
+| 4a – Test Automator | `subagent` | `🧪 Test Automator` | `🧪 tests` | `.react-dev/tests.md` |
+| 4b – Code Reviewer | `subagent` | `🔎 Code Reviewer` | `🔎 reviewer` | `.react-dev/review.md` |
 
 ---
 
@@ -149,7 +149,7 @@ Gather requirements through interactive Q&A using `AskUserQuestion`. Ask ONE que
 
 After gathering answers, write:
 
-**Output file:** `.react-dev/01-requirements.md`
+**Output file:** `.react-dev/requirements.md`
 
 ```markdown
 # Requirements: $FEATURE
@@ -180,16 +180,16 @@ After gathering answers, write:
 [From Q6]
 ```
 
-Update `state.json`: set `current_step` to 2, add `"01-requirements.md"` to `files_created`.
+Update `state.json`: set `current_step` to 2, add `"requirements.md"` to `files_created`.
 
 ---
 
 ### Step 2: Parallel Analysis — Codebase + UX Design
 
-Read `.react-dev/01-requirements.md`. Then open monitoring panes and launch TWO agents in parallel in a single response using the `Agent` tool:
+Read `.react-dev/requirements.md`. Then open monitoring panes and launch TWO agents in parallel in a single response using the `Agent` tool:
 
-use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🔍 Code Explorer`, `pane-name: 🔍 explorer`, `output-file: .react-dev/02-analysis.md`
-use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🎨 UX Designer`, `pane-name: 🎨 ux`, `output-file: .react-dev/02-analysis.md`
+use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🔍 Code Explorer`, `pane-name: 🔍 explorer`, `output-file: .react-dev/analysis.md`
+use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🎨 UX Designer`, `pane-name: 🎨 ux`, `output-file: .react-dev/analysis.md`
 
 **2a. Codebase Explorer:**
 
@@ -202,7 +202,7 @@ Agent:
     and identify what needs to change to implement this feature.
 
     ## Feature Requirements
-    (Read `.react-dev/01-requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.react-dev/requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## What to explore and document:
     1. **Project structure**: Folder layout, where components, pages, hooks, stores, services live.
@@ -229,7 +229,7 @@ Agent:
     Analyze the feature requirements and propose a detailed UX/UI design approach.
 
     ## Feature Requirements
-    (Read `.react-dev/01-requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.react-dev/requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Your deliverables:
     1. **User flows**: Step-by-step interaction flow from the user's perspective. Use a simple numbered or flowchart-style format.
@@ -248,7 +248,7 @@ Agent:
 
 After both agents complete, consolidate their outputs into:
 
-**Output file:** `.react-dev/02-analysis.md`
+**Output file:** `.react-dev/analysis.md`
 
 ```markdown
 # Codebase & UX Analysis: $FEATURE
@@ -271,7 +271,7 @@ Update `state.json`: set `current_step` to `"checkpoint-1"`, add step 2 to `comp
 You MUST stop here. Present a concise summary and ask via `AskUserQuestion`:
 
 ```
-Analysis complete. Review .react-dev/02-analysis.md for full details.
+Analysis complete. Review .react-dev/analysis.md for full details.
 
 Codebase summary: [2-3 bullet points from explorer — key patterns and impact map]
 UX design summary: [2-3 bullet points from designer — user flows and component hierarchy]
@@ -282,7 +282,7 @@ UX design summary: [2-3 bullet points from designer — user flows and component
 ```
 
 Do NOT proceed to Phase 2 until the user selects option 1.
-If they select option 2, revise the relevant section of `.react-dev/02-analysis.md` and re-checkpoint.
+If they select option 2, revise the relevant section of `.react-dev/analysis.md` and re-checkpoint.
 If option 3, update `state.json` status to `"paused"` and stop.
 
 ---
@@ -291,9 +291,9 @@ If option 3, update `state.json` status to `"paused"` and stop.
 
 ### Step 3: Implement the Feature
 
-Read `.react-dev/01-requirements.md` and `.react-dev/02-analysis.md`.
+Read `.react-dev/requirements.md` and `.react-dev/analysis.md`.
 
-use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: ⚛️ React Developer`, `pane-name: ⚛️ react`, `output-file: .react-dev/03-implementation.md`
+use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: ⚛️ React Developer`, `pane-name: ⚛️ react`, `output-file: .react-dev/implementation.md`
 
 Then launch the React developer agent:
 
@@ -306,10 +306,10 @@ Agent:
     requirements and analysis.
 
     ## Feature Requirements
-    (Read `.react-dev/01-requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.react-dev/requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Codebase & UX Analysis
-    (Read `.react-dev/02-analysis.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.react-dev/analysis.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Implementation Instructions
     1. Follow the component hierarchy and user flows from the UX analysis exactly.
@@ -335,7 +335,7 @@ Agent:
 
 Save the agent's summary to:
 
-**Output file:** `.react-dev/03-implementation.md`
+**Output file:** `.react-dev/implementation.md`
 
 ```markdown
 # Implementation Summary: $FEATURE
@@ -371,7 +371,7 @@ Update `state.json`: set `current_step` to `"checkpoint-2"`, add step 3 to `comp
 You MUST stop here. Present a summary and ask via `AskUserQuestion`:
 
 ```
-Implementation complete. Review .react-dev/03-implementation.md for full details.
+Implementation complete. Review .react-dev/implementation.md for full details.
 
 Files created: [count] | Files modified: [count]
 Key changes: [2-3 bullet points of most important changes]
@@ -389,10 +389,10 @@ Do NOT proceed to Phase 3 until the user selects option 1.
 
 ### Step 4a + 4b: Tests and Code Review (parallel)
 
-Read `.react-dev/01-requirements.md`, `.react-dev/02-analysis.md`, and `.react-dev/03-implementation.md`.
+Read `.react-dev/requirements.md`, `.react-dev/analysis.md`, and `.react-dev/implementation.md`.
 
-use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🧪 Test Automator`, `pane-name: 🧪 tests`, `output-file: .react-dev/04a-tests.md`
-use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🔎 Code Reviewer`, `pane-name: 🔎 reviewer`, `output-file: .react-dev/04b-review.md`
+use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🧪 Test Automator`, `pane-name: 🧪 tests`, `output-file: .react-dev/tests.md`
+use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🔎 Code Reviewer`, `pane-name: 🔎 reviewer`, `output-file: .react-dev/review.md`
 
 Launch TWO agents in parallel in a single response:
 
@@ -408,8 +408,8 @@ Agent:
 
     ## Read first
     - The testing skill(s) listed below (their rules override any default habit)
-    - `.react-dev/01-requirements.md`, `.react-dev/03-implementation.md` (supplied equivalents in workflow mode)
-    - `.react-dev/02-analysis.md` (existing test infrastructure and patterns)
+    - `.react-dev/requirements.md`, `.react-dev/implementation.md` (supplied equivalents in workflow mode)
+    - `.react-dev/analysis.md` (existing test infrastructure and patterns)
 
     ## Goal
     Write the SMALLEST test suite that would catch a real regression in this feature.
@@ -466,13 +466,13 @@ Agent:
     feature implementation.
 
     ## Requirements
-    (Read `.react-dev/01-requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.react-dev/requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Codebase Patterns (for consistency check)
-    (Read the "Codebase Findings" section of `.react-dev/02-analysis.md` yourself.)
+    (Read the "Codebase Findings" section of `.react-dev/analysis.md` yourself.)
 
     ## Implementation Summary
-    (Read `.react-dev/03-implementation.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.react-dev/implementation.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Review Dimensions
     Review ALL of these dimensions. For each finding, include severity
@@ -497,7 +497,7 @@ Agent:
     Provide an overall assessment: Approved / Approved with minor fixes / Requires changes.
 ```
 
-After both finish, save their results to `.react-dev/04a-tests.md` and `.react-dev/04b-review.md` (separate files: the two agents run concurrently).
+After both finish, save their results to `.react-dev/tests.md` and `.react-dev/review.md` (separate files: the two agents run concurrently).
 
 ### Step 4c: Verification (after 4a and 4b finish)
 
@@ -509,11 +509,11 @@ Run the gates yourself on the current tree; do not delegate and do not infer res
 - Tests with coverage: the project's test script (e.g. `npm test -- --coverage`); record passed/failed/total and coverage of the new code (informational, not a gate).
 - Security: `npm audit --omit=dev` (record findings; do not auto-upgrade).
 
-Save the commands, pass/fail, test counts, coverage % and findings to `.react-dev/04c-verification.md`.
+Save the commands, pass/fail, test counts, coverage % and findings to `.react-dev/verification.md`.
 
 ### Consolidate
 
-Write `.react-dev/04-quality.md` from the three files:
+Write `.react-dev/quality.md` from the three files:
 
 ```markdown
 # Quality Report: $FEATURE
@@ -528,7 +528,7 @@ Write `.react-dev/04-quality.md` from the three files:
 
 If there are Critical or High review findings, or failed gates (build, type-check, lint, tests; coverage is informational, not a gate):
 1. Fix them (directly, or with a focused `frontend:react-developer` agent).
-2. Update `.react-dev/03-implementation.md` with any additional files changed.
+2. Update `.react-dev/implementation.md` with any additional files changed.
 3. Re-run verification (4c) and re-review only the changed files.
 4. Increment `fix_rounds` in `state.json`.
 
@@ -543,7 +543,7 @@ Update `state.json`: set `current_step` to `"checkpoint-3"`, add step 4 to `comp
 You MUST stop here. Ask via `AskUserQuestion`:
 
 ```
-Testing and code review complete. Review .react-dev/04-quality.md for full details.
+Testing and code review complete. Review .react-dev/quality.md for full details.
 
 Build/type-check: [PASS/FAIL/not configured] | Lint: [PASS/FAIL/not configured]
 Tests: [passed]/[total] | Coverage (new code): [%]
@@ -570,7 +570,7 @@ Do NOT proceed to Phase 4 until the user selects option 1.
 
 Read all `.react-dev/*.md` files and write:
 
-**Output file:** `.react-dev/05-summary.md`
+**Output file:** `.react-dev/summary.md`
 
 ```markdown
 # Feature Delivery Summary: $FEATURE
@@ -581,7 +581,7 @@ Read all `.react-dev/*.md` files and write:
 
 ## Files Created
 
-[Complete list from 03-implementation.md + 04-quality.md test files]
+[Complete list from implementation.md + quality.md test files]
 
 ## Files Modified
 
@@ -620,7 +620,7 @@ Feature implementation is complete. Here's what was built:
 Please:
 1. Review the code in the files listed above
 2. Run the test suite: [insert the project's test command, e.g., `npm test`]
-3. Perform manual verification using the steps in .react-dev/05-summary.md
+3. Perform manual verification using the steps in .react-dev/summary.md
 
 When you're ready:
 1. Approve — commit the changes
@@ -669,7 +669,7 @@ Would you like to open a Pull Request?
 If the user says yes, create the PR using `gh pr create`:
 
 - **Title**: `feat: [feature name]` (short, under 70 characters)
-- **Body**: Include What Was Built, files changed, how to test manually, and the points of attention from `.react-dev/05-summary.md`
+- **Body**: Include What Was Built, files changed, how to test manually, and the points of attention from `.react-dev/summary.md`
 
 Return the PR URL to the user.
 
@@ -695,14 +695,14 @@ Create the destination directory and move all generated files:
 ```bash
 DATE=$(date +%Y-%m-%d)
 mkdir -p .specs/features/$DATE-$FEATURE_SLUG/artifacts/react
-mv .react-dev/01-requirements.md    .specs/features/$DATE-$FEATURE_SLUG/artifacts/react/
-mv .react-dev/02-analysis.md        .specs/features/$DATE-$FEATURE_SLUG/artifacts/react/
-mv .react-dev/03-implementation.md  .specs/features/$DATE-$FEATURE_SLUG/artifacts/react/
-mv .react-dev/04-quality.md         .specs/features/$DATE-$FEATURE_SLUG/artifacts/react/
-mv .react-dev/04a-tests.md         .specs/features/$DATE-$FEATURE_SLUG/artifacts/react/
-mv .react-dev/04b-review.md         .specs/features/$DATE-$FEATURE_SLUG/artifacts/react/
-mv .react-dev/04c-verification.md         .specs/features/$DATE-$FEATURE_SLUG/artifacts/react/
-mv .react-dev/05-summary.md         .specs/features/$DATE-$FEATURE_SLUG/artifacts/react/
+mv .react-dev/requirements.md    .specs/features/$DATE-$FEATURE_SLUG/artifacts/react/
+mv .react-dev/analysis.md        .specs/features/$DATE-$FEATURE_SLUG/artifacts/react/
+mv .react-dev/implementation.md  .specs/features/$DATE-$FEATURE_SLUG/artifacts/react/
+mv .react-dev/quality.md         .specs/features/$DATE-$FEATURE_SLUG/artifacts/react/
+mv .react-dev/tests.md         .specs/features/$DATE-$FEATURE_SLUG/artifacts/react/
+mv .react-dev/review.md         .specs/features/$DATE-$FEATURE_SLUG/artifacts/react/
+mv .react-dev/verification.md         .specs/features/$DATE-$FEATURE_SLUG/artifacts/react/
+mv .react-dev/summary.md         .specs/features/$DATE-$FEATURE_SLUG/artifacts/react/
 mv .react-dev/state.json            .specs/features/$DATE-$FEATURE_SLUG/artifacts/react/
 ```
 
@@ -718,12 +718,12 @@ Present the final message:
 React feature development complete: $FEATURE
 
 Artifacts saved to .specs/features/$DATE-$FEATURE_SLUG/artifacts/react/:
-- 01-requirements.md    — Requirements
-- 02-analysis.md        — Codebase & UX analysis
-- 03-implementation.md  — Implementation summary
-- 04-quality.md         — Tests & code review
-- 04a-tests.md, 04b-review.md, 04c-verification.md — Quality detail
-- 05-summary.md         — Final delivery summary
+- requirements.md    — Requirements
+- analysis.md        — Codebase & UX analysis
+- implementation.md  — Implementation summary
+- quality.md         — Tests & code review
+- tests.md, review.md, verification.md — Quality detail
+- summary.md         — Final delivery summary
 
 Next steps (if any):
 [List any deferred items from points of attention]

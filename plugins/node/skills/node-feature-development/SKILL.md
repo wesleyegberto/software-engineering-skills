@@ -57,11 +57,11 @@ use skill `programming-skills:terminal-monitor` — handles detection (tmux / iT
 
 | Step | `mode` | `label` | `pane-name` | `output-file` |
 |------|--------|---------|------------|---------------|
-| 2 – Code Explorer | `subagent` | `🔍 Code Explorer` | `🔍 explorer` | `.node-dev/02-codebase-analysis.md` |
-| 3 – Backend Architect | `subagent` | `🏗️ Backend Architect` | `🏗️ architect` | `.node-dev/03-architecture.md` |
-| 4 – Node.js Developer | `subagent` | `🟢 Node.js Developer` | `🟢 node` | `.node-dev/04-implementation.md` |
-| 5a – Test Automator | `subagent` | `🧪 Test Automator` | `🧪 tests` | `.node-dev/05a-tests.md` |
-| 5b – Code Reviewer | `subagent` | `🔎 Code Reviewer` | `🔎 reviewer` | `.node-dev/05b-review.md` |
+| 2 – Code Explorer | `subagent` | `🔍 Code Explorer` | `🔍 explorer` | `.node-dev/codebase-analysis.md` |
+| 3 – Backend Architect | `subagent` | `🏗️ Backend Architect` | `🏗️ architect` | `.node-dev/architecture.md` |
+| 4 – Node.js Developer | `subagent` | `🟢 Node.js Developer` | `🟢 node` | `.node-dev/implementation.md` |
+| 5a – Test Automator | `subagent` | `🧪 Test Automator` | `🧪 tests` | `.node-dev/tests.md` |
+| 5b – Code Reviewer | `subagent` | `🔎 Code Reviewer` | `🔎 reviewer` | `.node-dev/review.md` |
 
 ---
 
@@ -150,7 +150,7 @@ Gather requirements through interactive Q&A using `AskUserQuestion`. Ask ONE que
 
 After gathering answers, write:
 
-**Output file:** `.node-dev/01-requirements.md`
+**Output file:** `.node-dev/requirements.md`
 
 ```markdown
 # Requirements: $FEATURE
@@ -185,7 +185,7 @@ After gathering answers, write:
 [From Q7]
 ```
 
-Update `state.json`: set `current_step` to 2, add `"01-requirements.md"` to `files_created`.
+Update `state.json`: set `current_step` to 2, add `"requirements.md"` to `files_created`.
 
 ---
 
@@ -193,9 +193,9 @@ Update `state.json`: set `current_step` to 2, add `"01-requirements.md"` to `fil
 
 ### Step 2: Codebase Exploration
 
-Read `.node-dev/01-requirements.md`.
+Read `.node-dev/requirements.md`.
 
-use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🔍 Code Explorer`, `pane-name: 🔍 explorer`, `output-file: .node-dev/02-codebase-analysis.md`
+use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🔍 Code Explorer`, `pane-name: 🔍 explorer`, `output-file: .node-dev/codebase-analysis.md`
 
 Launch the codebase explorer:
 
@@ -208,7 +208,7 @@ Agent:
     patterns and identify exactly what needs to change to implement this feature.
 
     ## Feature Requirements
-    (Read `.node-dev/01-requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.node-dev/requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## What to explore and document:
 
@@ -251,7 +251,7 @@ Agent:
 
 Save the output to:
 
-**Output file:** `.node-dev/02-codebase-analysis.md`
+**Output file:** `.node-dev/codebase-analysis.md`
 
 Update `state.json`: set `current_step` to 3, add step 2 to `completed_steps`.
 
@@ -261,9 +261,9 @@ Update `state.json`: set `current_step` to 3, add step 2 to `completed_steps`.
 
 ### Step 3: Backend Architecture Design
 
-Read `.node-dev/01-requirements.md` and `.node-dev/02-codebase-analysis.md`.
+Read `.node-dev/requirements.md` and `.node-dev/codebase-analysis.md`.
 
-use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🏗️ Backend Architect`, `pane-name: 🏗️ architect`, `output-file: .node-dev/03-architecture.md`
+use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🏗️ Backend Architect`, `pane-name: 🏗️ architect`, `output-file: .node-dev/architecture.md`
 
 Launch the architecture agent:
 
@@ -276,10 +276,10 @@ Agent:
     Node.js feature, grounded in the existing codebase patterns.
 
     ## Feature Requirements
-    (Read `.node-dev/01-requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.node-dev/requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Existing Codebase Patterns
-    (Read `.node-dev/02-codebase-analysis.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.node-dev/codebase-analysis.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Architecture Deliverables
 
@@ -332,7 +332,7 @@ Agent:
 
 Save the output to:
 
-**Output file:** `.node-dev/03-architecture.md`
+**Output file:** `.node-dev/architecture.md`
 
 Update `state.json`: set `current_step` to `"checkpoint-1"`, add step 3 to `completed_steps`.
 
@@ -343,7 +343,7 @@ Update `state.json`: set `current_step` to `"checkpoint-1"`, add step 3 to `comp
 You MUST stop here. Present a concise summary and ask via `AskUserQuestion`:
 
 ```
-Architecture design complete. Review .node-dev/03-architecture.md for full details.
+Architecture design complete. Review .node-dev/architecture.md for full details.
 
 Components: [list router/service/repository/model names from the design]
 Data model: [summary of new models/collections and schema changes]
@@ -356,7 +356,7 @@ Security: [auth requirements summary]
 ```
 
 Do NOT proceed to Phase 4 until the user selects option 1.
-If they select option 2, revise `.node-dev/03-architecture.md` and re-checkpoint.
+If they select option 2, revise `.node-dev/architecture.md` and re-checkpoint.
 If option 3, update `state.json` status to `"paused"` and stop.
 
 ---
@@ -365,9 +365,9 @@ If option 3, update `state.json` status to `"paused"` and stop.
 
 ### Step 4: Implement the Feature
 
-Read `.node-dev/01-requirements.md`, `.node-dev/02-codebase-analysis.md`, and `.node-dev/03-architecture.md`.
+Read `.node-dev/requirements.md`, `.node-dev/codebase-analysis.md`, and `.node-dev/architecture.md`.
 
-use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🟢 Node.js Developer`, `pane-name: 🟢 node`, `output-file: .node-dev/04-implementation.md`
+use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🟢 Node.js Developer`, `pane-name: 🟢 node`, `output-file: .node-dev/implementation.md`
 
 Then launch the implementation agent — use `node:typescript-developer` if the project uses TypeScript, or `node:javascript-developer` if it uses plain JavaScript (check the codebase analysis):
 
@@ -380,13 +380,13 @@ Agent:
     approved architecture and the existing codebase patterns.
 
     ## Feature Requirements
-    (Read `.node-dev/01-requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.node-dev/requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Existing Codebase Patterns
-    (Read `.node-dev/02-codebase-analysis.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.node-dev/codebase-analysis.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Approved Architecture
-    (Read `.node-dev/03-architecture.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.node-dev/architecture.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Implementation Instructions
 
@@ -431,7 +431,7 @@ Agent:
 
 Save the agent's summary to:
 
-**Output file:** `.node-dev/04-implementation.md`
+**Output file:** `.node-dev/implementation.md`
 
 ```markdown
 # Implementation Summary: $FEATURE
@@ -468,7 +468,7 @@ Update `state.json`: set `current_step` to `"checkpoint-2"`, add step 4 to `comp
 You MUST stop here. Ask via `AskUserQuestion`:
 
 ```
-Implementation complete. Review .node-dev/04-implementation.md for full details.
+Implementation complete. Review .node-dev/implementation.md for full details.
 
 Files created: [count] | Files modified: [count]
 Key changes: [2-3 bullet points of most important changes]
@@ -487,10 +487,10 @@ Do NOT proceed to Phase 5 until the user selects option 1.
 
 ### Step 5a + 5b: Tests and Code Review (parallel)
 
-Read `.node-dev/01-requirements.md`, `.node-dev/03-architecture.md`, and `.node-dev/04-implementation.md`.
+Read `.node-dev/requirements.md`, `.node-dev/architecture.md`, and `.node-dev/implementation.md`.
 
-use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🧪 Test Automator`, `pane-name: 🧪 tests`, `output-file: .node-dev/05a-tests.md`
-use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🔎 Code Reviewer`, `pane-name: 🔎 reviewer`, `output-file: .node-dev/05b-review.md`
+use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🧪 Test Automator`, `pane-name: 🧪 tests`, `output-file: .node-dev/tests.md`
+use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🔎 Code Reviewer`, `pane-name: 🔎 reviewer`, `output-file: .node-dev/review.md`
 
 Launch TWO agents in parallel in a single response:
 
@@ -506,8 +506,8 @@ Agent:
 
     ## Read first
     - The testing skill(s) listed below (their rules override any default habit)
-    - `.node-dev/01-requirements.md`, `.node-dev/03-architecture.md`, `.node-dev/04-implementation.md` (supplied equivalents in workflow mode)
-    - `.node-dev/02-codebase-analysis.md` (existing test infrastructure and patterns)
+    - `.node-dev/requirements.md`, `.node-dev/architecture.md`, `.node-dev/implementation.md` (supplied equivalents in workflow mode)
+    - `.node-dev/codebase-analysis.md` (existing test infrastructure and patterns)
 
     ## Goal
     Write the SMALLEST test suite that would catch a real regression in this feature.
@@ -574,16 +574,16 @@ Agent:
     backend feature implementation.
 
     ## Requirements
-    (Read `.node-dev/01-requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.node-dev/requirements.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Approved Architecture (for conformance check)
-    (Read `.node-dev/03-architecture.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.node-dev/architecture.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Codebase Patterns (for consistency check)
-    (Read `.node-dev/02-codebase-analysis.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.node-dev/codebase-analysis.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Implementation Summary
-    (Read `.node-dev/04-implementation.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
+    (Read `.node-dev/implementation.md` yourself; its content is not pasted here. In workflow mode read the supplied equivalent.)
 
     ## Review Dimensions
 
@@ -638,7 +638,7 @@ Agent:
     Provide an overall assessment: Approved / Approved with minor fixes / Requires changes.
 ```
 
-After both finish, save their results to `.node-dev/05a-tests.md` and `.node-dev/05b-review.md` (separate files: the two agents run concurrently).
+After both finish, save their results to `.node-dev/tests.md` and `.node-dev/review.md` (separate files: the two agents run concurrently).
 
 ### Step 5c: Verification (after 5a and 5b finish)
 
@@ -649,11 +649,11 @@ Run the gates yourself on the current tree; do not delegate and do not infer res
 - Tests with coverage: the project's test script (e.g. `npm test -- --coverage`); record passed/failed/total and coverage of the new code (informational, not a gate).
 - Security: `npm audit --omit=dev` (record findings; do not auto-upgrade).
 
-Save the commands, pass/fail, test counts, coverage % and findings to `.node-dev/05c-verification.md`.
+Save the commands, pass/fail, test counts, coverage % and findings to `.node-dev/verification.md`.
 
 ### Consolidate
 
-Write `.node-dev/05-quality.md` from the three files:
+Write `.node-dev/quality.md` from the three files:
 
 ```markdown
 # Quality Report: $FEATURE
@@ -668,7 +668,7 @@ Write `.node-dev/05-quality.md` from the three files:
 
 If there are Critical or High review findings, or failed gates (build, type-check, lint, tests; coverage is informational, not a gate):
 1. Fix them (directly, or with a focused `node:typescript-developer (or node:javascript-developer)` agent).
-2. Update `.node-dev/04-implementation.md` with any additional files changed.
+2. Update `.node-dev/implementation.md` with any additional files changed.
 3. Re-run verification (5c) and re-review only the changed files.
 4. Increment `fix_rounds` in `state.json`.
 
@@ -683,7 +683,7 @@ Update `state.json`: set `current_step` to `"checkpoint-3"`, add step 5 to `comp
 You MUST stop here. Ask via `AskUserQuestion`:
 
 ```
-Testing and code review complete. Review .node-dev/05-quality.md for full details.
+Testing and code review complete. Review .node-dev/quality.md for full details.
 
 Build/type-check: [PASS/FAIL/not configured] | Lint: [PASS/FAIL/not configured]
 Tests: [passed]/[total] | Coverage (new code): [%]
@@ -709,7 +709,7 @@ Do NOT proceed to Phase 6 until the user selects option 1.
 
 Read all `.node-dev/*.md` files and write:
 
-**Output file:** `.node-dev/06-summary.md`
+**Output file:** `.node-dev/summary.md`
 
 ```markdown
 # Feature Delivery Summary: $FEATURE
@@ -720,7 +720,7 @@ Read all `.node-dev/*.md` files and write:
 
 ## Files Created
 
-[Complete list from 04-implementation.md + 05-quality.md test files]
+[Complete list from implementation.md + quality.md test files]
 
 ## Files Modified
 
@@ -769,7 +769,7 @@ Feature implementation is complete. Here's what was built:
 Please:
 1. Review the code in the files listed above
 2. Run the test suite: [insert the project's test command, e.g., `npm test`]
-3. Perform manual verification using the steps in .node-dev/06-summary.md
+3. Perform manual verification using the steps in .node-dev/summary.md
 
 When you're ready:
 1. Approve — commit the changes
@@ -819,7 +819,7 @@ Would you like to open a Pull Request?
 If the user says yes, create the PR using `gh pr create`:
 
 - **Title**: `feat(<module>): [feature name]` (short, under 70 characters)
-- **Body**: Include What Was Built, API Surface, files changed, how to test manually, and Points of Attention from `.node-dev/06-summary.md`
+- **Body**: Include What Was Built, API Surface, files changed, how to test manually, and Points of Attention from `.node-dev/summary.md`
 
 Return the PR URL to the user.
 
@@ -845,15 +845,15 @@ Create the destination directory and move all generated files:
 ```bash
 DATE=$(date +%Y-%m-%d)
 mkdir -p .specs/features/$DATE-$FEATURE_SLUG/artifacts/node
-mv .node-dev/01-requirements.md      .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
-mv .node-dev/02-codebase-analysis.md .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
-mv .node-dev/03-architecture.md      .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
-mv .node-dev/04-implementation.md    .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
-mv .node-dev/05-quality.md           .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
-mv .node-dev/05a-tests.md           .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
-mv .node-dev/05b-review.md           .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
-mv .node-dev/05c-verification.md           .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
-mv .node-dev/06-summary.md           .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
+mv .node-dev/requirements.md      .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
+mv .node-dev/codebase-analysis.md .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
+mv .node-dev/architecture.md      .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
+mv .node-dev/implementation.md    .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
+mv .node-dev/quality.md           .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
+mv .node-dev/tests.md           .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
+mv .node-dev/review.md           .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
+mv .node-dev/verification.md           .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
+mv .node-dev/summary.md           .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
 mv .node-dev/state.json              .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/
 ```
 
@@ -869,13 +869,13 @@ Present the final message:
 Node.js backend feature development complete: $FEATURE
 
 Artifacts saved to .specs/features/$DATE-$FEATURE_SLUG/artifacts/node/:
-- 01-requirements.md      — Requirements
-- 02-codebase-analysis.md — Codebase exploration
-- 03-architecture.md      — Backend architecture design
-- 04-implementation.md    — Implementation summary
-- 05-quality.md           — Tests & code review
-- 05a-tests.md, 05b-review.md, 05c-verification.md — Quality detail
-- 06-summary.md           — Final delivery summary
+- requirements.md      — Requirements
+- codebase-analysis.md — Codebase exploration
+- architecture.md      — Backend architecture design
+- implementation.md    — Implementation summary
+- quality.md           — Tests & code review
+- tests.md, review.md, verification.md — Quality detail
+- summary.md           — Final delivery summary
 
 Next steps (if any):
 [List any deferred items from points of attention]

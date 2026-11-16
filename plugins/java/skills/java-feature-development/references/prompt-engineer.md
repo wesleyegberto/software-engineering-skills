@@ -11,9 +11,9 @@ Agent:
     approved architecture and the existing codebase patterns.
 
     ## Read first
-    - .java-dev/01-requirements.md
-    - .java-dev/02-codebase-analysis.md  (starts with the project baseline: Boot/Java versions, stack)
-    - .java-dev/03-architecture.md
+    - .java-dev/requirements.md
+    - .java-dev/codebase-analysis.md  (starts with the project baseline: Boot/Java versions, stack)
+    - .java-dev/architecture.md
 
     ## Implementation instructions
 

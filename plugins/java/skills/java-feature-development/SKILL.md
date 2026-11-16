@@ -67,11 +67,11 @@ use skill `programming-skills:terminal-monitor` — handles detection (tmux / iT
 
 | Step | `mode` | `label` | `pane-name` | `output-file` |
 |------|--------|---------|------------|---------------|
-| 2 – Code Explorer | `subagent` | `🔍 Code Explorer` | `🔍 explorer` | `.java-dev/02-codebase-analysis.md` |
-| 3 – Backend Architect | `subagent` | `🏗️ Backend Architect` | `🏗️ architect` | `.java-dev/03-architecture.md` |
-| 4 – Spring Boot Engineer | `subagent` | `☕ Spring Boot Engineer` | `☕ engineer` | `.java-dev/04-implementation.md` |
-| 5a – Test Automator | `subagent` | `🧪 Test Automator` | `🧪 tests` | `.java-dev/05a-tests.md` |
-| 5b – Code Reviewer | `subagent` | `🔎 Code Reviewer` | `🔎 reviewer` | `.java-dev/05b-review.md` |
+| 2 – Code Explorer | `subagent` | `🔍 Code Explorer` | `🔍 explorer` | `.java-dev/codebase-analysis.md` |
+| 3 – Backend Architect | `subagent` | `🏗️ Backend Architect` | `🏗️ architect` | `.java-dev/architecture.md` |
+| 4 – Spring Boot Engineer | `subagent` | `☕ Spring Boot Engineer` | `☕ engineer` | `.java-dev/implementation.md` |
+| 5a – Test Automator | `subagent` | `🧪 Test Automator` | `🧪 tests` | `.java-dev/tests.md` |
+| 5b – Code Reviewer | `subagent` | `🔎 Code Reviewer` | `🔎 reviewer` | `.java-dev/review.md` |
 
 ---
 
@@ -80,9 +80,9 @@ use skill `programming-skills:terminal-monitor` — handles detection (tmux / iT
 If the prompt that invoked this skill contains a section named **"Pre-supplied context (workflow mode)"** (sent by `/workflow-implement`), the requirements, codebase analysis and architecture were already produced and approved by the workflow plugin (`spec.md`, `codebase-analysis.md`, `plan.md` and, for large features, `architecture.md`). In that case this section **overrides** the rules below that forbid skipping steps:
 
 1. Do **not** interview the user, and skip Phases 1 to 3 and PHASE CHECKPOINT 1.
-2. Read the files listed in the prompt. Do not copy them: write one-line pointers to them in the `.java-dev/` phase files that later steps expect (`01-requirements.md`, `02-codebase-analysis.md`, `03-architecture.md`), and set `state.json` to the implementation step.
+2. Read the files listed in the prompt. Do not copy them: write one-line pointers to them in the `.java-dev/` phase files that later steps expect (`requirements.md`, `codebase-analysis.md`, `architecture.md`), and set `state.json` to the implementation step.
 3. Where an agent prompt says to read a `.java-dev/` phase file, tell the agent to read the **supplied file** instead (requirements: `spec.md` and the story in `plan.md`; codebase analysis: `codebase-analysis.md`; architecture: `architecture.md`, or the "Architectural Decisions" section of `plan.md` when there is no `architecture.md`).
-4. Continue at **Phase 4** (implementation), then run the quality phase (tests, verification, review, bounded fix loop) as written. In workflow mode you run unattended inside a subagent: do **not** call `AskUserQuestion`, so PHASE CHECKPOINTS 2 and 3 are not stops (write their summaries into the phase files and your final report instead), and do **not** commit, push or open a PR: in Phase 6, write `06-summary.md` and move the artifacts only, skipping the approval, commit and PR sub-steps. If you cannot spawn subagents, run each quality step inline, in the same order and with the same instructions.
+4. Continue at **Phase 4** (implementation), then run the quality phase (tests, verification, review, bounded fix loop) as written. In workflow mode you run unattended inside a subagent: do **not** call `AskUserQuestion`, so PHASE CHECKPOINTS 2 and 3 are not stops (write their summaries into the phase files and your final report instead), and do **not** commit, push or open a PR: in Phase 6, write `summary.md` and move the artifacts only, skipping the approval, commit and PR sub-steps. If you cannot spawn subagents, run each quality step inline, in the same order and with the same instructions.
 5. If a required file is missing or contradicts the story, stop and ask instead of guessing.
 
 When no such section is present, ignore this one and follow the full flow.
@@ -154,8 +154,8 @@ Gather requirements with `AskUserQuestion`, ONE question at a time, in this orde
 6. **Non-functional requirements**: latency, throughput, security rules, multi-tenancy, audit, transaction boundaries.
 7. **Out of scope**: what is explicitly excluded.
 
-Write `.java-dev/01-requirements.md` using the skeleton in `references/templates.md`.
-Update `state.json`: `current_step` = 2, add `"01-requirements.md"` to `files_created`.
+Write `.java-dev/requirements.md` using the skeleton in `references/templates.md`.
+Update `state.json`: `current_step` = 2, add `"requirements.md"` to `files_created`.
 
 ---
 
@@ -163,7 +163,7 @@ Update `state.json`: `current_step` = 2, add `"01-requirements.md"` to `files_cr
 
 Open the Code Explorer pane (`terminal-monitor`), then launch the agent with the prompt in `references/prompt-explorer.md`.
 
-Save the output to `.java-dev/02-codebase-analysis.md`. Its first section is the project **baseline** (Boot/Java versions, build tool, web stack, persistence); later steps rely on it.
+Save the output to `.java-dev/codebase-analysis.md`. Its first section is the project **baseline** (Boot/Java versions, build tool, web stack, persistence); later steps rely on it.
 
 Update `state.json`: `current_step` = 3, add step 2 to `completed_steps`.
 
@@ -173,7 +173,7 @@ Update `state.json`: `current_step` = 3, add step 2 to `completed_steps`.
 
 Open the Backend Architect pane, then launch the agent with the prompt in `references/prompt-architect.md`.
 
-Save the output to `.java-dev/03-architecture.md`.
+Save the output to `.java-dev/architecture.md`.
 Update `state.json`: `current_step` = `"checkpoint-1"`, add step 3 to `completed_steps`.
 
 ---
@@ -183,7 +183,7 @@ Update `state.json`: `current_step` = `"checkpoint-1"`, add step 3 to `completed
 Stop and ask via `AskUserQuestion`:
 
 ```
-Architecture design complete. Review .java-dev/03-architecture.md for full details.
+Architecture design complete. Review .java-dev/architecture.md for full details.
 
 Baseline: [Boot/Java versions, stack]
 Components: [controller/service/repository names]
@@ -196,7 +196,7 @@ Security: [auth requirements summary]
 3. Pause — save progress and stop here
 ```
 
-Proceed only on option 1. On option 2, revise `03-architecture.md` and re-checkpoint. On option 3, set `status` to `"paused"` and stop.
+Proceed only on option 1. On option 2, revise `architecture.md` and re-checkpoint. On option 3, set `status` to `"paused"` and stop.
 
 ---
 
@@ -204,7 +204,7 @@ Proceed only on option 1. On option 2, revise `03-architecture.md` and re-checkp
 
 Open the Spring Boot Engineer pane, then launch the agent with the prompt in `references/prompt-engineer.md`.
 
-Save the agent's summary to `.java-dev/04-implementation.md` (skeleton in `references/templates.md`).
+Save the agent's summary to `.java-dev/implementation.md` (skeleton in `references/templates.md`).
 Update `state.json`: `current_step` = `"checkpoint-2"`, add step 4 to `completed_steps`.
 
 ---
@@ -214,7 +214,7 @@ Update `state.json`: `current_step` = `"checkpoint-2"`, add step 4 to `completed
 Stop and ask via `AskUserQuestion`:
 
 ```
-Implementation complete. Review .java-dev/04-implementation.md for full details.
+Implementation complete. Review .java-dev/implementation.md for full details.
 
 Files created: [count] | Files modified: [count]
 Key changes: [2-3 bullets]
@@ -236,22 +236,22 @@ Proceed to Phase 5 only on option 1.
 
 Open the Test Automator and Code Reviewer panes, then launch BOTH agents in a single response, with the prompts in `references/prompt-tester.md` and `references/prompt-reviewer.md`.
 
-Save the results to `.java-dev/05a-tests.md` and `.java-dev/05b-review.md` (separate files — the two agents run concurrently).
+Save the results to `.java-dev/tests.md` and `.java-dev/review.md` (separate files — the two agents run concurrently).
 
 ### 5c: verification (after 5a and 5b finish)
 
-Run the `java-spring-boot-verification-loop` skill yourself on the current tree: build, static analysis, tests with coverage, and security scan. Use the `java-tools` skill for the Maven commands. Save the real results (commands, pass/fail, test counts, coverage %, CVE findings) to `.java-dev/05c-verification.md`.
+Run the `java-spring-boot-verification-loop` skill yourself on the current tree: build, static analysis, tests with coverage, and security scan. Use the `java-tools` skill for the Maven commands. Save the real results (commands, pass/fail, test counts, coverage %, CVE findings) to `.java-dev/verification.md`.
 
 ### Consolidate
 
-Write `.java-dev/05-quality.md` from 05a, 05b and 05c (skeleton in `references/templates.md`).
+Write `.java-dev/quality.md` from 05a, 05b and 05c (skeleton in `references/templates.md`).
 
 ### Fix loop (bounded)
 
 If there are Critical or High review findings, or failed verification gates (coverage is informational, not a gate):
 
 1. Fix them (directly, or with a focused `java:java-spring-boot` agent).
-2. Update `.java-dev/04-implementation.md` with any additional files changed.
+2. Update `.java-dev/implementation.md` with any additional files changed.
 3. Re-run verification (5c) and re-review only the changed files.
 4. Increment `fix_rounds` in `state.json`.
 
@@ -266,7 +266,7 @@ Update `state.json`: `current_step` = `"checkpoint-3"`, add step 5 to `completed
 Stop and ask via `AskUserQuestion`:
 
 ```
-Testing, verification and review complete. Review .java-dev/05-quality.md for full details.
+Testing, verification and review complete. Review .java-dev/quality.md for full details.
 
 Build: [PASS/FAIL] | Static analysis: [PASS/FAIL]
 Tests: [passed]/[total] | Coverage (new code): [%]
@@ -288,7 +288,7 @@ Proceed to Phase 6 only on option 1.
 
 ### 6a. Final summary
 
-Read all `.java-dev/*.md` files and write `.java-dev/06-summary.md` (skeleton in `references/templates.md`).
+Read all `.java-dev/*.md` files and write `.java-dev/summary.md` (skeleton in `references/templates.md`).
 
 Present the summary and ask via `AskUserQuestion`:
 
@@ -297,7 +297,7 @@ Feature implementation is complete. Here's what was built:
 
 [Paste "What Was Built", "API Surface" and "Points of Attention" inline]
 
-Please review the code, and manually verify using the steps in .java-dev/06-summary.md.
+Please review the code, and manually verify using the steps in .java-dev/summary.md.
 
 1. Approve — commit the changes
 2. Request changes — tell me what to fix
@@ -305,7 +305,7 @@ Please review the code, and manually verify using the steps in .java-dev/06-summ
 ```
 
 - If they request changes, implement them and return to this checkpoint.
-- **Abort is destructive.** Before touching anything, list the files that would be removed (created files) or restored (modified files), based on `04-implementation.md` and `05a-tests.md`, and ask for explicit confirmation. Discard only those files. Never discard anything else.
+- **Abort is destructive.** Before touching anything, list the files that would be removed (created files) or restored (modified files), based on `implementation.md` and `tests.md`, and ask for explicit confirmation. Discard only those files. Never discard anything else.
 
 ### 6b. Commit
 
@@ -346,7 +346,7 @@ Would you like to open a Pull Request?
 Create the PR with `gh pr create`:
 
 - **Title**: `feat(<domain>): <feature name>` (under 70 characters)
-- **Body**: What Was Built, API Surface, files changed, how to test manually, and Points of Attention from `06-summary.md`. Append the attribution your environment specifies for PRs, if any.
+- **Body**: What Was Built, API Surface, files changed, how to test manually, and Points of Attention from `summary.md`. Append the attribution your environment specifies for PRs, if any.
 
 Return the PR URL.
 
@@ -376,10 +376,10 @@ Present the final message:
 Java Spring Boot feature development complete: $FEATURE
 
 Artifacts saved to .specs/features/$DATE-$FEATURE_SLUG/artifacts/java/:
-- 01-requirements.md, 02-codebase-analysis.md, 03-architecture.md
-- 04-implementation.md
-- 05a-tests.md, 05b-review.md, 05c-verification.md, 05-quality.md
-- 06-summary.md
+- requirements.md, codebase-analysis.md, architecture.md
+- implementation.md
+- tests.md, review.md, verification.md, quality.md
+- summary.md
 
 Next steps (if any):
 [Deferred items from "Points of Attention"]

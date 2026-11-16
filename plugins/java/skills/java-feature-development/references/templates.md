@@ -2,7 +2,7 @@
 
 Short skeletons for the phase files. Fill every section from real content; do not copy placeholder text.
 
-## 01-requirements.md
+## requirements.md
 
 ```markdown
 # Requirements: $FEATURE
@@ -17,7 +17,7 @@ Short skeletons for the phase files. Fill every section from real content; do no
 ## Out of Scope
 ```
 
-## 04-implementation.md
+## implementation.md
 
 ```markdown
 # Implementation Summary: $FEATURE
@@ -34,9 +34,9 @@ Short skeletons for the phase files. Fill every section from real content; do no
 ## Build / Test Commands Run      (command and result)
 ```
 
-## 05-quality.md
+## quality.md
 
-Consolidates `05a-tests.md`, `05b-review.md` and `05c-verification.md`.
+Consolidates `tests.md`, `review.md` and `verification.md`.
 
 ```markdown
 # Quality Report: $FEATURE
@@ -47,7 +47,7 @@ Consolidates `05a-tests.md`, `05b-review.md` and `05c-verification.md`.
 ## Action Items          (Critical and High findings and failed gates that MUST be fixed before delivery)
 ```
 
-## 06-summary.md
+## summary.md
 
 ```markdown
 # Feature Delivery Summary: $FEATURE

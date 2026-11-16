@@ -11,7 +11,7 @@ Agent:
     patterns and identify exactly what needs to change to implement this feature.
 
     ## Read first
-    - .java-dev/01-requirements.md
+    - .java-dev/requirements.md
 
     ## Tooling
     - Use the `java-tools` skill (`ja find usages|callers|impl`, `ja describe`, `ja source`)

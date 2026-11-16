@@ -76,6 +76,6 @@ At the Completion phase (Move artifacts step), move all generated files to:
 where <stack> is the "Artifacts folder" of the stack table and <slug> is this unit's id and title in
 kebab-case (e.g. e1-create-schema, s2-export-orders). Create the directory if needed. Do NOT move to
 docs/features/. Files to move: the phase outputs your skill actually produced
-(e.g. 04-implementation.md, 05-quality.md, 05a-tests.md, 05b-review.md, 05c-verification.md,
-06-summary.md, state.json; frontend stacks number them 03/04/05).
+(e.g. implementation.md, quality.md, tests.md, review.md, verification.md,
+summary.md, state.json).
 ```
