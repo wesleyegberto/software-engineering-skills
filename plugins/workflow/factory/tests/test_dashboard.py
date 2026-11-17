@@ -685,9 +685,9 @@ def test_board_marks_answerable_cards(tmp_path):
 
 
 @pytest.mark.parametrize("item, then_run, expected_args", [
-    ("S1", True, ["--then-run"]),
+    ("S1", True, ["--then-run", "--wait-on-limit"]),
     ("S1", False, []),
-    ("readiness", True, ["--then-run"]),
+    ("readiness", True, ["--then-run", "--wait-on-limit"]),
 ])
 def test_answer_endpoint_saves_the_answers_and_resumes_the_agent(tmp_path, action_server, item,
                                                                  then_run, expected_args):

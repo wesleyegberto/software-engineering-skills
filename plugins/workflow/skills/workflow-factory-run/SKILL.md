@@ -72,7 +72,7 @@ Policy changes the user asks for (a model per role, round limits, timeouts, a cu
 
 ## Step 3 — Run
 
-Run `wfactory run <folder>` **in the background** (Bash `run_in_background: true`). It can take from minutes to hours. Do not poll and do not sleep: you are notified when it ends. Never run two `wfactory` commands for the same folder at once.
+Run `wfactory run <folder> --wait-on-limit` **in the background** (Bash `run_in_background: true`). It can take from minutes to hours; with `--wait-on-limit` it also waits through the 5-hour usage limit by itself and goes on. Do not poll and do not sleep: you are notified when it ends. Never run two `wfactory` commands for the same folder at once.
 
 When it ends, read its output. It ends with the status table, the details of anything that needs attention, and a line `result: <complete|gate|attention> — <reason>`. Act on the exit code, then run it again when the table below says so:
 
@@ -81,7 +81,7 @@ When it ends, read its output. It ends with the status table, the details of any
 | 0 | complete | Go to Step 4 |
 | 4 | gate | Handle the gate (below), then run again |
 | 1 | attention | Handle what needs attention (below), then run again |
-| 5 | rate_limit | The account's usage limit (5-hour or weekly) was reached. Tell the user the reset time from the message and end the turn: nothing was lost and no attempt was counted. Do not retry before that time. When the session continues after the limit resets (Claude Code resumes it on its own, saying the usage limit has reset), run `wfactory run` again in the background without asking: it picks up where it stopped |
+| 5 | rate_limit | The usage limit resets later than the run is willing to wait (`--max-wait`, 6 hours by default), usually the weekly limit. Tell the user the reset time from the message and end the turn: nothing was lost and no attempt was counted. Do not retry before that time. When the session continues after the limit resets (Claude Code resumes it on its own, saying the usage limit has reset), run `wfactory run <folder> --wait-on-limit` again in the background without asking: it picks up where it stopped |
 | 2 | error | Report the message and stop |
 
 ### Gates (exit code 4)

@@ -17,7 +17,8 @@ from typing import Any
 from . import engine, plan, prompts, stacks, state, tester, worktree
 from .engine import RunFn, UnitError
 from .models import Factory, Handoff, Node, NodeStatus, Readiness, Stage
-from .runner import AgentError, build_options, run_agent
+from . import agents
+from .agents import AgentError, AgentRequest
 
 APPROVABLE = ("readiness", "prd", "plan", "pr")
 # (worktree, base, branch, title, body) -> PR URL
@@ -28,8 +29,9 @@ COMPLETE, ATTENTION, GATE, RATE_LIMIT = 0, 1, 4, 5
 
 @dataclass
 class Outcome:
-    code: int  # COMPLETE | ATTENTION | GATE
+    code: int  # COMPLETE | ATTENTION | GATE | RATE_LIMIT
     reason: str
+    resets_at: int | None = None  # RATE_LIMIT: epoch when the usage limit resets, if known
 
 
 # --- stages ---------------------------------------------------------------
@@ -55,7 +57,7 @@ def _stage(factory: Factory, name: str) -> Stage:
 
 
 def _outside(repo: Path, folder: Path) -> set[str]:
-    """Paths changed in the project outside the feature folder (and .claude/)."""
+    """Paths changed in the project outside the feature folder (and .claude/, .wfactory/)."""
     if not worktree.toplevel(repo):
         return set()
     try:
@@ -65,7 +67,7 @@ def _outside(repo: Path, folder: Path) -> set[str]:
     out = set()
     for path in worktree.dirty(repo):
         path = path.strip('"').rstrip("/")
-        if path.startswith(".claude"):
+        if path.startswith((".claude", ".wfactory")):  # agent settings and factory worktrees
             continue
         if rel and (rel.startswith(path) or path.startswith(rel)):
             continue
@@ -104,7 +106,7 @@ def _evaluate(name: str, folder: Path, repo: Path, output: Any,
     return NodeStatus.DONE, None, [], h.notes, None
 
 
-def run_stage(folder: Path, name: str, *, repo: Path | None = None, run: RunFn = run_agent,
+def run_stage(folder: Path, name: str, *, repo: Path | None = None, run: RunFn = agents.run,
               answers: str | None = None) -> Stage:
     """Runs (or resumes, with `answers`) a stage before the plan."""
     folder = folder.resolve()
@@ -160,13 +162,14 @@ def run_stage(folder: Path, name: str, *, repo: Path | None = None, run: RunFn =
                 factory.nodes = result["nodes"]
         return st
 
+    start = worktree.head(repo) if worktree.has_commits(repo) else None
     try:
         prompt = (prompts.stage_answer_prompt(name, answers) if answers is not None
                   else prompts.stage_prompt(name, folder, previous))
-        options = build_options(role="analyst" if readiness else "planner", cwd=repo,
-                                policy=policy, stack=stacks.detect(repo), add_dirs=[folder],
-                                resume=session if answers is not None else None, schema=schema)
-        res = asyncio.run(run(prompt, options, trace_path=trace,
+        request = AgentRequest(role="analyst" if readiness else "planner", cwd=repo,
+                               policy=policy, stack=stacks.detect(repo), add_dirs=(folder,),
+                               resume=session if answers is not None else None, schema=schema)
+        res = asyncio.run(run(prompt, request, trace_path=trace,
                               timeout_s=policy.timeout_s_per_unit, schema=schema))
         result["cost"], result["session"] = res.cost_usd, res.session_id or session
         (result["status"], result["error"], result["questions"], result["notes"],
@@ -184,7 +187,16 @@ def run_stage(folder: Path, name: str, *, repo: Path | None = None, run: RunFn =
         result["error"] = f"{type(exc).__name__}: {exc}"
         save()
         raise
+    # The stage agent must not commit either: its commits on the feature branch are folded back
+    # (after save(), which rewrites the stage warnings), and the factory commits the documents
+    # itself (sync_docs below).
+    undone = worktree.unwind(repo, start) if start else 0
     st = save()
+    if undone:
+        with state.transaction(folder) as factory:
+            factory.stage(name).warnings.append(
+                f"the agent made {undone} commit(s); the orchestrator undid them")
+            st = factory.stage(name)
     if st.status is NodeStatus.DONE:
         warning = sync_docs(folder, repo, state.load(folder), f"docs({folder.name}): {name}")
         if warning:
@@ -236,11 +248,12 @@ RUN_STATE = ("factory.json", ".factory.*", "*.tmp", "implementation-status.md",
              "artifacts/**/*.jsonl", "artifacts/**/*.log", "artifacts/answers/")
 
 
-def exclude_run_state(folder: Path, repo: Path) -> None:
-    """Keeps the feature's run state out of git, in the local .git/info/exclude."""
+def exclude_run_state(folder: Path, repo: Path, worktrees_dir: str = ".wfactory/worktrees") -> None:
+    """Keeps the feature's run state and the factory worktrees out of git (.git/info/exclude)."""
     rel = folder.resolve().relative_to(repo.resolve()).as_posix()
     worktree.exclude(repo, f"wfactory run state: {rel}", [f"/{rel}/{p}" for p in RUN_STATE])
-    worktree.exclude(repo, "wfactory worktrees", ["/.claude/worktrees/factory-*/"])
+    worktree.exclude(repo, "wfactory worktrees",
+                     sorted({f"/{worktrees_dir.strip('/')}/factory-*/", "/.claude/worktrees/factory-*/"}))
 
 
 def sync_docs(folder: Path, repo: Path, factory: Factory, message: str) -> str | None:
@@ -361,7 +374,8 @@ def integrate_done(folder: Path, repo: Path) -> str | None:
     sources = ([factory.feature_branch] if factory.feature_branch else []) + [n.branch for n in fresh]
     try:
         path, branch = worktree.ensure(repo, factory.feature, "integration", sources,
-                                       base=factory.feature_branch)
+                                       base=factory.feature_branch,
+                                       root=factory.policy.worktrees_dir)
     except (worktree.WorktreeError, OSError) as exc:
         with state.transaction(folder) as f:
             f.integration.status, f.integration.error = NodeStatus.FAILED, str(exc)
@@ -404,7 +418,8 @@ def integrate(folder: Path, repo: Path) -> None:
     try:
         sources = ([factory.feature_branch] if factory.feature_branch else []) + branches
         path, branch = worktree.ensure(repo, factory.feature, "integration", sources,
-                                       base=factory.feature_branch)
+                                       base=factory.feature_branch,
+                                       root=factory.policy.worktrees_dir)
         current = _tested_key(path, factory)
         if current != factory.integration.tested_head:  # else: nothing new since the last green run
             tests, failing = _suite(folder, path, factory)
@@ -574,10 +589,11 @@ def clean(folder: Path, *, repo: Path | None = None, apply: bool = False,
 
 # --- scheduler ------------------------------------------------------------
 
-def _run_units(folder: Path, repo: Path, run: RunFn, ids: list[str]) -> tuple[str | None, bool]:
+def _run_units(folder: Path, repo: Path, run: RunFn,
+               ids: list[str]) -> tuple[str | None, engine.RateLimited | None]:
     """Runs a batch of units (in parallel when there is more than one).
 
-    Returns (error, usage limit reached).
+    Returns (error, the usage limit error when the account hit it).
     """
     def one(node_id: str) -> UnitError | None:
         try:
@@ -593,15 +609,15 @@ def _run_units(folder: Path, repo: Path, run: RunFn, ids: list[str]) -> tuple[st
             errors = [e for e in pool.map(one, ids) if e]
     limited = [e for e in errors if isinstance(e, engine.RateLimited)]
     if limited:  # one message is enough: every unit hit the same limit
-        return str(limited[0]), True
-    return "; ".join(str(e) for e in errors) or None, False
+        return str(limited[0]), limited[0]
+    return "; ".join(str(e) for e in errors) or None, None
 
 
 def _describe(nodes: list[Node]) -> str:
     return ", ".join(f"{n.id} ({n.status.value})" for n in nodes)
 
 
-def advance(folder: Path, *, repo: Path | None = None, run: RunFn = run_agent,
+def advance(folder: Path, *, repo: Path | None = None, run: RunFn = agents.run,
             parallel: int | None = None, gh: GhFn = gh_create) -> Outcome:
     """Takes the feature forward: stages, units, integration and PR, honouring the gates."""
     folder = folder.resolve()
@@ -632,7 +648,7 @@ def advance(folder: Path, *, repo: Path | None = None, run: RunFn = run_agent,
         try:
             run_stage(folder, st.name, repo=repo, run=run)
         except engine.RateLimited as exc:
-            return Outcome(RATE_LIMIT, f"{exc}. Run `wfactory run` again after that")
+            return Outcome(RATE_LIMIT, f"{exc}. Run `wfactory run` again after that", exc.resets_at)
 
     # 2. Units
     factory = state.load(folder)
@@ -661,7 +677,7 @@ def advance(folder: Path, *, repo: Path | None = None, run: RunFn = run_agent,
             return Outcome(ATTENTION, problem)
         if limited:
             return Outcome(RATE_LIMIT, f"{error}. Nothing was lost or counted as an attempt; "
-                                       "run `wfactory run` again after that")
+                                       "run `wfactory run` again after that", limited.resets_at)
         if error:
             return Outcome(ATTENTION, error)
         factory = state.load(folder)

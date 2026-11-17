@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -13,9 +12,10 @@ from pydantic import BaseModel
 
 from . import plan, prompts, state, tester, worktree
 from .models import Factory, Handoff, Node, NodeStatus, Review, TestRun
-from .runner import AgentError, AgentResult, build_options, run_agent
+from . import agents
+from .agents import AgentError, AgentRequest
 
-RunFn = Callable[..., Coroutine[Any, Any, AgentResult]]
+RunFn = agents.RunFn
 _RUNNABLE = (NodeStatus.PENDING, NodeStatus.FAILED, NodeStatus.BLOCKED)
 _BY_HANDOFF = {"done": NodeStatus.DONE, "needs_human": NodeStatus.NEEDS_HUMAN,
                "blocked": NodeStatus.BLOCKED}
@@ -173,21 +173,32 @@ async def _pipeline(run: RunFn, prog: _Progress, *, factory: Factory, node: Node
     """
     policy = factory.policy
     command = policy.test_command(node.stack)
+    base = worktree.head(cwd) if prog.branch else None  # what the unit starts from
+
+    def guard() -> None:
+        """The agent must not commit (not every CLI can forbid it): fold its commits back."""
+        if base and (undone := worktree.unwind(cwd, base)):
+            note = (f"the agent made {undone} commit(s); the orchestrator undid them and kept the "
+                    "changes for its own commit")
+            if note not in prog.warnings:
+                prog.warnings.append(note)
 
     async def call(role: str, text: str, session: str | None, schema: type[BaseModel],
                    trace: str) -> Any:
-        options = build_options(role=role, cwd=cwd, policy=policy, stack=node.stack,
-                                add_dirs=[folder], resume=session, schema=schema)
+        request = AgentRequest(role=role, cwd=cwd, policy=policy, stack=node.stack,
+                               add_dirs=(folder,), resume=session, schema=schema)
         try:
-            res = await run(text, options, trace_path=art / trace,
+            res = await run(text, request, trace_path=art / trace,
                             timeout_s=policy.timeout_s_per_unit, schema=schema)
         except AgentError as exc:
+            guard()
             prog.cost += exc.cost_usd
             prog.denials += [d for d in exc.permission_denials if d not in prog.denials]
             if role == "implementer":
                 prog.session = exc.session_id or prog.session
             raise AgentError(f"{role}: {exc}", rate_limited=exc.rate_limited,
                              resets_at=exc.resets_at) from exc
+        guard()
         prog.cost += res.cost_usd
         prog.denials += [d for d in res.permission_denials if d not in prog.denials]
         if role == "implementer":
@@ -256,7 +267,8 @@ def _execute(folder: Path, node_id: str, *, repo: Path | None, run: RunFn,
                     prog.warnings.append(f"the previous attempt was not saved: {exc}")
             deps = [b for d in node.depends_on if (b := factory.node(d).branch)]
             cwd, prog.branch = worktree.ensure(repo, factory.feature, node.slug, deps,
-                                               base=_unit_base(repo, factory))
+                                               base=_unit_base(repo, factory),
+                                               root=factory.policy.worktrees_dir)
             prog.worktree = cwd
         block = plan.unit_blocks((folder / "plan.md").read_text()).get(node.id)
         if block is None:
@@ -295,12 +307,12 @@ def _execute(folder: Path, node_id: str, *, repo: Path | None, run: RunFn,
 
 
 def run_unit(folder: Path, node_id: str, *, repo: Path | None = None,
-             run: RunFn = run_agent) -> Node:
+             run: RunFn = agents.run) -> Node:
     return _execute(folder, node_id, repo=repo, run=run, answers=None)
 
 
 def answer_unit(folder: Path, node_id: str, answers: str, *, repo: Path | None = None,
-                run: RunFn = run_agent) -> Node:
+                run: RunFn = agents.run) -> Node:
     return _execute(folder, node_id, repo=repo, run=run, answers=answers)
 
 

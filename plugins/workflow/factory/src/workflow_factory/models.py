@@ -51,6 +51,12 @@ class Policy(BaseModel):
     max_budget_usd_per_unit: float | None = None
     timeout_s_per_unit: int = Field(3600, ge=1)
     worktree: bool = True  # one git worktree per unit
+    # where the worktrees go, relative to the project root; init writes .wfactory/worktrees,
+    # the default keeps the path of factories created before it was configurable
+    worktrees_dir: str = ".claude/worktrees"
+    # agent CLI that runs the roles (see workflow_factory.agents), and per-role overrides
+    agent: str = "claude"
+    agents: dict[str, str] = Field(default_factory=dict)
     context: Literal["lean", "full"] = "lean"  # lean: only the role's plugins
     # role -> model; overrides DEFAULT_MODELS. "inherit" uses the Claude Code default.
     models: dict[str, str] = Field(default_factory=dict)
@@ -81,6 +87,9 @@ class Policy(BaseModel):
 
     def test_command(self, stack: str | None) -> str | None:
         return self.test_commands.get(stack or "") or self.test_commands.get("*")
+
+    def agent_for(self, role: str) -> str:
+        return self.agents.get(role, self.agent)
 
     def model(self, role: str) -> str | None:
         chosen = self.models.get(role) or DEFAULT_MODELS.get(role)

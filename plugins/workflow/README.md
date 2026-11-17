@@ -189,7 +189,9 @@ The tool, not the conversation, orchestrates. It checks that the spec is mature 
 
 **Branches:** the documents are versioned with the code. On the default branch, `wfactory init` creates and checks out `feature/<folder>` and commits the spec, the PRD and the plan there; the units start from it, and the pull request carries documents and code into the default branch. The run state (`factory.json`, traces, logs) stays out of git through `.git/info/exclude`.
 
-**Usage limits:** when the subscription's 5-hour or weekly limit is reached, the factory pauses without losing work or spending an attempt. With the skill, Claude Code waits for the reset and continues the session, and the skill resumes the run on its own; the session must stay open. Details in [`factory/README.md`](factory/README.md#flow-overview).
+**Usage limits:** when the subscription's 5-hour or weekly limit is reached, the factory pauses without losing work or spending an attempt. With `wfactory run --wait-on-limit`, which the skill and the dashboard use, it waits for the reset by itself and goes on (up to `--max-wait`, 6 hours by default). Details in [`factory/README.md`](factory/README.md#flow-overview).
+
+**Agent CLIs:** the factory drives the agents through adapters (`factory/agents/`); Claude Code is the one available today, and the orchestrator itself (permissions as intents, the no-commit guard, skills by path, the trace) is CLI-neutral. See [`factory/README.md`](factory/README.md#agent-clis).
 
 **Output:** `prd.md` and `plan.md` when they were missing, `implementation-status.md`, one commit per unit on `factory/<feature>/<unit>` branches, the `factory/<feature>/integration` branch, the pull request, and `factory.json` and `artifacts/` in the feature folder. Details, flow and policy in [`factory/README.md`](factory/README.md).
 

@@ -1,4 +1,4 @@
-"""Git worktrees of the factory, in .claude/worktrees/ (workflow-implement convention)."""
+"""Git worktrees of the factory, under the policy's `worktrees_dir` (default .wfactory/worktrees)."""
 
 from __future__ import annotations
 
@@ -77,13 +77,13 @@ def merge(path: Path, branches: list[str], into: str) -> None:
 
 
 def ensure(repo: Path, feature: str, slug: str, dep_branches: list[str],
-           base: str | None = None) -> tuple[Path, str]:
+           base: str | None = None, root: str = ".claude/worktrees") -> tuple[Path, str]:
     """Creates (or reuses) the `slug` worktree and merges the dependency branches.
 
     A new branch starts from `base` (the feature branch, which carries the feature documents)
     or, without one, from HEAD.
     """
-    path = repo / ".claude" / "worktrees" / f"factory-{feature}-{slug}"
+    path = repo / root / f"factory-{feature}-{slug}"
     branch = f"factory/{feature}/{slug}"
     with _CREATE:
         if not path.exists():
@@ -111,6 +111,7 @@ def commit(path: Path, message: str, files: list[str] | None = None) -> list[str
     builds and tests (caches, lockfiles) are left out. Without `files`, everything goes in.
     """
     if files:
+        _git(path, "reset", "-q")  # unstage what the agent may have staged: only `files` go in
         root = path.resolve()
         for name in files:
             p = Path(name)
@@ -165,6 +166,15 @@ def exclude(repo: Path, marker: str, patterns: list[str]) -> Path:
 
 def head(path: Path) -> str:
     return _git(path, "rev-parse", "HEAD").stdout.strip()
+
+
+def unwind(path: Path, to: str) -> int:
+    """Undoes the commits made on top of `to`, keeping their changes in the working tree
+    (unstaged). Returns how many commits were undone."""
+    count = int(_git(path, "rev-list", "--count", f"{to}..HEAD").stdout.strip() or 0)
+    if count:
+        _git(path, "reset", "-q", to)
+    return count
 
 
 def tracked_changes(path: Path) -> list[str]:

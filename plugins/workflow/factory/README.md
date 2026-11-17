@@ -46,6 +46,7 @@ The order of the work, the retries, the tests, the merges and the approvals are 
         - [7. Commit](#7-commit)
       - [E. Integration](#e-integration)
       - [F. Pull request](#f-pull-request)
+  - [Agent CLIs](#agent-clis)
   - [Limits](#limits)
   - [Code layout](#code-layout)
   - [Tests](#tests)
@@ -214,12 +215,15 @@ A stage or unit ends in one of four states:
 - The stage or unit goes back to the state it had before the attempt, and the attempt is not counted. The cost already spent and the worktree are kept.
 - `run` stops with `rate_limit` (exit code 5) and the reset time, e.g. `account usage limit reached (five_hour); resets at 04:50`. Retrying before that time would only fail again.
 
-How it resumes depends on how the run was started:
+How it resumes:
 
 | Started with | Resumes |
 |--------------|---------|
-| `/workflow-factory-run` in Claude Code | On its own. Claude Code waits for the same limit (*continuing automatically at …*) and, once it resets, continues the session; the skill then runs `wfactory run` again, which picks up at the paused unit. The session must stay open and the machine awake: a machine that sleeps resumes when it wakes up |
-| `wfactory run` in a terminal | When you run `wfactory run` again after the reset time. Nothing is lost in between |
+| `wfactory run --wait-on-limit` (also `answer --then-run --wait-on-limit`) | On its own, with any agent CLI. The process waits until the reset time the CLI reported, plus a minute (in 15-minute steps when it reported none), and goes on from the paused unit. It waits at most `--max-wait` hours in total (default 6, enough for the 5-hour limit; a weekly limit usually exceeds it and the run stops with `rate_limit`). The heartbeat keeps running, so the dashboard shows the run as alive. The dashboard's *Resume run* and *Send answers* use it |
+| `/workflow-factory-run` in Claude Code | On its own: the skill starts `wfactory run --wait-on-limit` |
+| `wfactory run` in a terminal, without the option | When you run `wfactory run` again after the reset time. Nothing is lost in between |
+
+The machine must stay awake while waiting: a machine that sleeps resumes when it wakes up.
 
 The gates and each step, with what it takes in and leaves behind, are detailed in [Flow in detail](#flow-in-detail).
 
@@ -327,7 +331,7 @@ Removing a worktree discards uncommitted files (caches, lockfiles and anything u
 | Command | Purpose |
 |---------|---------|
 | `wfactory init <folder>` | Create `factory.json` from what the folder has |
-| `wfactory run <folder>` | Take the feature as far as possible (`--parallel N` overrides the policy) |
+| `wfactory run <folder>` | Take the feature as far as possible (`--parallel N` overrides the policy; `--wait-on-limit` waits through usage limits, up to `--max-wait` hours) |
 | `wfactory status <folder>` | Show stages, units, gates and integration |
 | `wfactory approve <folder> <gate>` | Approve `prd`, `plan` or `pr`; `readiness` vouches for the spec |
 | `wfactory answer <folder> <id> "<text>"` | Answer a unit or stage in `needs_human` and resume it (`--file <path>` reads the answers from a file; `--then-run` then takes the feature forward as `run` does) |
@@ -347,6 +351,7 @@ Removing a worktree discards uncommitted files (caches, lockfiles and anything u
 | `--autonomy full\|gated\|supervised` | Which gates apply (default `gated`) |
 | `--parallel <n>` | Units running at the same time (default 1) |
 | `--implementer skill\|internal` | `skill` (default): uses stack's `*-feature-development` skill; `internal`: uses built-in stack profiles (`profiles.py`) |
+| `--agent <cli>` | Agent CLI that runs the roles (default `claude`; see [Agent CLIs](#agent-clis)). `init` warns when its binary is missing |
 | `--no-pr` | Do not publish the branch or open the pull request |
 | `--model <role>=<model>` | Model for a role (`analyst`, `planner`, `implementer`, `reviewer` or `all`); repeatable |
 | `--test-command "<cmd>"` | Use this command for every stack instead of the detected one |
@@ -409,6 +414,9 @@ Edit the `policy` object in `factory.json` to change these.
 | `implementer` | `skill` | `skill`: follows stack's `*-feature-development` skill; `internal`: uses built-in stack profiles (`profiles.py`) |
 | `worktree` | true | One git worktree per unit |
 | `context` | `lean` | Which plugins the agents load |
+| `agent` | `claude` | Agent CLI that runs the roles |
+| `agents` | none | Agent CLI per role, overriding `agent` (e.g. `{"reviewer": "claude"}`) |
+| `worktrees_dir` | `.wfactory/worktrees` | Where the worktrees go, relative to the project root (factories created before this setting keep `.claude/worktrees`) |
 | `models` | see below | Model per role; overrides the defaults. `"inherit"` uses the user's Claude Code default |
 
 ### Implementer mode (`skill` vs `internal`)
@@ -451,8 +459,8 @@ The cost shown by `wfactory status` is the nominal API price reported by Claude 
     ├── integration/test-output.log  suite runs on the integration branch
     └── dashboard-run.log            output of runs started from the dashboard
 
-.claude/worktrees/factory-<folder>-<slug>/         working directory of a unit
-.claude/worktrees/factory-<folder>-integration/    working directory of the integration
+.wfactory/worktrees/factory-<folder>-<slug>/       working directory of a unit
+.wfactory/worktrees/factory-<folder>-integration/  working directory of the integration
 
 ~/.local/state/wfactory/registry.json             features known to the dashboard
 .git/info/exclude                                  run state and factory worktrees, kept out of git
@@ -647,9 +655,29 @@ Runs after integration, when the policy allows it (`open_pr`), the project has a
 
 Without an `origin` remote, or with `--no-pr`, the run ends at the integration branch.
 
+## Agent CLIs
+
+The orchestrator does not depend on a particular agent CLI: it builds a neutral request (role, working directory, output schema, session to resume) and an adapter in `agents/` runs it.
+
+| What | How it stays CLI-neutral |
+|------|--------------------------|
+| Permissions | Each role has an access intent (`edit_and_shell`, `read_only`, `docs_only`, `docs_and_git_read`); the adapter maps it to its CLI's tools, sandbox or rules |
+| "The agent does not commit" | Enforced by the orchestrator, whatever the CLI allows: after every agent run, commits it made on the unit (or on the feature branch, for a stage) are undone with `git reset` and their changes kept for the orchestrator's own commit, with a warning. Files the agent staged are unstaged before the commit, so only the declared files go in |
+| Skills | Prompts say "load the skill `x` with your Skill tool, otherwise read `<path>/SKILL.md`", so a CLI without skills still follows them. Delegation to subagents is optional |
+| Trace | Every adapter writes the same JSON lines (`agents/trace.py`); the dashboard reads them without knowing the CLI |
+| Usage limits | Adapters report the limit and its reset time; `--wait-on-limit` waits in the factory itself |
+
+Available adapters:
+
+| Adapter | CLI | Notes |
+|---------|-----|-------|
+| `claude` | Claude Code, through the Claude Agent SDK | Native JSON-schema output, session resume, cost in USD, usage-limit events with the reset time; lean context (`context: lean`) loads only the role's plugins |
+
+Choose it with `wfactory init --agent <name>`, or per role with `policy.agents`.
+
 ## Limits
 
-- Claude Code only.
+- One agent adapter for now: Claude Code (see [Agent CLIs](#agent-clis)).
 - No sandbox: the implementer runs shell commands with the user's permissions. It is told to stay in its worktree, and commit, publish, `gh` and `sudo` are denied.
 - The integration step has no agent: a merge conflict or a failing suite on the integrated branch is reported for a person to fix.
 - Parallel units share the subscription's usage limit and may be slowed by rate limits.
@@ -667,7 +695,11 @@ Without an `origin` remote, or with `--no-pr`, the run ends at the integration b
 | `prompts.py` | Agent prompts and the pull request body |
 | `worktree.py` | Git worktrees, merges, commits, publishing |
 | `tester.py` | Test command detection and suite run |
-| `runner.py` | Agent SDK layer: permission profiles, trace, output repair, timeout |
+| `agents/base.py` | What every CLI shares: `AgentRequest`, `AgentResult`, `AgentError`, access intents per role |
+| `agents/claude.py` | Claude Code adapter: tools per access intent, options, trace, output repair, usage limits, timeout |
+| `agents/trace.py` | Normalized trace lines |
+| `agents/__init__.py` | Adapter registry and `run(prompt, request)` |
+| `runner.py` | Compatibility re-exports of the agent layer |
 | `engine.py` | Lifecycle of one unit, with the test and review loops |
 | `pipeline.py` | Stages, scheduler, gates, integration and pull request |
 | `registry.py` | Global registry of feature folders, `--scan` and `--prune` |

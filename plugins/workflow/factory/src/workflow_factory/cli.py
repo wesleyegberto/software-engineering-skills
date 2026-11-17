@@ -5,11 +5,13 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+import time
+from datetime import datetime
 from contextlib import contextmanager
 from collections.abc import Iterator
 from pathlib import Path
 
-from . import engine, heartbeat, pipeline, plan, profiles, registry, stacks, state, tester, worktree
+from . import agents, engine, heartbeat, pipeline, plan, profiles, registry, stacks, state, tester, worktree
 from .models import DEFAULT_MODELS, Autonomy, Factory, NodeStatus
 from .worktree import WorktreeError
 
@@ -116,11 +118,15 @@ def _init(a: argparse.Namespace) -> int:
     state.validate_dag(factory)
     policy = factory.policy
     policy.worktree = not a.no_worktree
+    policy.worktrees_dir = ".wfactory/worktrees"
     policy.context = a.context
     policy.autonomy = Autonomy(a.autonomy)
     policy.parallel = a.parallel
     policy.open_pr = not a.no_pr
     policy.implementer = a.implementer
+    policy.agent = a.agent
+    for problem in agents.check({policy.agent, *policy.agents.values()}):
+        print(f"warning: {problem}; the agents cannot run until it is fixed", file=sys.stderr)
     for item in a.model or []:
         role, sep, model = item.partition("=")
         if not sep or not model or role not in (*DEFAULT_MODELS, "all"):
@@ -142,7 +148,7 @@ def _init(a: argparse.Namespace) -> int:
         factory.base_branch = worktree.current_branch(repo)
     state.save(folder, factory)
     if factory.feature_branch:
-        pipeline.exclude_run_state(folder, repo)
+        pipeline.exclude_run_state(folder, repo, policy.worktrees_dir)
         warning = pipeline.sync_docs(folder, repo, factory,
                                      f"docs({factory.feature}): add the feature documents")
         if warning:
@@ -192,10 +198,42 @@ def _report(folder: Path, outcome: pipeline.Outcome) -> int:
     return outcome.code
 
 
+UNKNOWN_RESET_WAIT_S = 15 * 60  # the CLI did not say when the limit resets: check again then
+RESET_MARGIN_S = 60
+
+
+def _advance_waiting(folder: Path, *, parallel: int | None, wait: bool,
+                     max_wait_h: float) -> pipeline.Outcome:
+    """`advance`, and with `wait`, sleeps through usage limits and goes on by itself.
+
+    Waits until the reset time the CLI reported (plus a margin), or in steps when it reported
+    none, for at most `max_wait_h` hours in total; then stops with the rate_limit result. The
+    heartbeat keeps running, so the dashboard shows the run as alive.
+    """
+    waited = 0.0
+    while True:
+        outcome = pipeline.advance(folder, parallel=parallel)
+        if outcome.code != pipeline.RATE_LIMIT or not wait:
+            return outcome
+        if outcome.resets_at:
+            pause = max(0.0, outcome.resets_at - time.time()) + RESET_MARGIN_S
+        else:
+            pause = UNKNOWN_RESET_WAIT_S
+        if waited + pause > max_wait_h * 3600:
+            outcome.reason += f" (not waiting: more than --max-wait {max_wait_h:g}h)"
+            return outcome
+        until = datetime.fromtimestamp(time.time() + pause).strftime("%H:%M")
+        print(f"usage limit reached; waiting until {until} to go on (Ctrl+C to stop)",
+              flush=True)
+        time.sleep(pause)
+        waited += pause
+
+
 def _run(a: argparse.Namespace) -> int:
     """Exit: 0 complete; 4 stopped at a gate; 5 usage limit; 1 something needs attention."""
     with _running(a.folder, "run"):
-        outcome = pipeline.advance(a.folder, parallel=a.parallel)
+        outcome = _advance_waiting(a.folder, parallel=a.parallel, wait=a.wait_on_limit,
+                                   max_wait_h=a.max_wait)
     return _report(a.folder, outcome)
 
 
@@ -252,6 +290,14 @@ def _stacks(only: str | None) -> int:
     return 0
 
 
+def _wait_options(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--wait-on-limit", action="store_true",
+                   help="when the usage limit is reached, wait for its reset and go on")
+    p.add_argument("--max-wait", type=float, default=6.0, metavar="HOURS",
+                   help="with --wait-on-limit, the longest total wait (default 6h; a weekly "
+                        "limit usually exceeds it and stops the run)")
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="wfactory", description="Agentic software factory of the workflow plugin")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -278,6 +324,8 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--implementer", choices=["skill", "internal"], default="skill",
                    help="skill: follow the stack's *-feature-development skill; internal: follow the "
                         "stack profile kept by the factory (see `wfactory stacks`)")
+    i.add_argument("--agent", choices=agents.AVAILABLE, default="claude",
+                   help="agent CLI that runs the roles (per role: policy.agents in factory.json)")
     i.add_argument("--no-pr", action="store_true", help="do not push the branch or open a PR")
     i.add_argument("--no-worktree", action="store_true", help="run the units in the repository itself")
     i.add_argument("--context", choices=["lean", "full"], default="lean",
@@ -286,6 +334,7 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--no-tests", action="store_true", help="turn off the orchestrator's test step")
     r = cmd("run", "take the feature forward until it finishes, reaches a gate or needs attention")
     r.add_argument("--parallel", type=int, help="units at the same time (default: policy)")
+    _wait_options(r)
     cmd("status", "show the factory state")
     cmd("next", "list the units ready to run (dependencies done)")
     cmd("approve", "approve a gate", target="gate: prd, plan, pr (or readiness, to vouch for the spec)")
@@ -296,6 +345,7 @@ def main(argv: list[str] | None = None) -> int:
     ans.add_argument("--file", type=Path, help="file with the answers")
     ans.add_argument("--then-run", action="store_true",
                      help="after the agent resumes, take the feature forward as `run` does")
+    _wait_options(ans)
     cmd("reset", "return a unit or stage to pending", target=unit_or_stage)
     c = cmd("clean", "remove the local worktrees and branches of the feature (without --yes, only shows)")
     c.add_argument("--yes", action="store_true", help="apply the removal")
@@ -350,7 +400,8 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     engine.answer_unit(a.folder, a.target, text)
                 if a.then_run:  # same process, same heartbeat: no gap the board could see
-                    outcome = pipeline.advance(a.folder)
+                    outcome = _advance_waiting(a.folder, parallel=None, wait=a.wait_on_limit,
+                                               max_wait_h=a.max_wait)
             if a.then_run:
                 return _report(a.folder, outcome)
         elif a.cmd == "reset":

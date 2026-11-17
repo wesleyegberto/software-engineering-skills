@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import subprocess
@@ -7,7 +8,7 @@ from pathlib import Path
 import pytest
 from claude_agent_sdk import ResultMessage
 
-from workflow_factory import engine, pipeline, plan, profiles, stacks, state, tester, worktree
+from workflow_factory import engine, pipeline, plan, profiles, prompts, stacks, state, tester, worktree
 from workflow_factory.cli import main
 from workflow_factory.models import GateResult
 from workflow_factory.models import (Factory, Finding, Handoff, Node, NodeStatus, Policy,
@@ -246,7 +247,7 @@ def test_done_unit_commits_in_its_own_worktree(project):
     assert node.status is NodeStatus.DONE and node.attempts == 1 and node.cost_usd == pytest.approx(0.6)
     assert node.handoff.criteria_verified == ["migration applies"]
     wt = Path(node.worktree)
-    assert wt.parent == repo / ".claude" / "worktrees" and node.branch.startswith("factory/")
+    assert wt.parent == repo / ".wfactory" / "worktrees" and node.branch.startswith("factory/")
     assert _git(wt, "log", "-1", "--format=%s") == "feat(2026-01-01-export): E1 Create schema"
     assert not (repo / "a.py").exists()  # isolated from the main checkout
     prompt, options, _ = calls[0]
@@ -407,7 +408,7 @@ def test_review_requests_changes_then_approves(project):
     assert [c[2] for c in calls] == ["implementer", "reviewer", "implementer", "reviewer"]
     review_prompt, review_opts, _ = calls[1]
     assert "git diff HEAD" in review_prompt and "migration applies" in review_prompt
-    assert review_opts.resume is None and "Edit" not in review_opts.allowed_tools
+    assert review_opts.resume is None and review_opts.access == "read_only"
     fix_prompt, fix_opts, _ = calls[2]
     assert "null check missing" in fix_prompt and "a.py:3" in fix_prompt
     assert fix_opts.resume == "implementer-sess"  # the fix runs in the same implementer session
@@ -627,7 +628,7 @@ async def test_run_agent_parses_handoff_and_writes_trace(tmp_path):
                                                   permission_denials=[{"tool_name": "WebFetch"}])))
     assert res.handoff.files == ["a.py"] and res.cost_usd == 0.12 and res.session_id == "sess"
     assert res.permission_denials == ["WebFetch"]
-    assert '"type": "ResultMessage"' in trace.read_text()
+    assert '"kind": "result"' in trace.read_text() and '"v": 1' in trace.read_text()
 
 
 async def test_run_agent_repairs_invalid_handoff_once(tmp_path):
@@ -776,7 +777,7 @@ def test_full_autonomy_goes_from_spec_to_integrated_branch(spec_project):
     assert out.code == pipeline.COMPLETE and "no `origin` remote" in out.reason
     assert [c[0] for c in calls] == ["readiness", "prd", "plan"]
     assert "workflow:workflow-create-prd" in calls[1][1] and "workflow:workflow-prd-to-plan" in calls[2][1]
-    assert "Bash" not in calls[0][2].allowed_tools and Path(calls[1][2].cwd) == repo.resolve()
+    assert calls[0][2].access == "docs_only" and Path(calls[1][2].cwd) == repo.resolve()
     f = state.load(folder)
     assert all(s.status is NodeStatus.DONE for s in f.stages)
     assert [n.status for n in f.nodes] == [NodeStatus.DONE] * 3
@@ -1489,7 +1490,7 @@ def test_run_state_is_excluded_locally_on_every_branch(spec_project):
     text = exclude.read_text()
     assert f"/{REL}/factory.json" in text and f"/{REL}/implementation-status.md" in text
     assert f"/{REL}/spec.md" not in text  # the documents are versioned
-    assert "/.claude/worktrees/factory-*/" in text
+    assert "/.wfactory/worktrees/factory-*/" in text and "/.claude/worktrees/factory-*/" in text
     pipeline.exclude_run_state(folder, repo)  # idempotent: the block is replaced
     assert exclude.read_text().count(f"# >>> wfactory run state: {REL}") == 1
     (folder / "implementation-status.md").write_text("report")
@@ -1585,7 +1586,8 @@ def test_integrated_unit_branches_are_removed(project):
     assert _branches(repo) == {"main", "feature/2026-01-01-export", INTEG}
     assert all(n.branch is None and n.worktree is None for n in f.nodes)
     assert f.integration.merged == ["E1", "S1", "S2"]
-    assert not list((repo / ".claude" / "worktrees").glob("factory-2026-01-01-export-e1*"))
+    assert list((repo / ".wfactory" / "worktrees").glob("factory-*"))  # the integration's
+    assert not list((repo / ".wfactory" / "worktrees").glob("factory-2026-01-01-export-e1*"))
 
 
 def test_a_unit_worktree_with_tracked_changes_is_kept(project):
@@ -1758,3 +1760,172 @@ async def test_a_failed_agent_reports_in_english(tmp_path):
 
     with pytest.raises(AgentError, match="the agent failed \\(error_during_execution\\)"):
         await run_agent("x", build_options(role="implementer", cwd=tmp_path), query_fn=failing)
+
+
+# --- phase A: agent adapters --------------------------------------------------
+
+from workflow_factory import agents as agents_pkg  # noqa: E402
+from workflow_factory.agents import trace as agent_trace  # noqa: E402
+from workflow_factory.agents.base import AgentRequest as Req  # noqa: E402
+from workflow_factory.agents.claude import ClaudeAdapter, options_for  # noqa: E402
+
+
+def test_requests_carry_the_role_intent_and_the_configured_agent(tmp_path):
+    policy = Policy(agents={"reviewer": "claude"})
+    req = Req(role="reviewer", cwd=tmp_path, policy=policy, schema=Review)
+    assert (req.access, req.agent, req.model) == ("read_only", "claude", "sonnet")
+    assert Req(role="implementer", cwd=tmp_path).access == "edit_and_shell"
+    assert Req(role="analyst", cwd=tmp_path).access == "docs_only"
+    assert Req(role="planner", cwd=tmp_path).access == "docs_and_git_read"
+    with pytest.raises(ValueError, match="unknown agent: codex"):
+        agents_pkg.adapter("codex")
+
+
+def test_the_claude_adapter_maps_the_request_to_its_options(tmp_path):
+    req = Req(role="reviewer", cwd=tmp_path, schema=Review, resume="s1", add_dirs=(tmp_path,))
+    opts = options_for(req)
+    assert opts.resume == "s1" and opts.add_dirs == [tmp_path]
+    assert "Edit" not in opts.allowed_tools and opts.output_format["schema"] == Review.model_json_schema()
+    assert any("push" in r for r in options_for(Req(role="implementer", cwd=tmp_path)).disallowed_tools)
+
+
+async def test_the_claude_adapter_writes_the_normalized_trace(tmp_path):
+    from claude_agent_sdk import AssistantMessage, TextBlock, ToolUseBlock
+    out = Handoff(status="done").model_dump()
+
+    async def q(*, prompt, options):
+        yield AssistantMessage(content=[TextBlock("reading"), ToolUseBlock("t1", "Read", {"file_path": "a.py"})],
+                               model="sonnet")
+        yield _result(structured_output=out)
+
+    trace_file = tmp_path / "trace.jsonl"
+    res = await ClaudeAdapter(q).run("p", Req(role="implementer", cwd=tmp_path), trace_path=trace_file)
+    assert res.handoff.status == "done"
+    recs = [json.loads(line) for line in trace_file.read_text().splitlines()]
+    assert [r["kind"] for r in recs] == ["assistant", "result"] and all(r["v"] == 1 for r in recs)
+    assert recs[0]["blocks"][1] == {"kind": "tool_use", "tool": "Read", "input": {"file_path": "a.py"}}
+    from workflow_factory import board
+    shown = [board.summarize_trace_line(line) for line in trace_file.read_text().splitlines()]
+    assert shown[0]["blocks"][1]["tool"] == "Read" and "end: success" in shown[1]["blocks"][0]["text"]
+
+
+def test_usage_warnings_are_not_shown_as_the_limit():
+    from workflow_factory import board
+    allowed = agent_trace.line("rate_limit", status="allowed_warning")
+    rejected = agent_trace.line("rate_limit", status="rejected")
+    assert board.summarize_trace_line(allowed) is None
+    assert board.summarize_trace_line(rejected)["blocks"][0]["text"] == "usage limit reached"
+    legacy = json.dumps({"type": "RateLimitEvent", "data": {"rate_limit_info": {"status": "allowed_warning"}}})
+    assert board.summarize_trace_line(legacy) is None
+
+
+def test_commits_made_by_the_agent_are_folded_into_the_unit_commit(project):
+    repo, folder = project
+    with state.transaction(folder) as f:
+        f.policy.max_review_rounds = 0
+
+    async def committing(prompt, request, *, trace_path, timeout_s, schema):
+        cwd = Path(request.cwd)
+        (cwd / "e1.txt").write_text("x")
+        (cwd / "undeclared.txt").write_text("y")
+        _git(cwd, "add", "-A")
+        _git(cwd, "commit", "-q", "-m", "agent commit")  # a CLI that cannot forbid it
+        return AgentResult(Handoff(status="done", files=["e1.txt"]), cost_usd=0.1,
+                           session_id="i", num_turns=1)
+
+    node = engine.run_unit(folder, "E1", run=committing)
+    assert node.status is NodeStatus.DONE
+    assert any("the agent made 1 commit(s)" in w for w in node.warnings)
+    log = _git(repo, "log", "--format=%s", f"feature/2026-01-01-export..{node.branch}").splitlines()
+    assert log == ["feat(2026-01-01-export): E1 Create schema"]  # only the orchestrator's commit
+    files = _git(repo, "show", "--name-only", "--format=", node.branch).split()
+    assert files == ["e1.txt"]  # the undeclared file stayed out, even though the agent staged it
+
+
+def test_a_stage_agent_commit_is_undone(spec_project):
+    repo, folder = spec_project
+    assert main(["init", str(folder), "--no-tests", "--autonomy", "full"]) == 0
+    before = _git(repo, "rev-parse", "HEAD")
+
+    def committing_prd():
+        (folder / "prd.md").write_text("# PRD")
+        _git(repo, "add", "-A", str(folder / "prd.md"))
+        _git(repo, "commit", "-q", "-m", "agent wrote the prd")
+        return Handoff(status="done")
+
+    st = pipeline.run_stage(folder, "readiness", run=_pipeline_agent(_stages(folder)))
+    assert st.status is NodeStatus.DONE
+    st = pipeline.run_stage(folder, "prd", run=_pipeline_agent(_stages(folder, prd=[committing_prd])))
+    assert st.status is NodeStatus.DONE
+    assert any("the agent made 1 commit(s)" in w for w in st.warnings)
+    subjects = _git(repo, "log", "--format=%s", f"{before}..HEAD").splitlines()
+    assert "agent wrote the prd" not in subjects and "docs(2026-01-01-export): prd" in subjects
+
+
+def test_prompts_load_skills_on_any_cli(project):
+    repo, folder = project
+    f = state.load(folder)
+    node = f.node("E1")
+    text = prompts.implement_prompt(folder, f, node, "## Enabler 1", None)
+    assert "Use the Skill tool" not in text
+    path = stacks.skill_path("python:python-feature-development")
+    assert path and path.name == "SKILL.md" and str(path) in text
+    assert stacks.skill_path("nope:missing") is None and stacks.skill_path("no-colon") is None
+    internal = prompts.internal_implement_prompt(folder, f, node, "## Enabler 1", None)
+    assert "Task tool" not in internal and "if you\ncan delegate to subagents" in internal
+    stage = prompts.stage_prompt("prd", folder, None)
+    assert "workflow:workflow-create-prd" in stage and "workflow-create-prd/SKILL.md" in stage
+
+
+def test_new_factories_put_worktrees_under_wfactory_and_old_ones_keep_theirs(project, tmp_path):
+    repo, folder = project
+    assert state.load(folder).policy.worktrees_dir == ".wfactory/worktrees"
+    old = state.load(folder).model_dump(mode="json")
+    del old["policy"]["worktrees_dir"]  # a factory.json written before the setting existed
+    assert Factory.model_validate(old).policy.worktrees_dir == ".claude/worktrees"
+
+
+def _limited(resets_at=None):
+    return pipeline.Outcome(pipeline.RATE_LIMIT, "account usage limit reached", resets_at)
+
+
+def test_wait_on_limit_sleeps_until_the_reset_and_goes_on(project, monkeypatch, capsys):
+    repo, folder = project
+    import workflow_factory.cli as cli_mod
+    outcomes = [_limited(resets_at=10_000 + 600), pipeline.Outcome(pipeline.COMPLETE, "done")]
+    monkeypatch.setattr(pipeline, "advance", lambda f, **kw: outcomes.pop(0))
+    monkeypatch.setattr(cli_mod.time, "time", lambda: 10_000)
+    slept: list = []
+    monkeypatch.setattr(cli_mod.time, "sleep", slept.append)
+    assert main(["run", str(folder), "--wait-on-limit"]) == 0
+    assert slept == [600 + cli_mod.RESET_MARGIN_S]
+    assert "waiting until" in capsys.readouterr().out
+
+
+def test_wait_on_limit_steps_when_the_reset_is_unknown_and_respects_max_wait(project, monkeypatch, capsys):
+    repo, folder = project
+    import workflow_factory.cli as cli_mod
+    monkeypatch.setattr(pipeline, "advance", lambda f, **kw: _limited())
+    slept: list = []
+    monkeypatch.setattr(cli_mod.time, "sleep", slept.append)
+    assert main(["run", str(folder), "--wait-on-limit", "--max-wait", "0.5"]) == pipeline.RATE_LIMIT
+    assert slept == [cli_mod.UNKNOWN_RESET_WAIT_S] * 2  # 2 × 15 min fit in half an hour
+    assert "more than --max-wait 0.5h" in capsys.readouterr().out
+
+
+def test_without_wait_on_limit_the_run_stops(project, monkeypatch):
+    repo, folder = project
+    import workflow_factory.cli as cli_mod
+    monkeypatch.setattr(pipeline, "advance", lambda f, **kw: _limited(resets_at=1))
+    monkeypatch.setattr(cli_mod.time, "sleep", lambda s: pytest.fail("must not wait"))
+    assert main(["run", str(folder)]) == pipeline.RATE_LIMIT
+
+
+def test_init_records_the_agent_and_warns_when_its_cli_is_missing(spec_project, monkeypatch, capsys):
+    repo, folder = spec_project
+    import workflow_factory.agents.claude as claude_mod
+    monkeypatch.setattr(claude_mod.shutil, "which", lambda name: None)
+    assert main(["init", str(folder), "--no-tests", "--agent", "claude"]) == 0
+    captured = capsys.readouterr()
+    assert "`claude` (Claude Code) is not installed" in captured.err
+    assert state.load(folder).policy.agent == "claude" and "Agent: claude" in captured.out

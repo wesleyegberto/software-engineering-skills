@@ -197,7 +197,7 @@ def run_action(key: str, launch=_launch) -> dict[str, Any]:
         raise ActionError(HTTPStatus.CONFLICT,
                           f"a process is already running this feature (pid {info.get('pid')})")
     log = _log(folder)
-    pid = launch(folder, ["run", str(folder)], log)
+    pid = launch(folder, ["run", str(folder), "--wait-on-limit"], log)
     return {"ok": True, "pid": pid, "log": str(log),
             "message": f"wfactory run started (pid {pid}); output in {log}"}
 
@@ -235,7 +235,8 @@ def answer_action(key: str, item: str, text: str, then_run: bool,
     answers = folder / "artifacts" / "answers" / f"{item.lower()}-{stamp}.md"
     answers.parent.mkdir(parents=True, exist_ok=True)
     answers.write_text(text + "\n")
-    args = ["answer", str(folder), item, "--file", str(answers)] + (["--then-run"] if then_run else [])
+    args = (["answer", str(folder), item, "--file", str(answers)]
+            + (["--then-run", "--wait-on-limit"] if then_run else []))
     log = _log(folder)
     pid = launch(folder, args, log)
     what = "the agent resumes" + (" and the run continues" if then_run else "")
