@@ -31,6 +31,6 @@ source: <jira:KEY | file path | pasted | none>
 ## Integrations
 ## UI / UX
 ## Non-Functional Requirements
-## Acceptance Criteria      <!-- verifiable; EARS style works well: "While <precondition>, when <trigger>, the system shall <response>." -->
+## Acceptance Criteria      <!-- one per line, numbered AC-1, AC-2, ...; verifiable; EARS style: "AC-1: While <precondition>, when <trigger>, the system shall <response>." The plan links each story scenario to these ids. -->
 ## Open Questions
 ```

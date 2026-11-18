@@ -1,10 +1,10 @@
 ---
 name: workflow-prd-to-plan
-description: Transforms a PRD into a detailed implementation plan broken into user stories with per-layer tasks, acceptance criteria, and user validation steps. Reuses the codebase analysis from the PRD phase; generates a separate architecture document only for large features. Use when the user wants to plan the implementation of a feature, break down a PRD into tasks, or mentions "implementation plan".
+description: Transforms a PRD into a detailed implementation plan broken into user stories with per-layer tasks and Given/When/Then acceptance scenarios tagged by test level. Reuses the codebase analysis from the PRD phase; generates a separate architecture document only for large features. Use when the user wants to plan the implementation of a feature, break down a PRD into tasks, or mentions "implementation plan".
 metadata:
   scope: workflow
   author: Wesley Egberto
-  version: "1.2.0"
+  version: "1.3.0"
 ---
 # Workflow: PRD to Implementation Plan
 
@@ -112,14 +112,10 @@ Identify infrastructure or architectural work that must exist before stories (sc
 1. [ ] **[Layer]** <specific task>
 
 ### Acceptance Criteria
-- [ ] <verifiable criterion>
-
-### Definition of Done
-- [ ] Implementation completed
-- [ ] Unit tests written and passing
-- [ ] Code review approved
-- [ ] Documentation updated
+- [ ] **EN-AC1 — <observable result>** `[unit | integration | manual]`
 ```
+
+Enabler criteria are technical and short (one line, no Given/When/Then needed), but each one keeps an id and a test-level tag, like the story scenarios below.
 
 ---
 
@@ -145,21 +141,44 @@ Decompose the PRD capabilities into thin vertical slices that cut through all la
 1. [ ] **[Layer]** <task — what and why>
 
 ### Acceptance Criteria
-- [ ] <verifiable criterion>
-
-### Definition of Done
-- [ ] All tasks completed
-- [ ] Acceptance criteria met
-- [ ] Code review approved
-- [ ] Unit and integration tests written and passing
-- [ ] Documentation updated
-- [ ] No regressions introduced
-
-### User Validation Steps
-1. <step the user performs to check the result>
+- [ ] **SN-AC1 — <behavior in a few words>** `[integration]` ← AC-3
+  - Given <precondition, with concrete data>
+  - When <one action or event>
+  - Then <observable outcome>
+  - And <another observable outcome, optional>
+- [ ] **SN-AC2 — <failure or edge behavior>** `[integration]`
+  - Given ...
+  - When ...
+  - Then ...
+- [ ] **SN-AC3 — <rule with several inputs>** `[unit]` ← AC-4
+  - Given <precondition>
+  - When <action> with <input>
+  - Then <result>
+  - Examples:
+    | input | result |
+    |-------|--------|
+    | ...   | ...    |
 ```
 
 Priority P0/P1/P2 and Fibonacci estimates (1/2/3/5/8) per story.
+
+### Writing the acceptance scenarios
+
+The scenarios are the contract for the implementer, the tests and the reviewer: each one becomes at least one test, the reviewer checks each one by id, and the `[e2e]` and `[manual]` ones are the user's validation script.
+
+- **Id.** `<unit id>-AC<n>`: `S2-AC1`, `E1-AC2`. Stable: do not renumber after the plan is approved; append new ones.
+- **Given / When / Then** in Markdown (Gherkin style, not `.feature` files). One behavior per scenario: a single `When`. `Then` and `And` describe only what can be observed from outside (response, persisted state, event published, screen content), never internal calls.
+- **Declarative, concrete.** Business language ("submits the order"), not UI mechanics ("clicks the blue button"). Concrete data in `Given` (`a cart with 2 items in stock`, `user with role VIEWER`).
+- **Examples table** when the same rule holds for several inputs; it becomes one parameterized test, so at most 8 rows, each a different rule or boundary.
+- **3 to 7 scenarios per story**, at least one for a failure or edge path (invalid input, not found, unauthorized, empty state, limit). More than 7 means the story is too big: split it.
+- **Test-level tag**, exactly one per scenario, chosen with the testing rules of the stack:
+  - `[unit]` — pure rule or calculation (validator, policy, state machine).
+  - `[integration]` — a flow through the real stack (endpoint + service + database), faking only the process boundary (external HTTP, broker, clock).
+  - `[e2e]` — a user journey through the running application (browser or deployed API). Reserve it for the main happy path of the feature and flows that cross several units; usually one or two per feature.
+  - `[manual]` — cannot be automated at a reasonable cost (visual check, third-party sandbox, email received). Keep these rare.
+- **Traceability.** `← AC-n` links the scenario to the criterion of the same id in `spec.md`. Every `AC-n` of the spec must be covered by at least one scenario of some unit; a scenario with no spec link is fine when it details an edge case of the story.
+
+Before Step 5, check coverage. If the criteria of `spec.md` have no ids yet (older specs), number them `AC-1`, `AC-2`, ... in place first. Then list every `AC-n` of `spec.md` and the scenarios that cover it. Fix any gap (add a scenario or a story) or report it in the review as an open question.
 
 ---
 
@@ -174,13 +193,15 @@ Present, together: a short summary of the codebase analysis, the architectural d
 | E1 | Enabler | ... | — |
 | S1 | Story | ... | E1 |
 
+Also show the spec coverage: each `AC-n` of `spec.md` with the scenario ids that cover it, and any `AC-n` left uncovered.
+
 Ask once via `AskUserQuestion`: **Approve** / **Request changes** (say what) / **Pause**. Also ask if the granularity and dependency order are right. Iterate until approved.
 
 ### Size L/XL — separate gates
 
 1. After Step 1: summary of `codebase-analysis.md` (patterns, impact map, UX summary if any). Approve / Request changes / Pause.
 2. After Step 2: summary of `architecture.md` (components, data model, API, security). Approve / Request changes / Pause.
-3. After Steps 3 and 4: breakdown table and granularity questions, as above.
+3. After Steps 3 and 4: breakdown table, spec coverage and granularity questions, as above.
 
 Do not move to the next step until the corresponding approval. On "Request changes", revise the relevant file and re-ask.
 
@@ -208,6 +229,26 @@ architecture: architecture.md   # only for L/XL; omit otherwise
 ## Architectural Decisions
 
 <S/M: the durable decisions from Step 2. L/XL: a short summary and a link to architecture.md; do not copy it.>
+
+---
+
+## Definition of Done
+
+Applies to every enabler and story (not repeated per unit):
+
+- [ ] All tasks completed
+- [ ] Every acceptance scenario has a passing test at its tagged level (`[manual]` ones checked by the user), named or commented with the scenario id
+- [ ] Code review approved
+- [ ] Documentation updated
+- [ ] No regressions introduced
+
+---
+
+## Spec Coverage
+
+| Spec criterion | Scenarios |
+|----------------|-----------|
+| AC-1 | S1-AC1, S1-AC2 |
 
 ---
 

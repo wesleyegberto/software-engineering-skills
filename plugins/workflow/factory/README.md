@@ -107,13 +107,17 @@ You can use the factory without the `workflow-*` skills by creating the feature 
      ## Enabler 1: Database Migration
      **Blocks:** Story 1
      ### Acceptance Criteria
-     - [ ] Migration applies cleanly
+     - [ ] **E1-AC1 — Migration applies cleanly** `[integration]`
 
      ## Story 1: Export Orders to CSV
      **Depends on:** Enabler 1
      ### Acceptance Criteria
-     - [ ] CSV download returns HTTP 200 with formatted orders
+     - [ ] **S1-AC1 — Downloads the orders as CSV** `[integration]` ← AC-1
+       - Given 3 orders of the logged-in customer
+       - When the customer requests the CSV export
+       - Then the response is 200 with a header row and 3 order rows
      ```
+     Each criterion has an id, a test-level tag (`[unit]`, `[integration]`, `[e2e]`, `[manual]`) and, for stories, Given/When/Then steps. The implementer writes a test per `[unit]`/`[integration]` scenario with its id; the reviewer checks each id against its test. Plain `- [ ] <criterion>` bullets from older plans still work.
      > The factory starts directly at stage **D. Units**, spawns worktrees, and implements immediately.
 3. **Initialize and run:**
    ```bash
@@ -581,7 +585,7 @@ The handoff is the agent's final answer, in a fixed format:
 |-------|---------|
 | `status` | `done`, `blocked` or `needs_human` |
 | `files` | Source files created, modified or deleted (only these are committed) |
-| `criteria_verified` / `criteria_unmet` | The acceptance criteria, verbatim |
+| `criteria_verified` / `criteria_unmet` | The acceptance criteria ids (`S2-AC1`); the criterion text for older plans without ids |
 | `questions` | Questions for the user, when `needs_human` |
 | `notes` | What was done and anything the user should know |
 

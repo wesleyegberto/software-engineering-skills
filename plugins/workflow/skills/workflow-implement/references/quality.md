@@ -18,7 +18,9 @@ Shared by every stack and by the small-plan shortcut:
 - Reuse existing test infrastructure; extend existing test files before creating new ones.
 - Pure logic: unit test, one per rule or boundary (parameterized: at most 8 rows).
 - Orchestration and CRUD: integration test per flow on the real stack (real internal collaborators, real or containerized database); fake only the process boundary (external HTTP, broker, clock).
-- Frontend: Testing Library through user-visible behavior; mock only the network boundary; at most one E2E for the primary happy path.
+- Frontend: Testing Library through user-visible behavior; mock only the network boundary.
+- Acceptance scenarios drive the test level: each `[unit]` and `[integration]` scenario of the plan (`S2-AC1`) has at least one test at that level, built from its Given (arrange), When (act) and Then/And (assert); an Examples table is one parameterized test. The scenario id goes in the test name or in a comment on the test.
+- E2E only for scenarios tagged `[e2e]` (usually the main happy path and flows that cross units), and only when the project has an E2E setup; otherwise they are listed as not automated. `[manual]` scenarios get no test and go to the user's checklist.
 - No tests for getters, DTOs, mappers, wiring, config, styling or framework behavior.
 - Every test must name the real bug it catches; delete the ones that cannot.
 
@@ -68,8 +70,11 @@ Agent:
     - The diff of the feature: `git diff <base>...HEAD`, or `git status` + `git diff` when uncommitted.
 
     ## Check
-    1. Acceptance criteria: for every criterion of every story and of spec.md, decide Met / Partially met /
-       Not met / Not verifiable, with evidence (file:line or test name).
+    1. Acceptance criteria: for every scenario of every unit in plan.md (by id, e.g. S2-AC1), decide
+       Met / Partially met / Not met / Not verifiable, with the test that proves it (test name) or, for
+       [manual] and non-automated [e2e] scenarios, the code that delivers it (file:line). A [unit] or
+       [integration] scenario without a test is at most Partially met. Then check the "Spec Coverage"
+       table of plan.md: every AC-n of spec.md is covered by scenarios that are Met.
     2. Integration between units: contracts between stories (API shapes, events, types, migrations
        order) agree on both sides; no unit relies on something another unit changed incompatibly.
     3. Duplication and inconsistency across units: same logic implemented twice, divergent naming or
@@ -98,9 +103,11 @@ Append to `implementation-status.md` under "Feature Review":
 **Assessment:** Approved | Approved with minor fixes | Requires changes
 **Findings:** C Critical | H High | M Medium | L Low   (details in review.md)
 
-| Story | Acceptance criterion | Status | Evidence |
-|-------|----------------------|--------|----------|
-| S1 | <criterion> | ✅ Met / ⚠️ Partial / ❌ Not met / ❔ Not verifiable | <file:line or test> |
+| Scenario | Level | Spec | Status | Evidence |
+|----------|-------|------|--------|----------|
+| S1-AC1 | integration | AC-1 | ✅ Met / ⚠️ Partial / ❌ Not met / ❔ Not verifiable | <test name, or file:line for manual/e2e> |
+
+**Manual checks for the user:** <the `[manual]` scenarios and the `[e2e]` ones without an automated test, with their Given/When/Then, or "None">
 ```
 
-Tick the matching `- [ ]` Definition-of-Done and acceptance-criteria checkboxes in `plan.md` only for rows that are ✅ Met and whose unit tests pass. Leave the rest unticked.
+Tick the matching acceptance-criteria checkboxes in `plan.md` only for rows that are ✅ Met and whose tests pass. Leave the rest unticked. The plan's "Definition of Done" is global: tick it only when every unit is done.

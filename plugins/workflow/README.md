@@ -136,7 +136,7 @@ Maturity checklist: problem, target users, solution, alternatives, non-negotiabl
 | 1 — Codebase analysis | Reuses `codebase-analysis.md`; explores only the gaps; subagents only when worth it |
 | 2 — Architectural decisions | S/M: written into `plan.md`. L/XL: `architecture.md` by an architecture agent |
 | 3 — Technical enablers | Infrastructure prerequisites |
-| 4 — User stories | INVEST, P0/P1/P2, Fibonacci estimate |
+| 4 — User stories | INVEST, P0/P1/P2, Fibonacci estimate; acceptance scenarios in Given/When/Then with id (`S2-AC1`), test-level tag (`[unit]`, `[integration]`, `[e2e]`, `[manual]`) and link to the spec's `AC-n`; spec coverage check |
 | 5 — Review | S/M: one gate. L/XL: gates for analysis, architecture and breakdown |
 | 6 — Save | `plan.md` |
 | 7 — Handoff | Waits for the user |

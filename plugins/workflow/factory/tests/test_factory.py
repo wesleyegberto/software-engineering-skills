@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 from claude_agent_sdk import ResultMessage
 
-from workflow_factory import engine, pipeline, plan, profiles, stacks, state, tester, worktree
+from workflow_factory import (engine, pipeline, plan, profiles, prompts, stacks, state, tester,
+                              worktree)
 from workflow_factory.cli import main
 from workflow_factory.models import GateResult
 from workflow_factory.models import (Factory, Finding, Handoff, Node, NodeStatus, Policy,
@@ -125,6 +126,65 @@ def test_unit_block_stops_at_next_section():
     assert "migration applies" in blocks["E1"]
     assert "User Stories" not in blocks["E1"] and "Story 1" not in blocks["E1"].split("\n", 2)[2]
     assert "list is shown" not in blocks["S1"]
+
+
+SCENARIO_PLAN = """# Plan: Orders
+
+## Architectural Decisions
+Reuse the cart service.
+
+---
+
+## Definition of Done
+- [ ] Every acceptance scenario has a passing test
+
+---
+
+## Spec Coverage
+
+| Spec criterion | Scenarios |
+|----------------|-----------|
+| AC-1 | S1-AC1, S1-AC2 |
+
+---
+
+## User Stories
+
+## Story 1: Create order
+**Depends on:** none
+
+### Acceptance Criteria
+- [ ] **S1-AC1 — Creates an order from a valid cart** `[integration]` ← AC-1
+  - Given a cart with 2 items in stock
+  - When the customer submits the order
+  - Then the response is 201 with status PENDING
+- [ ] **S1-AC2 — Rejects an empty cart** `[integration]` ← AC-1
+  - Given an empty cart
+  - When the customer submits the order
+  - Then the response is 422 with code CART_EMPTY
+"""
+
+
+def test_scenario_plan_keeps_given_when_then_in_the_unit_block(tmp_path):
+    (tmp_path / "plan.md").write_text(SCENARIO_PLAN)
+    f = plan.import_plan(tmp_path, tmp_path)
+    assert [(n.id, n.depends_on) for n in f.nodes] == [("S1", [])]
+    block = plan.unit_blocks(SCENARIO_PLAN)["S1"]
+    assert "S1-AC2" in block and "Then the response is 422" in block
+    assert "Spec Coverage" not in block and "Definition of Done" not in block
+
+
+def test_prompts_tie_tests_and_review_to_scenario_ids(tmp_path):
+    (tmp_path / "plan.md").write_text(SCENARIO_PLAN)
+    f = plan.import_plan(tmp_path, tmp_path)
+    node, block = f.nodes[0], plan.unit_blocks(SCENARIO_PLAN)["S1"]
+    for text in (prompts.implement_prompt(tmp_path, f, node, block),
+                 prompts.internal_implement_prompt(tmp_path, f, node, block)):
+        assert "scenario id in the test name" in text
+        assert "acceptance criteria ids (`S2-AC1`)" in text
+    review = prompts.review_prompt(tmp_path, f, node, block, Handoff(status="done"))
+    assert "identifiable by the" in review and "high finding" in review
+    assert "every `AC-n` of `spec.md` is covered" in prompts.stage_prompt("plan", tmp_path)
 
 
 def test_import_plan_without_units_fails(tmp_path):

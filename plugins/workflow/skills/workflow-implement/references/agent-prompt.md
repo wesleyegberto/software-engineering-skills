@@ -51,13 +51,18 @@ start at the implementation phase.
 - Tests: follow the project's testing strategy and the "Testing rules" of the workflow-implement
   `references/quality.md`: the smallest suite that catches a real regression, behavior through the public
   interface, no mocks of internal collaborators, no tests of trivial code (getters, DTOs, mappers, wiring).
+- Acceptance scenarios: write at least one test per `[unit]` and `[integration]` scenario of the unit, at
+  that level (Given = arrange, When = act, Then/And = assert; an Examples table is one parameterized test),
+  with the scenario id (`S2-AC1`) in the test name or in a comment. `[e2e]`: only if the project has an E2E
+  setup, otherwise list them as not automated. `[manual]`: no test; list them for the user.
 - Quality is mandatory, not optional: run the skill's testing, verification (build, lint, tests, audit)
   and review steps, and fix Critical/High findings and failed gates (at most 2 fix rounds). Never state
   that something builds, passes or was reviewed unless a command ran or the review happened.
 - You run unattended: do not ask the user questions, do not commit, push or open a PR. The orchestrator
   owns approval and delivery.
 - <Rules line of the unit type>
-- When done, summarize: files created/modified, tests written, acceptance criteria verified, blockers,
+- When done, summarize: files created/modified, tests written (with the scenario id each covers),
+  acceptance criteria verified and unmet (by id), scenarios left for manual check, blockers,
   and end with this block, filled from real command output:
 
   ```

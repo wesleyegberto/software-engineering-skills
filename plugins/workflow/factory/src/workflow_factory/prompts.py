@@ -18,6 +18,16 @@ _REFS = (
 )
 
 
+ACCEPTANCE_TESTS = """Acceptance scenarios: each criterion of the unit has an id (`S2-AC1`), usually Given/When/Then
+steps and one test-level tag. Write at least one test per `[unit]` and `[integration]` scenario, at
+that level: Given = arrange (with the scenario's data), When = act, Then/And = assert. An Examples
+table becomes one parameterized test. Put the scenario id in the test name or in a comment on the
+test (e.g. `// S2-AC1`). `[e2e]` scenarios: write the E2E test only if the project already has an
+E2E setup; otherwise report them as not automated in notes. `[manual]` scenarios: no test; list
+them in notes for the user to check. Criteria without an id (older plans): treat each bullet as
+one scenario and use its text as the id."""
+
+
 def artifacts_dir(folder: Path, node: Node) -> Path:
     return folder / "artifacts" / (node.stack or "generic") / node.slug
 
@@ -80,6 +90,7 @@ skill. If you truly cannot proceed without a human decision, stop and return sta
 - Tests: follow the project's testing strategy. Test behavior through the public interface; prefer
   few meaningful tests over one test per input; do not mock internal collaborators; do not test
   trivial code (getters, DTOs, mappers, wiring).
+- {ACCEPTANCE_TESTS}
 - {scope}
 - Do not commit, push or open a pull request: the orchestrator versions the work.
 
@@ -95,7 +106,9 @@ Create the directory if needed. Do NOT move them to docs/features/.
 - status "needs_human": a decision is required; put the questions in questions.
 - files: every source file you created, modified or deleted, as paths relative to the working
   directory. Only these are committed, so leave out generated files (caches, build output).
-  criteria_verified / criteria_unmet: the acceptance criteria, verbatim.
+- criteria_verified / criteria_unmet: the acceptance criteria ids (`S2-AC1`), one per entry. A
+  `[manual]` scenario, or an `[e2e]` one left without a test, counts as verified only when the code
+  that delivers it is in place; say so in notes.
 """
 
 
@@ -159,6 +172,8 @@ following the architectural decisions of the plan.
 ## 2. Test
 {TEST_RULES[p.test_rules]}
 
+{ACCEPTANCE_TESTS}
+
 Run the tests you wrote. A failure that points to a bug in the implementation is fixed in the
 implementation, not by weakening the test.
 {test_skills}
@@ -186,7 +201,9 @@ You stay responsible for the result and for the gates.
   criteria_unmet. status "needs_human": put the questions in questions.
 - files: every source file you created, modified or deleted, as paths relative to the working
   directory. Only these are committed, so leave out generated files (caches, build output).
-- criteria_verified / criteria_unmet: the acceptance criteria, verbatim.
+- criteria_verified / criteria_unmet: the acceptance criteria ids (`S2-AC1`), one per entry. A
+  `[manual]` scenario, or an `[e2e]` one left without a test, counts as verified only when the code
+  that delivers it is in place; say so in notes.
 - gates: one entry per gate above, with the command you ran and passed | failed |
   not_configured.
 - notes: key decisions, deviations from the plan and why, what you deliberately did not test.
@@ -224,10 +241,14 @@ Use the Skill tool to load `{skill}` and apply its criteria. You are read-only: 
 do not run the tests, do not fix anything. This run is headless: do not ask questions.
 
 Check, in this order:
-1. Every acceptance criterion of the unit is really implemented (not just claimed).
+1. Every acceptance criterion of the unit (by id, e.g. `S2-AC1`) is really implemented, not just
+   claimed: the code produces the outcome of its Then/And steps for the data of its Given.
 2. Correctness: bugs, unhandled edge cases, broken existing behavior.
 3. Scope: nothing outside this unit was implemented or changed.
-4. Tests: they exercise the behavior of the acceptance criteria through the public interface.
+4. Tests: every `[unit]` and `[integration]` scenario has a test at that level, identifiable by the
+   scenario id, that asserts its Then/And steps through the public interface. A scenario with no
+   test, or a test that does not assert its outcome, is a high finding. `[e2e]` and `[manual]`
+   scenarios need no test here.
 5. Security and the project's existing patterns.
 {focus}
 ## Reference files
@@ -370,7 +391,11 @@ The plan is read by a tool, so the format of the units is strict:
 - each story has a line `**Depends on:** <Enabler N, Story M | none>` and each enabler a line
   `**Blocks:** <Story N, ...>`;
 - no dependency cycles, and every referenced unit exists;
-- every unit has `### Tasks` and `### Acceptance Criteria` with verifiable criteria.
+- every unit has `### Tasks` and `### Acceptance Criteria`; each criterion is a checkbox line with
+  its id, a title and one test-level tag (for example `- [ ] **S2-AC1 — Rejects an empty cart**`
+  followed by the tag `[integration]`), and for stories indented Given / When / Then steps, as the
+  skill's Step 4 describes;
+- every `AC-n` of `spec.md` is covered by at least one scenario.
 Keep units small enough to be implemented and reviewed one at a time.
 {retry}
 {_HEADLESS}

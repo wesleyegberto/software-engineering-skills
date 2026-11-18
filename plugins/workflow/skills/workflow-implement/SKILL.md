@@ -4,7 +4,7 @@ description: Orchestrates the implementation of a feature from an approved imple
 metadata:
   scope: workflow
   author: Wesley Egberto
-  version: "1.5.0"
+  version: "1.6.0"
 ---
 
 # Workflow: Feature Implementation
@@ -167,7 +167,10 @@ Then set the Artifacts column of every row in `implementation-status.md` to `.sp
 **Tests:** ✅ All passing | ❌ N failing
 **Gates:** build ✅/❌/n.a. | lint ✅/❌/n.a. | audit N findings/n.a.
 **Feature review:** Approved | Approved with minor fixes | Requires changes (C Critical, H High unresolved)
-**Acceptance criteria:** X met / Y total
+**Acceptance criteria:** X met / Y total scenarios; spec coverage: X / Y `AC-n` met
+
+### Manual checks for the user
+- <`[manual]` scenarios and `[e2e]` scenarios without an automated test, with their Given/When/Then; or "None">
 
 ### Artifacts
 `.specs/features/<date>-<feature-name>/artifacts/`, grouped by stack (`java/`, `node/`, `react/`, ...).
