@@ -90,6 +90,16 @@
   .card .deps { margin-top: 3px; font-size: 12px; color: var(--muted); }
   .badge { font-size: 11px; font-weight: 600; }
   .badge.ok { color: var(--ok); } .badge.bad { color: var(--bad); }
+  /* review severity: a quiet tinted pill, not a shout */
+  .sev { --c: var(--muted); display: inline-block; font-size: 10.5px; font-weight: 600; line-height: 1.5;
+         padding: 0 6px; border-radius: 999px; vertical-align: 1px; text-transform: lowercase;
+         color: var(--c); background: color-mix(in srgb, var(--c) 10%, transparent);
+         border: 1px solid color-mix(in srgb, var(--c) 28%, transparent); }
+  .sev-critical, .sev-high { --c: var(--bad); }
+  .sev-medium { --c: var(--warn); }
+  .sev-low { --c: var(--muted); }
+  ul.findings li { margin-bottom: 4px; }
+  ul.findings .loc { font: 11.5px ui-monospace, Menlo, monospace; color: var(--muted); }
 
   .orphan-msg { grid-column: 1 / -1; border: 1px solid var(--line); border-top: 0; padding: 8px 10px;
                 color: var(--bad); border-radius: 0 0 8px 8px; background: var(--panel); }
@@ -753,8 +763,12 @@ function detailHtml(d) {
     h += `<h3>Unmet criteria</h3><ul class="plain">${ho.criteria_unmet.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>`;
   if (ho && ho.notes) h += `<h3>Implementer notes</h3><pre>${esc(ho.notes)}</pre>`;
   const rv = x.reviews && x.reviews[x.reviews.length - 1];
-  if (rv && rv.findings && rv.findings.length) h += `<h3>Review (round ${x.reviews.length})</h3><ul class="plain">` +
-    rv.findings.map((f) => `<li><b>[${esc(f.severity)}]</b> ${esc(f.file || "")}${f.line ? ":" + esc(f.line) : ""} ${esc(f.description)}</li>`).join("") + `</ul>`;
+  if (rv && rv.findings && rv.findings.length) h += `<h3>Review (round ${x.reviews.length})</h3><ul class="plain findings">` +
+    rv.findings.map((f) => {
+      const sev = ["critical", "high", "medium", "low"].includes(f.severity) ? f.severity : "low";
+      const loc = f.file ? `<span class="loc">${esc(f.file)}${f.line ? ":" + esc(f.line) : ""}</span> ` : "";
+      return `<li><span class="sev sev-${sev}">${esc(f.severity)}</span> ${loc}${esc(f.description)}</li>`;
+    }).join("") + `</ul>`;
   const t = x.tests && x.tests[x.tests.length - 1];
   if (t) h += `<h3>Last test run: ${t.passed ? "passed" : t.timed_out ? "timed out" : "failed (" + esc(t.exit_code) + ")"} · ${esc(t.duration_s?.toFixed?.(1) ?? "")}s</h3>
     <pre>${esc(t.command)}\n\n${esc(d.test_log_tail || t.output_tail || "")}</pre>`;
