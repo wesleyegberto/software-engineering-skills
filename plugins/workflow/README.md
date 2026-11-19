@@ -206,7 +206,7 @@ The tool, not the conversation, orchestrates. It checks that the PRD is mature (
 
 **Branches:** the documents are versioned with the code. On the default branch, `wfactory init` creates and checks out `feature/<folder>` and commits the PRD, the spec and the plan there; the units start from it, and the pull request carries documents and code into the default branch. The run state (`factory.json`, traces, logs) stays out of git through `.git/info/exclude`.
 
-**Usage limits:** when the subscription's 5-hour or weekly limit is reached, the factory pauses without losing work or spending an attempt. With the skill, Claude Code waits for the reset and continues the session, and the skill resumes the run on its own; the session must stay open. Details in [`factory/README.md`](factory/README.md#flow-overview).
+**Usage limits:** when the subscription's 5-hour or weekly limit is reached, the factory pauses without losing work or spending an attempt. With the skill, Claude Code waits for the reset and continues the session, and the skill resumes the run on its own; the session must stay open. Details in [`factory/README.md`](factory/docs/operating.md#usage-limits-pause-and-resume).
 
 **Output:** `spec.md` (and `architecture.md`) and `plan.md` when they were missing, `implementation-status.md`, one commit per unit on `factory/<feature>/<unit>` branches, the `factory/<feature>/integration` branch, the pull request, and `factory.json` and `artifacts/` in the feature folder. Details, flow and policy in [`factory/README.md`](factory/README.md).
 
@@ -237,7 +237,7 @@ wfactory dashboard --open              # http://localhost:8765
 wfactory dashboard --scan ~/projects   # once: register features created before the dashboard
 ```
 
-<img src="factory/img/dashboard-exemple.png" alt="wfactory dashboard" width="1000px" />
+<img src="factory/img/dashboard-example.png" alt="wfactory dashboard" width="1000px" />
 
 It is a local kanban board of every feature the factory knows about, across all projects on this machine, with one swimlane per feature. Every `wfactory init`, `run` and `answer` registers the feature, so there is nothing to set up per project.
 
