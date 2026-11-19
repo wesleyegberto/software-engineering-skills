@@ -1,6 +1,6 @@
 ---
 name: workflow-plan
-description: Turns an approved spec into an implementation plan (plan.md) of technical enablers and vertical-slice user stories, with per-layer tasks, dependencies, and the spec's test scenarios (SC-n) each unit delivers, plus a coverage table that assigns every spec item to a unit. Third step of the feature workflow (idea → PRD → spec → plan → implementation). Use when the user wants to plan the implementation, break a spec into stories or tasks, or mentions "implementation plan".
+description: Turns an approved spec into an implementation plan (plan.md) of technical enablers and vertical-slice user stories, with per-layer tasks, dependencies, and the spec's test scenarios (SC-n) each unit delivers, plus a breakdown table with the spec items each unit delivers. Third step of the feature workflow (idea → PRD → spec → plan → implementation). Use when the user wants to plan the implementation, break a spec into stories or tasks, or mentions "implementation plan".
 metadata:
   scope: workflow
   author: Wesley Egberto
@@ -105,18 +105,13 @@ Priority P0/P1/P2 and Fibonacci estimates (1/2/3/5/8) per story.
 
 ## Step 4 — Spec coverage
 
-Every item of the spec is delivered by a unit. Build the "Spec Coverage" table of the plan: each `SC-n`, `API-n`, `DATA-n`, `INT-n` and `NFR-n` with the unit that delivers it. Check it mechanically, not from memory, after saving the plan (Step 6): run `uv run --project <factory> wfactory check <folder>`, where `<factory>` is `../../factory` from this skill's base directory (the folder with `pyproject.toml`). It lists every `SC-n` in no unit's acceptance criteria or in more than one, every id the plan cites that the spec lacks, every `API/DATA/INT/NFR` id in no unit's block, and units without `### Acceptance Criteria`; exit code 1 means gaps. Fix them and run it again. Ids marked `(dropped: <reason>)` in the spec, and rows marked `not planned: <reason>`, are not gaps. Without `uv`, do the same check by hand: Grep `\b(SC|API|DATA|INT|NFR)-[0-9]+` in `spec.md` and confirm each id in the plan. The factory runs the same check on the plan it writes. Fix any gap by adding it to a unit (or a new one). An item deliberately left out is written `not planned: <reason>` and raised in the review. Requirements that cut across stories (audit, multi-tenancy, a rate limit) get an explicit owner — an enabler, or a scenario in each affected story — never "every story".
+Every item of the spec is delivered by exactly one unit: each `SC-n` in the unit's **Acceptance Criteria**, each `API-n`, `DATA-n`, `INT-n` and `NFR-n` in its **Delivers:** line. The plan's "Breakdown" table (Step 6) summarizes both, one row per unit; there is no separate table per spec item. Check the coverage mechanically, not from memory, after saving the plan (Step 6): run `uv run --project <factory> wfactory check <folder>`, where `<factory>` is `../../factory` from this skill's base directory (the folder with `pyproject.toml`). It lists every `SC-n` in no unit's acceptance criteria or in more than one, every id the plan cites that the spec lacks, every `API/DATA/INT/NFR` id in no unit's block, and units without `### Acceptance Criteria`; exit code 1 means gaps. Fix them and run it again. Ids marked `(dropped: <reason>)` in the spec, and items in the plan's "Not planned" list (`- <id> — not planned: <reason>`), are not gaps. Without `uv`, do the same check by hand: Grep `\b(SC|API|DATA|INT|NFR)-[0-9]+` in `spec.md` and confirm each id in the plan. The factory runs the same check on the plan it writes. Fix any gap by adding it to a unit (or a new one). An item deliberately left out goes to the "Not planned" list with its reason and is raised in the review. Requirements that cut across stories (audit, multi-tenancy, a rate limit) get an explicit owner — an enabler, or a scenario in each affected story — never "every story".
 
 ---
 
 ## Step 5 — Review with the User (approval gate)
 
-Present together: the breakdown table, the spec coverage (and any gap), the scenarios per tag (how many `[unit]`, `[integration]`, `[e2e]`, `[manual]`), and the top 3 delivery risks (ordering, hard-to-reverse steps, external dependencies), each with a mitigation.
-
-| # | Type | Title | Depends on | Scenarios |
-|---|------|-------|------------|-----------|
-| E1 | Enabler | ... | — | E1-AC1 |
-| S1 | Story | ... | E1 | SC-1, SC-2 |
+Present together: the "Breakdown" table of the plan (format in Step 6; show it as it will be saved, not another version of it), any coverage gap or not planned item, the scenarios per tag (how many `[unit]`, `[integration]`, `[e2e]`, `[manual]`), and the top 3 delivery risks (ordering, hard-to-reverse steps, external dependencies), each with a mitigation.
 
 Ask once via `AskUserQuestion`: **Approve** / **Request changes** (say what) / **Pause**. Also ask if the granularity and dependency order are right. Iterate until approved.
 
@@ -157,12 +152,19 @@ Applies to every enabler and story (not repeated per unit):
 
 ---
 
-## Spec Coverage
+## Breakdown
 
-| Spec item | Unit |
-|-----------|------|
-| SC-1 | S1 |
-| DATA-1 | E1 |
+The plan's only summary table: do not add another breakdown, summary or per-item coverage table. One row per unit, in dependency order. **Scenarios** are the ids of its acceptance criteria; **Delivers** the `API/DATA/INT/NFR` ids of its **Delivers:** line. Together they cover every spec item.
+
+| # | Type | Title | Depends on | Scenarios | Delivers |
+|---|------|-------|------------|-----------|----------|
+| E1 | Enabler | <title> | — | E1-AC1 | DATA-1 |
+| S1 | Story | <title> | E1 | SC-1, SC-2 | API-1, NFR-2 |
+
+## Not planned
+
+<!-- only when a spec item is deliberately left out; omit the section otherwise -->
+- SC-9 — not planned: <reason>
 
 ---
 

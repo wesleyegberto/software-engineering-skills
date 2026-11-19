@@ -190,8 +190,8 @@ def check_plan(folder: Path) -> list[str]:
     scenario exists, every contract item delivered by a unit. Empty for legacy specs.
 
     A scenario counts as delivered only from a unit's acceptance criteria, and an item only from
-    a unit's block; the "Spec Coverage" table does not count, except its rows marked
-    `not planned: <reason>`.
+    a unit's block; summary tables ("Breakdown", or the "Spec Coverage" of older plans) do not
+    count. A line marked `not planned: <reason>` anywhere in the plan waives its ids.
     """
     spec_text = _read(folder / "spec.md")
     if not is_technical_spec(spec_text):
@@ -225,7 +225,7 @@ def check_plan(folder: Path) -> list[str]:
              if i not in waived and not re.search(rf"\b{re.escape(i)}\b", units_text)]
     if items:
         problems.append("spec items no unit delivers (add them to a unit's **Delivers:**, or mark "
-                        "them `not planned: <reason>` in the \"Spec Coverage\" table): "
+                        "them `- <id> — not planned: <reason>` in the \"Not planned\" list): "
                         + ", ".join(items))
     return problems
 

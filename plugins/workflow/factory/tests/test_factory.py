@@ -185,7 +185,8 @@ def test_prompts_tie_tests_and_review_to_scenario_ids(tmp_path):
         assert "acceptance criteria ids (`SC-3`, `E1-AC1`)" in text
     review = prompts.review_prompt(tmp_path, f, node, block, Handoff(status="done"))
     assert "identifiable by the" in review and "high finding" in review
-    assert "is delivered by a unit" in prompts.stage_prompt("plan", tmp_path)
+    plan_prompt = prompts.stage_prompt("plan", tmp_path)
+    assert "\"Breakdown\" table" in plan_prompt and "not planned: <reason>" in plan_prompt
     spec = prompts.stage_prompt("spec", tmp_path)
     assert "workflow:workflow-specify" in spec and "PRD Coverage" in spec
     assert "prd-template.md" in prompts.stage_prompt("readiness", tmp_path)
@@ -2057,6 +2058,21 @@ def test_plan_check_counts_only_acceptance_criteria_and_unit_blocks(tmp_path):
     waived = STAGE_PLAN.replace("- [ ] **SC-3** `[e2e]` — list", "- [ ] list")
     (tmp_path / "plan.md").write_text(waived + "\n## Spec Coverage\n| SC-3 | not planned: manual demo |\n"
                                       "| API-1 | not planned: exists already |\n")
+    assert coverage.check_plan(tmp_path) == []
+
+
+def test_plan_check_ignores_the_breakdown_table_and_honours_the_not_planned_list(tmp_path):
+    (tmp_path / "spec.md").write_text(SPEC + "\n### API-1: GET /exports\n")
+    breakdown = ("\n## Breakdown\n\n| # | Type | Title | Depends on | Scenarios | Delivers |\n"
+                 "|---|---|---|---|---|---|\n| S2 | Story | list | S1 | SC-3 | API-1 |\n")
+    waived = STAGE_PLAN.replace("- [ ] **SC-3** `[e2e]` — list", "- [ ] list")
+    (tmp_path / "plan.md").write_text(breakdown + waived)
+    problems = coverage.check_plan(tmp_path)
+    assert "spec scenarios in no unit's acceptance criteria: SC-3" in problems  # table only
+    assert any(p.startswith("spec items no unit delivers") and "Not planned" in p for p in problems)
+    (tmp_path / "plan.md").write_text(breakdown + waived + "\n## Not planned\n\n"
+                                      "- SC-3 — not planned: manual demo\n"
+                                      "- API-1 — not planned: exists already\n")
     assert coverage.check_plan(tmp_path) == []
 
 

@@ -17,7 +17,7 @@ Each fact lives in one file. A later document links to the ids of an earlier one
 | `codebase-analysis.md` | Current code: patterns, reuse opportunities, data model, interfaces, testing patterns, impact map | `/workflow-specify` | — |
 | `spec.md` | **System behavior:** use cases, test scenarios (Given/When/Then), API, data, integrations, UI states, NFRs; architectural decisions for size S/M | `/workflow-specify` | tech lead |
 | `architecture.md` | **Only for L/XL. Only architecture:** modules and architectural components, their responsibilities and boundaries, impacts on existing modules, decisions and risks | `/workflow-specify` | tech lead |
-| `plan.md` | **Execution:** enablers, stories, tasks, the scenarios each unit delivers, spec coverage, Definition of Done | `/workflow-plan` | tech lead |
+| `plan.md` | **Execution:** enablers, stories, tasks, a breakdown with the scenarios and spec items each unit delivers, Definition of Done | `/workflow-plan` | tech lead |
 
 Implementation agents read `plan.md`, `spec.md`, `codebase-analysis.md` and `architecture.md`. They do not read `prd.md`: everything they need from it is in the spec, linked by id.
 

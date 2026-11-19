@@ -71,7 +71,7 @@ Agent:
     - .specs/features/<date>-<feature-name>/prd.md (validation criteria VC-n, business rules BR-n)
     - .specs/features/<date>-<feature-name>/spec.md (use cases, scenarios SC-n, contracts, NFRs, PRD coverage)
     - .specs/features/<date>-<feature-name>/architecture.md (size L/XL only: modules, components, impacts)
-    - .specs/features/<date>-<feature-name>/plan.md (units, the scenarios each delivers, "Spec Coverage")
+    - .specs/features/<date>-<feature-name>/plan.md (units, the scenarios and spec items each delivers, "Breakdown")
     - .specs/features/<date>-<feature-name>/implementation-status.md (units, files per unit, and the
       "Scenario tests" each unit reported: start from them)
     - The diff of the feature: `git diff <base>...HEAD`, or `git status` + `git diff` when uncommitted.
@@ -87,7 +87,7 @@ Agent:
        Coverage" table of spec.md links them). One left with no Met scenario is a High finding,
        unless the table marks it `not covered: <reason>` (then list it in the assessment).
     2. Spec items: every API-n, DATA-n, INT-n and NFR-n of spec.md is implemented as specified (the
-       "Spec Coverage" table of plan.md says which unit owns it). An item no unit delivered is a High
+       "Breakdown" table of plan.md says which unit owns it). An item no unit delivered is a High
        finding ("dropped requirement").
     3. Integration between units: contracts between stories (API shapes, events, types, migrations
        order) agree on both sides; no unit relies on something another unit changed incompatibly.

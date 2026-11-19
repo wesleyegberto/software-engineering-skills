@@ -458,8 +458,11 @@ The plan is read by a tool, so the format of the units is strict:
   the id of a spec scenario (for example `- [ ] **SC-3**`, then its tag `[integration]` and title)
   or, for an enabler with no scenario, its own id `E<n>-AC<m>`, title and tag. Do not copy the
   Given / When / Then steps: they stay in `spec.md`;
-- every `SC-n`, `API-n`, `DATA-n`, `INT-n` and `NFR-n` of `spec.md` is delivered by a unit
-  ("Spec Coverage" table).
+- every `SC-n` of `spec.md` is in one unit's acceptance criteria and every `API-n`, `DATA-n`,
+  `INT-n` and `NFR-n` in one unit's `**Delivers:**` line; a "Breakdown" table (one row per unit:
+  #, type, title, depends on, scenarios, delivers) summarizes them and is the plan's only
+  summary table (no other breakdown, summary or per-item coverage table). An item deliberately left out goes to a "Not planned" list:
+  `- <id> — not planned: <reason>`.
 Keep units small enough to be implemented and reviewed one at a time.
 {retry}
 {_HEADLESS}

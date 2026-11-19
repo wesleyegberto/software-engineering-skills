@@ -287,7 +287,7 @@ docs/
 | `codebase-analysis.md` | Current code state, patterns, reuse, testing patterns, impact map | specify | `prd.md` | specify, plan, implementation agents |
 | `spec.md` | Use cases `UC-n`, scenarios `SC-n`, API, data, integrations, UI, NFRs; architectural decisions for S/M; PRD coverage | specify | `prd.md` ids | plan, implementation agents, reviewers |
 | `architecture.md` (L/XL) | Modules, components, impacts, decisions, risks | specify | `spec.md` ids | plan, implementation agents, reviewers |
-| `plan.md` | Enablers, stories, tasks, the scenarios each unit delivers, spec coverage, Definition of Done | plan | `spec.md` ids | implement, factory |
+| `plan.md` | Enablers, stories, tasks, a breakdown with the scenarios and spec items each unit delivers, Definition of Done | plan | `spec.md` ids | implement, factory |
 
 A requirement that must reach the code lives in the spec: implementation agents do not read the PRD.
 
