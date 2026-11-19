@@ -1,4 +1,4 @@
-"""Lifecycle of a unit: preconditions, worktree, implementer, tests, review, recording."""
+"""Lifecycle of a unit: preconditions, worktree (or the checkout, in place), implementer, tests, review, recording."""
 
 from __future__ import annotations
 
@@ -154,6 +154,39 @@ def attempts_prefix(factory: Factory, node: Node) -> str:
     return f"refs/factory-attempts/{factory.feature}/{node.slug}/"
 
 
+def in_place_changes(repo: Path, folder: Path) -> list[str]:
+    """Files with uncommitted changes in the project checkout, outside the feature folder and
+    `.claude/` (in-place mode: what a unit changed, or what was left before it)."""
+    try:
+        rel = folder.resolve().relative_to(repo.resolve()).as_posix().rstrip("/")
+    except ValueError:
+        rel = None
+    return [p for p in worktree.changed_files(repo)
+            if not (p.startswith(".claude/") or (rel and (p == rel or p.startswith(rel + "/"))))]
+
+
+def _check_in_place(repo: Path, folder: Path, node_id: str, *, answering: bool) -> None:
+    """In-place mode: a unit starts only on a clean checkout, so its review and its commit hold
+    its own work and nothing else. A retry or an answer resumes on what the unit itself left.
+    Raises before the unit is claimed: no attempt is spent."""
+    factory = state.load(folder)
+    if not factory.policy.in_place or answering:
+        return
+    node = _lookup(factory, node_id)
+    if node.status in (NodeStatus.FAILED, NodeStatus.BLOCKED):
+        return
+    current = worktree.current_branch(repo)
+    if factory.feature_branch and current != factory.feature_branch:
+        raise UnitError(f"the project is on `{current or 'a detached HEAD'}`, not on "
+                        f"`{factory.feature_branch}`; run `git switch {factory.feature_branch}`")
+    left = in_place_changes(repo, folder)
+    if left:
+        more = f" (+{len(left) - 8})" if len(left) > 8 else ""
+        raise UnitError(f"{node.id} runs in place and the checkout has uncommitted changes: "
+                        f"{', '.join(left[:8])}{more}. Commit or stash them (or finish the unit "
+                        "that left them) and run again")
+
+
 def _unit_base(repo: Path, factory: Factory) -> str | None:
     """Where a new unit branch starts: the integration branch when it already holds the units
     done so far (incremental integration), else the feature branch (or HEAD)."""
@@ -251,11 +284,22 @@ def _execute(folder: Path, node_id: str, *, repo: Path | None, run: RunFn,
              answers: str | None) -> Node:
     folder = folder.resolve()
     repo = (repo or repo_root(folder)).resolve()
+    _check_in_place(repo, folder, node_id, answering=answers is not None)
     factory, node, previous, before = _claim(folder, node_id, answering=answers is not None)
     prog = _Progress()
+    in_place = factory.policy.in_place and worktree.toplevel(repo) is not None
     try:
         cwd = repo
-        if factory.policy.worktree and worktree.toplevel(repo):
+        if in_place and answers is None and node.attempts > 1:
+            # keep what the failed attempt left before the retry builds on top of it
+            ref = f"{attempts_prefix(factory, node)}{node.attempts - 1}"
+            try:
+                if worktree.snapshot(repo, ref, f"{node.id} attempt {node.attempts - 1} "
+                                                f"({before.status.value})"):
+                    prog.attempt_ref = ref
+            except worktree.WorktreeError as exc:  # best effort: never costs the attempt
+                prog.warnings.append(f"the previous attempt was not saved: {exc}")
+        elif factory.policy.worktree and worktree.toplevel(repo):
             old = Path(node.worktree) if node.worktree else None
             if answers is None and node.attempts > 1 and old and old.exists():
                 # keep what the failed attempt left before the retry builds on top of it
@@ -285,13 +329,21 @@ def _execute(folder: Path, node_id: str, *, repo: Path | None, run: RunFn,
         status, error = asyncio.run(_pipeline(
             run, prog, factory=factory, node=node, folder=folder, cwd=cwd, art=art, block=block,
             prompt=prompt, resume=resume))
+        left: list[str] = []
+        message = f"feat({factory.feature}): {node.id} {node.title}"
         if status is NodeStatus.DONE and prog.branch:
-            left = worktree.commit(cwd, f"feat({factory.feature}): {node.id} {node.title}",
-                                   prog.handoff.files if prog.handoff else None)
-            if left:
-                more = f" (+{len(left) - 8})" if len(left) > 8 else ""
-                prog.warnings.append("left out of the commit (not declared in the handoff): "
-                                     f"{', '.join(left[:8])}{more}")
+            left = worktree.commit(cwd, message, prog.handoff.files if prog.handoff else None)
+        elif status is NodeStatus.DONE and in_place:
+            # everything the review saw (the checkout was clean when the unit started), but never
+            # the feature folder (run state, documents) or .claude/
+            changed = in_place_changes(repo, folder)
+            if changed:
+                worktree.commit(repo, message, changed)
+            left = in_place_changes(repo, folder)
+        if left:
+            more = f" (+{len(left) - 8})" if len(left) > 8 else ""
+            prog.warnings.append("left out of the commit (not declared in the handoff): "
+                                 f"{', '.join(left[:8])}{more}")
     except AgentError as exc:
         if exc.rate_limited:
             _restore(folder, node_id, before, prog)

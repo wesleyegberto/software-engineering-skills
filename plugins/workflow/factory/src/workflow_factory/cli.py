@@ -115,7 +115,13 @@ def _init(a: argparse.Namespace) -> int:
     factory = Factory(feature=folder.name, stages=stages) if stages else plan.import_plan(folder, repo)
     state.validate_dag(factory)
     policy = factory.policy
-    policy.worktree = not a.no_worktree
+    if a.in_place and a.no_worktree:
+        raise ValueError("--in-place and --no-worktree are exclusive")
+    if a.in_place and (worktree.toplevel(repo) is None or not worktree.has_commits(repo)):
+        raise engine.UnitError("--in-place needs a git repository with at least one commit; "
+                               "make an initial commit or use --no-worktree")
+    policy.worktree = not (a.no_worktree or a.in_place)
+    policy.in_place = a.in_place
     policy.context = a.context
     policy.autonomy = Autonomy(a.autonomy)
     policy.parallel = a.parallel
@@ -137,10 +143,16 @@ def _init(a: argparse.Namespace) -> int:
         if not policy.test_commands:
             print("warning: no test command detected; the test step is turned off "
                   "(use --test-command)", file=sys.stderr)
-    if policy.worktree:
+    if policy.uses_git:
         factory.base_branch, factory.feature_branch = _feature_branch(folder, repo, a.base)
     else:  # no branches, no commits: the work stays in the project directory
         factory.base_branch = worktree.current_branch(repo)
+    if policy.in_place:
+        if not factory.feature_branch:
+            raise engine.UnitError("--in-place needs the feature folder inside the repository")
+        if policy.parallel > 1:
+            print("warning: --in-place runs one unit at a time; --parallel is ignored",
+                  file=sys.stderr)
     state.save(folder, factory)
     if factory.feature_branch:
         pipeline.exclude_run_state(folder, repo)
@@ -296,7 +308,11 @@ def main(argv: list[str] | None = None) -> int:
                    help="skill: follow the stack's *-feature-development skill; internal: follow the "
                         "stack profile kept by the factory (see `wfactory stacks`)")
     i.add_argument("--no-pr", action="store_true", help="do not push the branch or open a PR")
-    i.add_argument("--no-worktree", action="store_true", help="run the units in the repository itself")
+    i.add_argument("--no-worktree", action="store_true", help="run the units in the repository itself, "
+                                                             "with no branches, no commits and no integration")
+    i.add_argument("--in-place", action="store_true",
+                   help="no worktrees: run the units one by one in the project checkout, on the feature "
+                        "branch, committing each one there; the suite and the PR run from that branch")
     i.add_argument("--context", choices=["lean", "full"], default="lean",
                    help="lean: only the role's plugins; full: every plugin the user has")
     i.add_argument("--test-command", help="suite command (default: detected from the stack)")

@@ -203,6 +203,10 @@ def render_status(factory: Factory, folder: Path | None = None) -> str:
     if factory.feature_branch:
         lines.append(f"Branches: documents on `{factory.feature_branch}`; pull request into "
                      f"`{factory.base_branch}`")
+    pol = factory.policy
+    lines.append("Isolation: " + ("one worktree per unit" if pol.worktree else
+                                  "in place (units committed one by one on the feature branch)"
+                                  if pol.in_place else "none (project directory, no commits)"))
     gates = sorted(factory.policy.active_gates())
     lines.append("Gates: " + (", ".join(gates) if gates else "none (full autonomy)"))
     lines += _integration_lines(factory)

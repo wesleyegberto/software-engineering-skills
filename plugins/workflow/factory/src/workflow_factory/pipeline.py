@@ -292,7 +292,7 @@ def sync_docs(folder: Path, repo: Path, factory: Factory, message: str) -> str |
     Only the documents are committed, never anything else the user has staged. Returns a warning instead of failing when it cannot commit.
     """
     branch = factory.feature_branch
-    if not branch or not factory.policy.worktree or not factory.policy.commit_docs:
+    if not branch or not factory.policy.uses_git or not factory.policy.commit_docs:
         return None
     folder, repo = folder.resolve(), repo.resolve()
     current = worktree.current_branch(repo)
@@ -315,7 +315,7 @@ def sync_docs(folder: Path, repo: Path, factory: Factory, message: str) -> str |
 def wrong_branch(repo: Path, factory: Factory) -> str | None:
     """Reason to stop when the project checkout left the feature branch, or None."""
     branch = factory.feature_branch
-    if not branch or not factory.policy.worktree or factory.integration.status is NodeStatus.DONE:
+    if not branch or not factory.policy.uses_git or factory.integration.status is NodeStatus.DONE:
         return None  # after the integration nothing reads or writes the documents there any more
     current = worktree.current_branch(repo)
     if current == branch:
@@ -456,6 +456,9 @@ def integrate(folder: Path, repo: Path) -> None:
     """Final integration: every unit on the integration branch, the suite on the result, and the
     final documents commit. With incremental integration most of it is already done."""
     factory = state.load(folder)
+    if factory.policy.in_place:
+        _integrate_in_place(folder, repo, factory)
+        return
     branches = [n.branch for n in factory.nodes if n.branch]
     if not factory.policy.worktree or (not branches and not factory.integration.branch):
         with state.transaction(folder) as f:  # no-worktree mode: the work is in the project
@@ -498,6 +501,67 @@ def integrate(folder: Path, repo: Path) -> None:
                 f.integration.warnings.append(warning)
     if not error and factory.policy.delete_unit_branches:
         _delete_integrated_units(folder, repo)
+
+
+def _integrate_in_place(folder: Path, repo: Path, factory: Factory) -> None:
+    """In-place integration: the units are already committed one after another on the feature
+    branch, in the project checkout. Runs the suite (and the end-to-end suite) there, unless
+    nothing changed since the last green run, then commits the final documents."""
+    with state.transaction(folder) as f:
+        f.integration.status = NodeStatus.RUNNING
+    error, tests = None, factory.integration.tests
+    branch = factory.feature_branch
+    try:
+        current = worktree.current_branch(repo)
+        if branch and current != branch:
+            raise worktree.WorktreeError(f"the project is on `{current or 'a detached HEAD'}`, "
+                                         f"not on `{branch}`; run `git switch {branch}`")
+        key = _tested_key(repo, factory, e2e=True)
+        if key != factory.integration.tested_head:
+            tests, failing = _suite(folder, repo, factory, e2e=True)
+            if failing:
+                error = (f"the suite failed on `{branch}`: `{failing}`. Fix it in {repo} "
+                         "(commit there) and run again")
+            else:
+                factory.integration.tested_head = key
+    except (worktree.WorktreeError, OSError) as exc:
+        error = str(exc)
+    with state.transaction(folder) as f:
+        i = f.integration
+        i.status = NodeStatus.FAILED if error else NodeStatus.DONE
+        i.error, i.tests = error, tests
+        i.warnings = [w for w in [_e2e_warning(folder, factory)] if w]
+        i.tested_head = factory.integration.tested_head
+        i.merged = [n.id for n in f.nodes if n.status is NodeStatus.DONE]
+        i.branch, i.worktree = branch, str(repo)  # the PR goes from the feature branch
+    if not error and factory.policy.commit_docs:
+        try:
+            warning = _commit_docs_in_place(folder.resolve(), repo, factory.feature)
+        except (worktree.WorktreeError, OSError) as exc:
+            warning = f"the feature documents were not committed: {exc}"
+        if warning:
+            with state.transaction(folder) as f:
+                f.integration.warnings.append(warning)
+
+
+def _commit_docs_in_place(folder: Path, repo: Path, feature: str) -> str | None:
+    """Commits the final feature documents on the feature branch, in the project checkout, and
+    nothing else. Returns a warning when they cannot be committed."""
+    try:
+        rel = folder.relative_to(repo.resolve())
+    except ValueError:
+        return "the feature folder is outside the repository; its documents were not committed"
+    if worktree.is_ignored(repo, str(rel)):
+        return (f"`{rel}` is ignored by the project's .gitignore; the feature documents were not "
+                "committed")
+    docs = [str(d.relative_to(repo.resolve())) for d in feature_docs(folder)]
+    status = str(rel / state.IMPLEMENTATION_STATUS_FILE)
+    forced = [d for d in docs if d == status]  # run state in .git/info/exclude
+    paths = [d for d in docs if d != status]
+    if paths:  # never empty in practice: plan.md is there
+        worktree.commit_paths(repo, paths, f"docs({feature}): add the feature documents",
+                              force=forced)
+    return None
 
 
 def _delete_integrated_units(folder: Path, repo: Path) -> list[str]:
@@ -587,6 +651,8 @@ def clean(folder: Path, *, repo: Path | None = None, apply: bool = False,
     folder = folder.resolve()
     repo = (repo or engine.repo_root(folder)).resolve()
     factory = state.load(folder)
+    if factory.policy.in_place:
+        return []  # in place: no worktrees or factory branches; the work is on the feature branch
     integ = factory.integration
     busy = [n.id for n in factory.nodes if n.status is NodeStatus.RUNNING]
     if busy or integ.status is NodeStatus.RUNNING:
@@ -715,7 +781,10 @@ def advance(folder: Path, *, repo: Path | None = None, run: RunFn = run_agent,
     workers = (parallel or factory.policy.parallel) if isolated else 1
     while True:
         factory = state.load(folder)
-        batch = state.runnable(factory)[:workers]
+        candidates = state.runnable(factory)
+        if factory.policy.in_place:  # a retry first: it resumes on what it left in the checkout
+            candidates.sort(key=lambda n: n.status is NodeStatus.PENDING)
+        batch = candidates[:workers]
         if not batch:
             break
         error, limited = _run_units(folder, repo, run, [n.id for n in batch])

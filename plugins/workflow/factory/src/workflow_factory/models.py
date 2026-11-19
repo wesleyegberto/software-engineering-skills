@@ -59,6 +59,10 @@ class Policy(BaseModel):
     max_budget_usd_per_unit: float | None = None
     timeout_s_per_unit: int = Field(3600, ge=1)
     worktree: bool = True  # one git worktree per unit
+    # in place: no worktrees; the units run one after another in the project checkout, on the
+    # feature branch (the one checked out at init), each committed there once done. Needs
+    # `worktree` False.
+    in_place: bool = False
     context: Literal["lean", "full"] = "lean"  # lean: only the role's plugins
     # role -> model; overrides DEFAULT_MODELS. "inherit" uses the Claude Code default.
     models: dict[str, str] = Field(default_factory=dict)
@@ -90,6 +94,11 @@ class Policy(BaseModel):
     # An explicit `gates` wins; None derives from `autonomy`.
     autonomy: Autonomy = Autonomy.GATED
     gates: list[str] | None = None
+
+    @property
+    def uses_git(self) -> bool:
+        """Whether the factory commits: worktrees, or in-place on the feature branch."""
+        return self.worktree or self.in_place
 
     def test_command(self, stack: str | None) -> str | None:
         return self.test_commands.get(stack or "") or self.test_commands.get("*")

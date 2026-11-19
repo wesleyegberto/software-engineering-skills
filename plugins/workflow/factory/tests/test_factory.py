@@ -2136,3 +2136,140 @@ def test_reset_readiness_forgets_that_the_agent_drafted_the_prd(prd_project):
     assert not state.load(folder).stage("readiness").drafted
     out = pipeline.advance(folder, run=_pipeline_agent(_stages(folder)))  # prd.md now exists
     assert "gate spec" in out.reason
+
+
+# --- in-place mode ----------------------------------------------------------
+
+def _in_place(project) -> tuple[Path, Path]:
+    repo, folder = project
+    assert main(["init", str(folder), "--force", "--in-place", "--no-tests"]) == 0
+    return repo, folder
+
+
+def test_in_place_init_keeps_the_feature_branch_and_turns_worktrees_off(project):
+    repo, folder = _in_place(project)
+    f = state.load(folder)
+    assert f.policy.in_place and not f.policy.worktree and f.policy.uses_git
+    assert f.feature_branch == FEATURE == worktree.current_branch(repo) and f.base_branch == "main"
+
+
+def test_in_place_init_rejects_no_worktree_and_a_repo_without_commits(project, tmp_path):
+    _, folder = project
+    assert main(["init", str(folder), "--force", "--in-place", "--no-worktree"]) == 2
+    bare = tmp_path / "bare" / ".specs" / "features" / "x"
+    bare.mkdir(parents=True)
+    (bare / "plan.md").write_text(PLAN)
+    _git(tmp_path / "bare", "init", "-q")
+    assert main(["init", str(bare), "--in-place", "--no-tests"]) == 2
+
+
+def test_in_place_runs_every_unit_in_the_checkout_and_commits_each_on_the_feature_branch(project):
+    repo, folder = _in_place(project)
+    calls: list = []
+    out = pipeline.advance(folder, run=_agent(Handoff(status="done"), calls,
+                                              touch=["e1.txt", "s1.txt", "s2.txt"]))
+    assert out.code == pipeline.COMPLETE, out.reason
+    assert {Path(c[1].cwd) for c in calls} == {repo.resolve()}
+    subjects = _git(repo, "log", "--format=%s", FEATURE).splitlines()
+    assert [s for s in subjects if s.startswith("feat(")] == [
+        "feat(2026-01-01-export): S2 List exports", "feat(2026-01-01-export): S1 Export orders",
+        "feat(2026-01-01-export): E1 Create schema"]
+    # each unit's commit holds only its own file
+    assert _git(repo, "show", "--name-only", "--format=", f"{FEATURE}~1").count(".txt") <= 1
+    f = state.load(folder)
+    assert f.integration.status is NodeStatus.DONE and f.integration.branch == FEATURE
+    assert all(n.branch is None and n.worktree is None for n in f.nodes)
+    assert not _git(repo, "branch", "--list", "factory/*")
+    assert not (repo / ".claude" / "worktrees").exists()
+    assert worktree.current_branch(repo) == FEATURE and not engine.in_place_changes(repo, folder)
+
+
+def test_in_place_reviewer_sees_only_the_unit_under_review(project):
+    repo, folder = _in_place(project)
+    seen: list[list[str]] = []
+    names = ["e1.txt", "s1.txt", "s2.txt"]
+
+    async def run(prompt, options, *, trace_path, timeout_s, schema):
+        cwd = Path(options.cwd)
+        if schema is Review:
+            seen.append(engine.in_place_changes(cwd, folder))
+            return AgentResult(APPROVED, cost_usd=0.0, session_id="r", num_turns=1)
+        (cwd / names.pop(0)).write_text("x")
+        return AgentResult(Handoff(status="done"), cost_usd=0.0, session_id="s", num_turns=1)
+
+    assert pipeline.advance(folder, run=run).code == pipeline.COMPLETE
+    assert seen == [["e1.txt"], ["s1.txt"], ["s2.txt"]]
+
+
+def test_in_place_unit_does_not_start_on_a_dirty_checkout_and_spends_no_attempt(project):
+    repo, folder = _in_place(project)
+    (repo / "pyproject.toml").write_text("[project]\nname='dirty'\n")
+    with pytest.raises(engine.UnitError, match="uncommitted changes: pyproject.toml"):
+        engine.run_unit(folder, "E1", run=_agent(Handoff(status="done")))
+    assert state.load(folder).node("E1").attempts == 0
+    out = pipeline.advance(folder, run=_agent(Handoff(status="done")))
+    assert out.code == pipeline.ATTENTION and "pyproject.toml" in out.reason
+
+
+def test_in_place_retry_resumes_on_its_leftovers_and_saves_them_first(project):
+    repo, folder = _in_place(project)
+    node = engine.run_unit(folder, "E1", run=_agent(Handoff(status="blocked"), touch="e1.txt"))
+    assert node.status is NodeStatus.BLOCKED and (repo / "e1.txt").exists()
+    node = engine.run_unit(folder, "E1", run=_agent(Handoff(status="done"), touch="e1.txt"))
+    assert node.status is NodeStatus.DONE and node.attempt_refs
+    assert "e1.txt" in _git(repo, "show", "--name-only", "--format=", node.attempt_refs[0])
+    assert "e1.txt" in _git(repo, "show", "--name-only", "--format=", "HEAD")
+
+
+def test_in_place_scheduler_retries_the_unit_with_leftovers_first():
+    f = Factory(feature="x", policy=Policy(worktree=False, in_place=True), nodes=[
+        Node(id="E1", kind="enabler", title="a"),
+        Node(id="E2", kind="enabler", title="b", status=NodeStatus.FAILED, attempts=1)])
+    candidates = state.runnable(f)
+    candidates.sort(key=lambda n: n.status is NodeStatus.PENDING)
+    assert [n.id for n in candidates] == ["E2", "E1"]
+
+
+def test_in_place_final_suite_runs_on_the_checkout_and_failure_names_it(project):
+    repo, folder = _in_place(project)
+    _with_tests(folder, "true", e2e_command="test -f e2e-ok", max_review_rounds=0)
+    agent = _agent(Handoff(status="done"), touch=["e1.txt", "s1.txt", "s2.txt"])
+    out = pipeline.advance(folder, run=agent)
+    assert out.code == pipeline.ATTENTION and "integration failed" in out.reason
+    assert str(repo.resolve()) in out.reason and "test -f e2e-ok" in out.reason
+    (repo / "e2e-ok").write_text("x")
+    _git(repo, "add", "e2e-ok")
+    _git(repo, "commit", "-q", "-m", "fix e2e")
+    out = pipeline.advance(folder, run=agent)
+    assert out.code == pipeline.COMPLETE, out.reason
+    assert [t.command for t in state.load(folder).integration.tests] == ["true", "test -f e2e-ok"]
+    assert "implementation-status.md" in _git(repo, "show", "--name-only", "--format=", "HEAD")
+
+
+def test_in_place_clean_has_nothing_to_remove(project):
+    repo, folder = _in_place(project)
+    assert pipeline.advance(folder, run=_agent(Handoff(status="done"),
+                                               touch=["e1.txt", "s1.txt", "s2.txt"])).code == 0
+    assert pipeline.clean(folder, apply=True, force=True) == []
+    assert worktree.branch_exists(repo, FEATURE)
+
+
+def test_in_place_publishes_the_feature_branch(project):
+    repo, folder = _in_place(project)
+    remote = repo.parent / "remote.git"
+    _git(repo.parent, "init", "-q", "--bare", str(remote))
+    _git(repo, "remote", "add", "origin", str(remote))
+    _git(repo, "push", "-q", "origin", "main")
+    with state.transaction(folder) as f:
+        f.policy.gates = []
+    opened: list = []
+
+    def gh(path, base, branch, title, body):
+        opened.append((Path(path), base, branch))
+        return "https://example.com/pr/1"
+
+    out = pipeline.advance(folder, run=_agent(Handoff(status="done"),
+                                              touch=["e1.txt", "s1.txt", "s2.txt"]), gh=gh)
+    assert out.code == pipeline.COMPLETE and "pr/1" in out.reason
+    assert opened == [(repo.resolve(), "main", FEATURE)]
+    assert _git(remote, "rev-parse", FEATURE) == _git(repo, "rev-parse", FEATURE)

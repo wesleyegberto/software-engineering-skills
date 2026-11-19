@@ -22,6 +22,7 @@ The order of the work, the retries, the tests, the merges and the approvals are 
     - [5. When the run stops with `attention`](#5-when-the-run-stops-with-attention)
     - [6. Running a single unit by hand](#6-running-a-single-unit-by-hand)
     - [7. Cleaning up worktrees and branches](#7-cleaning-up-worktrees-and-branches)
+    - [8. Isolation modes: worktrees, in place or none](#8-isolation-modes-worktrees-in-place-or-none)
   - [Command reference](#command-reference)
     - [Dashboard options](#dashboard-options)
       - [Registry, heartbeat and security](#registry-heartbeat-and-security)
@@ -324,6 +325,37 @@ Unit worktrees and branches are already removed when the integration finishes (p
 
 Removing a worktree discards uncommitted files (caches, lockfiles and anything undeclared in the handoff). Local branches and the saved attempts of the removed units are deleted; nothing is deleted on the remote. `--force` also removes work marked as kept (unmerged/unpushed work is lost). `clean` refuses to run while a unit or integration is actively running.
 
+### 8. Isolation modes: worktrees, in place or none
+
+By default every unit runs in its own git worktree. Two `init` options change that:
+
+```bash
+wfactory init <folder> --in-place     # no worktrees: units run in the checkout, committed one by one on the feature branch
+wfactory init <folder> --no-worktree  # no worktrees, no branches, no commits (also works outside git)
+```
+
+| Aspect | Worktrees (default) | `--in-place` | `--no-worktree` |
+|---|---|---|---|
+| Where a unit runs | `.claude/worktrees/factory-<folder>-<slug>` | The project checkout | The project checkout |
+| Feature branch | `feature/<folder>` created on the base branch (else the current branch) | Same as the default | None: the current branch, untouched |
+| Documents commits (after `init` and each stage) | Yes | Yes, on the feature branch | No |
+| Unit branch | `factory/<folder>/<unit>` | None | None |
+| Unit commit | `feat(<folder>): <id> <title>` on the unit branch (declared files only) | `feat(<folder>): <id> <title>` on the feature branch (every change outside the feature folder and `.claude/`) | None |
+| Before a unit starts | Worktree created from the integration branch | The checkout must be clean outside the feature folder (else `attention`, no attempt spent); a retry or an answer resumes on what the unit left | Nothing |
+| What the reviewer sees | Only the unit's uncommitted work | Only the unit's uncommitted work (clean checkout + commit per unit) | Every unit done so far, plus any change you had before |
+| Saved attempt before a retry | `refs/factory-attempts/...` | `refs/factory-attempts/...` | No |
+| `--parallel` | Honoured | Ignored (one unit at a time; retries first) | Ignored |
+| Unit test suite | In the worktree | In the checkout | In the checkout |
+| Incremental integration | Merge into `factory/<folder>/integration` and suite after each batch | Not needed: the units are already in sequence on the branch | No |
+| Final suite and `--e2e-command` | On the integration branch | On the feature branch, in the checkout | Not run |
+| Final documents commit | On the integration branch | On the feature branch | No |
+| Pull request | From `factory/<folder>/integration` | From the feature branch | Not opened |
+| `wfactory clean` | Removes the worktrees and factory branches | Nothing to remove | Nothing to remove |
+| Your checkout during the run | Free to use (stay on the feature branch) | Owned by the factory: do not edit it | Owned by the factory: do not edit it |
+| Needs git with a commit | Yes | Yes | No |
+
+Use `--in-place` when worktrees get in the way (heavy dependency installs per worktree, tools tied to the project path, local services) and you want every unit on the branch you are on. You lose parallelism and the isolation of your checkout; you keep a commit, a test run and an independent review per unit, the final suite and the pull request.
+
 ## Command reference
 
 | Command | Purpose |
@@ -355,6 +387,7 @@ Removing a worktree discards uncommitted files (caches, lockfiles and anything u
 | `--test-command "<cmd>"` | Use this command for every stack instead of the detected one |
 | `--no-tests` | Turn the test step off |
 | `--e2e-command "<cmd>"` | End-to-end suite, run once on the final integration (the spec's `[e2e]` scenarios); default: not run |
+| `--in-place` | Run units one by one in the project checkout, each committed on the feature branch; the final suite and the PR run from that branch (see [Isolation modes](#8-isolation-modes-worktrees-in-place-or-none)) |
 | `--no-worktree` | Run units in the project root, with no branches, no commits and no integration |
 | `--context lean\|full` | `lean` (default) loads only the plugins a role needs; `full` loads everything the user has installed |
 | `--base <branch>` | Branch the pull request goes to (default: the repo's default branch). When `init` runs on it, it creates and checks out `feature/<folder>` |
@@ -397,7 +430,7 @@ Edit the `policy` object in `factory.json` to change these.
 |-------|---------|---------|
 | `autonomy` | `gated` | Preset of gates (see [Gates and autonomy](#gates-and-autonomy)) |
 | `gates` | none | Explicit list of gates; overrides `autonomy` |
-| `parallel` | 1 | Units running at the same time; needs worktrees |
+| `parallel` | 1 | Units running at the same time; needs worktrees (ignored with `in_place`) |
 | `open_pr` | true | Publish the integration branch and open the pull request |
 | `commit_docs` | true | Commit the feature documents: on the feature branch after `init` and each stage, and the final ones on the integration branch |
 | `incremental_integration` | true | Merge each unit into the integration branch as soon as it is done and run the suite there; later units start from it |
@@ -413,6 +446,7 @@ Edit the `policy` object in `factory.json` to change these.
 | `max_review_rounds` | 2 | Fix rounds after a review that requests changes; `0` turns the review off |
 | `implementer` | `skill` | `skill`: follows stack's `*-feature-development` skill; `internal`: uses built-in stack profiles (`profiles.py`) |
 | `worktree` | true | One git worktree per unit |
+| `in_place` | false | With `worktree` false: units run one by one in the checkout, committed on the feature branch (`init --in-place`) |
 | `context` | `lean` | Which plugins the agents load |
 | `models` | see below | Model per role; overrides the defaults. `"inherit"` uses the user's Claude Code default |
 
@@ -487,6 +521,7 @@ The feature's documents are versioned with the code, as GitHub Spec Kit and Kiro
 - **Run state stays out of git:** `factory.json`, `.factory.*`, traces, logs, answers and `implementation-status.md` (rewritten on every change) go to the local `.git/info/exclude`, as do the factory worktrees. The rule holds on every branch, so switching back to the default branch and pulling the merged pull request never collides with local files.
 - **Pull request:** from the integration branch into the default branch (or `--base`).
 - **During the run**, keep the checkout on the feature branch: `run` stops and asks you to switch back otherwise. After the integration you can switch freely.
+- `--in-place` keeps the feature branch and the documents commits, but creates no unit or integration branches: each unit is committed straight on the feature branch, and the PR goes from it.
 - `--no-worktree` creates no branches and no commits; `"commit_docs": false` in the policy turns the documents commits off.
 
 ### Gates and autonomy

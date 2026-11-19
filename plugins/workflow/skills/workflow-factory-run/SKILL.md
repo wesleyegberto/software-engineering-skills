@@ -19,7 +19,7 @@ Do not write the PRD, the spec or the plan, implement, fix or review code yourse
 |---|---|---|
 | Starts from | An approved `plan.md` | `prd.md`, `spec.md` or `plan.md` |
 | Who orchestrates | This conversation, with subagents | The `wfactory` tool, outside the conversation |
-| Isolation | One optional worktree for the feature | One worktree and one branch per unit |
+| Isolation | One optional worktree for the feature | One worktree and one branch per unit (or, with `--in-place`, the checkout itself, one commit per unit on the feature branch) |
 | Tests | At the end | By the tool after every unit, and again on the merged result |
 | Review | Inside the implementing agent | Separate read-only agent, with bounded fix rounds |
 | Result | Changes in the working tree | One commit per unit, an integration branch and a pull request |
@@ -59,8 +59,9 @@ Run every command from the project root. Check, and stop with a clear message if
 - **Autonomy:** `gated` (recommended: stops for approval of the PRD when the tool wrote it, of the spec, of the plan and before the pull request), `supervised` (also stops after each unit) or `full` (no stops).
 - **Pull request:** open one at the end, or stop at the integration branch (`--no-pr`). Opening it publishes a branch to `origin`; it needs the GitHub CLI logged in.
 - **Parallel units:** 1 (default) or more. More is faster and consumes the usage limit faster.
+- **Isolation:** one worktree per unit (default, recommended) or in place (`--in-place`: no worktrees; the units run one at a time in the project checkout and are committed one by one on the feature branch, which then goes to the pull request; the checkout must stay untouched during the run and parallel units are ignored). Offer in place when the user wants to run on the local branch without worktrees.
 
-Then run `wfactory init <folder> --autonomy <choice>` with the matching options (`--no-pr`, `--parallel <n>`, `--no-worktree`) and show its output. Confirm the detected stack and test command (the `Tests:` line). When the folder already had a `plan.md`, relay any `warning: coverage:` line (a spec scenario or item no unit delivers): ask whether to fix the plan first (then `init --force`) or run it as it is. If the user gives another command, re-run `init` with `--force --test-command "<cmd>"`. If the project has an end-to-end suite (Playwright, Cypress, ...), pass it with `--e2e-command "<cmd>"`: it runs once on the final integration, for the spec's `[e2e]` scenarios; without it they stay manual checks.
+Then run `wfactory init <folder> --autonomy <choice>` with the matching options (`--no-pr`, `--parallel <n>`, `--in-place`, `--no-worktree`) and show its output. Confirm the detected stack and test command (the `Tests:` line). When the folder already had a `plan.md`, relay any `warning: coverage:` line (a spec scenario or item no unit delivers): ask whether to fix the plan first (then `init --force`) or run it as it is. If the user gives another command, re-run `init` with `--force --test-command "<cmd>"`. If the project has an end-to-end suite (Playwright, Cypress, ...), pass it with `--e2e-command "<cmd>"`: it runs once on the final integration, for the spec's `[e2e]` scenarios; without it they stay manual checks.
 
 `init` versions the feature documents with the code. On the project's default branch it creates and checks out `feature/<folder>` and commits the documents there (its output says so); on another branch, it uses that branch. Tell the user which branch holds the documents and that the checkout must stay on it while the factory runs: the pull request goes from the integration branch into the default branch. If `init` refuses because `feature/<folder>` already exists, ask whether to switch to it (`git switch feature/<folder>`) and run `init` again. If `run` later stops because the checkout left the feature branch, ask before switching back.
 
@@ -100,6 +101,7 @@ The details under the table say what happened.
 - **A stage or unit in `needs_human`**: its questions are the lines with `?`. Ask them with `AskUserQuestion`, write the answers to a temporary file (question and answer pairs) and run `wfactory answer <folder> <id> --file <file>` in the background (`<id>` is the unit, or `readiness`, `spec`, `plan`). For `readiness`, the user may instead choose to go on with the PRD as it is: `wfactory approve <folder> readiness`.
 - **`blocked` or `failed` with the attempts used up**: show the reason exactly as printed (error, unmet criteria, failing test command and its log path, review findings). Ask what to do: try again (`wfactory reset <folder> <id>`, then run), or stop. Do not reset on your own.
 - **Integration failed**: a merge conflict or a failing suite on the integration branch. Show the message, which names the worktree and the command. This needs a person: offer to help resolve the conflict in that worktree only if the user asks.
+- **In place, the checkout has uncommitted changes** (`runs in place and the checkout has uncommitted changes`): a unit only starts on a clean checkout. Show the files. Ask the user to commit or stash them (or to finish the unit that left them); do not do it yourself. Then run again.
 - **Publishing failed**: show the message (no `gh`, not logged in, rejected by the remote). After the user fixes it, run again.
 - **Something `running` although nothing is running** (an earlier session was interrupted): tell the user and, on confirmation, `wfactory reset <folder> <id>`.
 
