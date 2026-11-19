@@ -284,23 +284,23 @@ Skills to orchestrate the software development lifecycle — from a raw idea, a 
 
 | Category | Items |
 |----------|-------|
-| 🧰 Skills | `workflow-explore-idea`, `workflow-create-prd`, `workflow-prd-to-plan`, `workflow-implement`, `workflow-factory-run`, `workflow-quick-fix`, `workflow-intake`, `workflow-setup` |
+| 🧰 Skills | `workflow-explore-idea`, `workflow-specify`, `workflow-plan`, `workflow-implement`, `workflow-factory-run`, `workflow-quick-fix`, `workflow-intake`, `workflow-setup` |
 
 Recommended flow:
 
 ```
 Raw idea | Jira issue | file ─┬─ small fix ──────────────→ workflow-quick-fix
-                              └─ feature → workflow-explore-idea → workflow-create-prd
-                                           → workflow-prd-to-plan → workflow-implement
+                              └─ feature → workflow-explore-idea (prd.md) → workflow-specify (spec.md)
+                                           → workflow-plan (plan.md) → workflow-implement
                                              (or workflow-factory-run: unattended, Claude Code only;
-                                              it can also start from the spec and open the PR)
+                                              it can also start from the PRD and open the PR)
 (workflow-intake imports the Jira issue / file / pasted content for the skills above;
  workflow-setup configures the doc folders and the CLAUDE.md pointers once per project)
 ```
 
-Documents are saved in `.specs/features/<date>-<name>/`: `spec.md`, `codebase-analysis.md`, `prd.md`, `plan.md` (and `architecture.md` for large features).
+Documents are saved in `.specs/features/<date>-<name>/`: `prd.md` (journeys, business rules, validation criteria), `codebase-analysis.md`, `spec.md` (use cases, Given/When/Then test scenarios, contracts), `architecture.md` (large features only) and `plan.md`.
 
-**Agentic software factory:** `workflow-factory-run` drives `wfactory`, a deterministic orchestrator that takes a feature from a spec, a PRD or a plan to a pull request with headless agents (a worktree, tests and review per unit). It also runs from a terminal, with a local dashboard to follow every run:
+**Agentic software factory:** `workflow-factory-run` drives `wfactory`, a deterministic orchestrator that takes a feature from a PRD, a spec or a plan to a pull request with headless agents (a worktree, tests and review per unit). It also runs from a terminal, with a local dashboard to follow every run:
 
 ```bash
 ./install_factory.sh                    # once: puts wfactory on the PATH

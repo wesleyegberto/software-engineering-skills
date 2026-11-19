@@ -9,11 +9,11 @@ from contextlib import contextmanager
 from collections.abc import Iterator
 from pathlib import Path
 
-from . import engine, heartbeat, pipeline, plan, profiles, registry, stacks, state, tester, worktree
+from . import coverage, engine, heartbeat, pipeline, plan, profiles, registry, stacks, state, tester, worktree
 from .models import DEFAULT_MODELS, Autonomy, Factory, NodeStatus
 from .worktree import WorktreeError
 
-STAGES = ("readiness", "prd", "plan")
+STAGES = ("readiness", "spec", "prd", "plan")  # "prd": name of the spec stage before workflow 2.0
 
 
 def _register(folder: Path, repo: Path | None = None) -> None:
@@ -128,6 +128,7 @@ def _init(a: argparse.Namespace) -> int:
                              f"{', '.join(DEFAULT_MODELS)}, all)")
         for target in (DEFAULT_MODELS if role == "all" else [role]):
             policy.models[target] = model
+    policy.e2e_command = a.e2e_command
     if a.test_command:
         policy.test_commands = {"*": a.test_command}
     elif not a.no_tests:
@@ -148,15 +149,30 @@ def _init(a: argparse.Namespace) -> int:
         if warning:
             print(f"warning: {warning}", file=sys.stderr)
     _register(folder, repo)
+    if factory.nodes:  # a plan.md given at init: no plan stage checked it against the spec
+        for problem in coverage.check(folder)[0]:
+            print(f"warning: coverage: {problem}", file=sys.stderr)
     if any(n.stack is None for n in factory.nodes):
         print("warning: no stack detected; the units run without a stack-specific skill", file=sys.stderr)
-    print(state.render_status(factory))
+    print(state.render_status(factory, folder))
     return 0
+
+
+def _check(folder: Path) -> int:
+    """Coverage of the documents by id: 0 no gaps, 1 gaps (listed)."""
+    problems, notes = coverage.check(folder.resolve())
+    for line in notes:
+        print(line)
+    for line in problems:
+        print(f"- {line}")
+    if not problems and not notes:
+        print("coverage ok: the spec covers the PRD and the plan covers the spec")
+    return 1 if problems else 0
 
 
 def _show(folder: Path, target: str | None = None) -> int:
     factory = state.load(folder.resolve())
-    print(state.render_status(factory))
+    print(state.render_status(factory, folder.resolve()))
     if target is None:
         return 0
     item = factory.stage(target) if target.lower() in STAGES else factory.node(target)
@@ -185,7 +201,7 @@ def _next(folder: Path) -> int:
 
 
 def _report(folder: Path, outcome: pipeline.Outcome) -> int:
-    print(state.render_status(state.load(folder.resolve())))
+    print(state.render_status(state.load(folder.resolve()), folder.resolve()))
     label = {pipeline.COMPLETE: "complete", pipeline.GATE: "gate",
              pipeline.RATE_LIMIT: "rate_limit"}.get(outcome.code, "attention")
     print(f"\nresult: {label} — {outcome.reason}")
@@ -263,14 +279,15 @@ def main(argv: list[str] | None = None) -> int:
             sp.add_argument("target", help=target)
         return sp
 
-    unit_or_stage = "unit (E1, S1, ...) or stage (readiness, prd, plan)"
-    i = cmd("init", "create factory.json from plan.md, prd.md or spec.md")
+    unit_or_stage = "unit (E1, S1, ...) or stage (readiness, spec, plan)"
+    i = cmd("init", "create factory.json from plan.md, spec.md, prd.md or source.md")
     i.add_argument("--repo", type=Path, help="project root (default: git root of the folder)")
     i.add_argument("--force", action="store_true", help="recreate an existing factory.json")
     i.add_argument("--base", help="branch the pull request goes to (default: the repo's default "
                                   "branch); on it, init creates and checks out feature/<folder>")
     i.add_argument("--autonomy", choices=[m.value for m in Autonomy], default="gated",
-                   help="full: no gates; gated: prd, plan and pr; supervised: also after every unit")
+                   help="full: no gates; gated: readiness (when it wrote the PRD), spec, plan and pr; "
+                        "supervised: also after every unit")
     i.add_argument("--parallel", type=int, default=1, help="units at the same time in `run`")
     i.add_argument("--model", action="append", metavar="PAPEL=MODELO",
                    help="model of a role (analyst, planner, implementer, reviewer or all); "
@@ -284,11 +301,14 @@ def main(argv: list[str] | None = None) -> int:
                    help="lean: only the role's plugins; full: every plugin the user has")
     i.add_argument("--test-command", help="suite command (default: detected from the stack)")
     i.add_argument("--no-tests", action="store_true", help="turn off the orchestrator's test step")
+    i.add_argument("--e2e-command", help="end-to-end suite run on the integration branch "
+                   "(the spec's [e2e] scenarios); default: not run")
     r = cmd("run", "take the feature forward until it finishes, reaches a gate or needs attention")
     r.add_argument("--parallel", type=int, help="units at the same time (default: policy)")
     cmd("status", "show the factory state")
     cmd("next", "list the units ready to run (dependencies done)")
-    cmd("approve", "approve a gate", target="gate: prd, plan, pr (or readiness, to vouch for the spec)")
+    cmd("check", "check by id that spec.md covers prd.md and plan.md covers spec.md (exit 1 on gaps)")
+    cmd("approve", "approve a gate", target="gate: readiness, spec, plan, pr (readiness waiting for answers: vouch for the PRD)")
     cmd("run-unit", "run a single unit", target="unit (E1, S1, ...)")
     ans = cmd("answer", "answer a unit or stage in needs_human and resume it",
               target=unit_or_stage)
@@ -326,6 +346,8 @@ def main(argv: list[str] | None = None) -> int:
             return _init(a)
         if a.cmd == "status":
             return _show(a.folder)
+        if a.cmd == "check":
+            return _check(a.folder)
         if a.cmd == "next":
             return _next(a.folder)
         if a.cmd == "run":

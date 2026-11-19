@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from . import heartbeat, prompts, state
+from . import coverage, heartbeat, prompts, state
 from .models import Factory, Node, NodeStatus, Stage
 
 COLUMNS: list[dict[str, str]] = [
@@ -71,7 +71,7 @@ def _node_card(factory: Factory, folder: Path, n: Node, done: set[str], live: st
         action = _cmd(folder, "answer", n.id, '"<answers>"')
     elif n.status in (NodeStatus.BLOCKED, NodeStatus.FAILED):
         if n.handoff and n.handoff.criteria_unmet and not reason:
-            reason = "unmet criterion: " + "; ".join(n.handoff.criteria_unmet)
+            reason = "unmet criterion: " + "; ".join(coverage.describe(folder, n.handoff.criteria_unmet))
         if n.tests and not n.tests[-1].passed and not reason:
             reason = f"failing test suite: `{n.tests[-1].command}`"
         if n.attempts >= max_attempts:
@@ -106,7 +106,7 @@ def _stage_card(factory: Factory, folder: Path, s: Stage, prev_done: bool, gate:
         flags.append("provided")
     elif s.status is NodeStatus.DONE and s.name == gate:
         column = "human"
-        reason = f"{s.name}.md is ready; waiting for approval"
+        reason = f"{state.GATE_DOCS.get(s.name, s.name + '.md')} is ready; waiting for approval"
         action = _cmd(folder, "approve", s.name)
         approve = s.name
         flags.append("gate")
@@ -118,7 +118,7 @@ def _stage_card(factory: Factory, folder: Path, s: Stage, prev_done: bool, gate:
         reason = reason or "; ".join(s.questions) or "waiting for answers"
         action = _cmd(folder, "answer", s.name, '"<answers>"')
         if s.name == "readiness":
-            approve = "readiness"  # treat the spec as mature without answering
+            approve = "readiness"  # treat the PRD as mature without answering
     elif s.status in (NodeStatus.BLOCKED, NodeStatus.FAILED):
         exhausted = s.attempts >= factory.policy.max_attempts
         flags.append("exhausted" if exhausted else "retry")
@@ -128,8 +128,8 @@ def _stage_card(factory: Factory, folder: Path, s: Stage, prev_done: bool, gate:
         reason = reason or "marked as running, but no process is running (crash?)"
         action = _cmd(folder, "reset", s.name)
     return {
-        "id": s.name, "type": "stage", "title": {"readiness": "Spec readiness",
-                                                 "prd": "PRD", "plan": "Plan"}[s.name],
+        "id": s.name, "type": "stage", "title": {"readiness": "PRD readiness",
+                                                 "spec": "Spec", "plan": "Plan"}[s.name],
         "stack": None, "status": s.status.value, "column": column, "depends_on": [],
         "waiting_on": [], "attempts": s.attempts, "max_attempts": factory.policy.max_attempts,
         "cost_usd": round(s.cost_usd, 4), "started_at": None, "finished_at": None,
@@ -235,10 +235,10 @@ def broken_lane(folder: Path, repo: str, error: str) -> dict[str, Any]:
 # --------------------------------------------------------------------------- documents
 
 # Reading order of the feature documents (the ones not listed here come after, by name).
-_DOC_ORDER = ["spec.md", "source.md", "codebase-analysis.md", "prd.md", "architecture.md",
+_DOC_ORDER = ["prd.md", "source.md", "spec.md", "architecture.md", "codebase-analysis.md",
               "plan.md", "implementation-status.md"]
-_STAGE_DOCS = {"readiness": ["spec.md", "source.md"], "prd": ["prd.md", "codebase-analysis.md"],
-               "plan": ["plan.md", "architecture.md"]}
+_STAGE_DOCS = {"readiness": ["prd.md", "source.md"],
+               "spec": ["spec.md", "architecture.md", "codebase-analysis.md"], "plan": ["plan.md"]}
 MAX_DOC_BYTES = 2_000_000
 
 
@@ -282,7 +282,7 @@ def read_doc(folder: Path, rel: str) -> str:
 def trace_files(folder: Path, factory: Factory, item: str) -> dict[str, Path]:
     """Traces that exist for a unit (implementer, reviewer) or a stage."""
     stage = item.lower()
-    if stage in ("readiness", "prd", "plan"):
+    if stage in ("readiness", "spec", "plan"):
         candidates = {stage: folder / "artifacts" / "_stages" / f"{stage}-trace.jsonl"}
     else:
         try:

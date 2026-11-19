@@ -1,6 +1,6 @@
 ---
 name: planning-phase
-description: Guides the technical planning of a feature from a PRD or spec: loading project docs, searching for reusable code, deciding architecture, data model and migrations, API contracts, testing approach and complexity estimate. Use when planning the implementation of a feature, designing its architecture, or checking reuse and breaking changes before breaking work into tasks. Used as a guide by /workflow-prd-to-plan, but works standalone.
+description: Guides the technical planning of a feature from a PRD or spec: loading project docs, searching for reusable code, deciding architecture, data model and migrations, API contracts, testing approach and complexity estimate. Use when planning the implementation of a feature, designing its architecture, or checking reuse and breaking changes before breaking work into tasks. Used as a guide by /workflow-specify and /workflow-plan, but works standalone.
 metadata:
   author: Wesley Egberto
   version: "2.0.0"

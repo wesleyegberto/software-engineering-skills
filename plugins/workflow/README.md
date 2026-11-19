@@ -10,24 +10,24 @@ Skills to orchestrate the software development lifecycle — from a raw idea, a 
  Raw idea | Jira issue | file | pasted content | small fix
                          │
          ┌───────────────┴────────────────┐
-         │  Size triage (XS/S, M, L/XL)   │  in explore-idea and create-prd
+         │  Size triage (XS/S, M, L/XL)   │  in explore-idea and specify
          └───────┬───────────────┬────────┘
                  │ XS/S          │ M, L/XL
                  ▼               ▼
         ┌────────────────┐  ┌──────────────────┐
-        │ /workflow-     │  │ /workflow-       │  gap-driven interview
-        │ quick-fix      │  │ explore-idea     │  → spec.md
-        └────────────────┘  └────────┬─────────┘
-          reproduce, test,           │
-          fix, run tests             ▼
-                            ┌──────────────────┐
-                            │ /workflow-       │  codebase analysis +
-                            │ create-prd       │  spec completion → prd.md
-                            └────────┬─────────┘
+        │ /workflow-     │  │ /workflow-       │  product interview (gaps only)
+        │ quick-fix      │  │ explore-idea     │  → prd.md: journeys, rules,
+        └────────────────┘  └────────┬─────────┘    validation criteria
+          reproduce, test,           ▼
+          fix, run tests    ┌──────────────────┐
+                            │ /workflow-       │  codebase analysis + technical gaps
+                            │ specify          │  → spec.md: use cases, Given/When/Then
+                            └────────┬─────────┘    scenarios, contracts, NFRs
+                                     │              (+ architecture.md for L/XL)
                                      ▼
                             ┌──────────────────┐
-                            │ /workflow-       │  enablers + stories
-                            │ prd-to-plan      │  → plan.md
+                            │ /workflow-       │  enablers + stories, each with the
+                            │ plan             │  scenarios it delivers → plan.md
                             └────────┬─────────┘
                                      ▼
                             ┌──────────────────┐
@@ -37,25 +37,25 @@ Skills to orchestrate the software development lifecycle — from a raw idea, a 
                                or, on Claude Code:
                             ┌──────────────────┐
                             │ /workflow-       │  unattended: worktree, tests,
-                            │ factory-run       │  review and commit per unit,
+                            │ factory-run      │  review and commit per unit,
                             └──────────────────┘  integration and pull request
-                            (can also start from spec.md or prd.md and write
-                             the PRD and the plan itself, with approval gates)
+                            (can also start from prd.md or spec.md and write
+                             the spec and the plan itself, with approval gates)
 ```
 
-- `/workflow-intake` is called by explore-idea, create-prd and quick-fix when the work starts from a Jira issue, a file or pasted content.
+- `/workflow-intake` is called by explore-idea and quick-fix when the work starts from a Jira issue, a file or pasted content.
 - Each skill ends with a user confirmation step before the next one.
 - No automatic transitions — the user controls when to advance.
 - Handoff: each skill prints the next command with the feature folder, e.g.
-- `/workflow-prd-to-plan 2026-10-27-export-orders` (exact name, unique fragment or Jira key). With the folder, the next skill skips the search and the question.
+- `/workflow-plan 2026-10-27-export-orders` (exact name, unique fragment or Jira key). With the folder, the next skill skips the search and the question.
 
 
 Shortcuts:
 
 - New project?              → /workflow-setup (once)
 - Small fix or adjustment?  → /workflow-quick-fix
-- Have a clear idea?        → skip to /workflow-create-prd
-- Have a ready PRD?         → skip to /workflow-prd-to-plan
+- Have a ready PRD?         → skip to /workflow-specify
+- Have a ready spec?        → skip to /workflow-plan
 - Have an approved plan?    → go straight to /workflow-implement (or /workflow-factory-run on Claude Code)
 - Following a factory run?  → wfactory dashboard --open (in a terminal)
 
@@ -65,25 +65,38 @@ Shortcuts:
 | Size | Signal | Path |
 |------|--------|------|
 | XS/S | bug or small adjustment, up to about 3 files, no contract/schema change | `/workflow-quick-fix` |
-| M | small feature, one layer, no new contract | lean interview, lean PRD, one approval gate in the plan, no `architecture.md` |
-| L/XL | several layers, new contracts, migrations, integrations | full flow, separate approval gates, `architecture.md` |
+| M | small feature, one layer, no new contract | lean PRD, lean spec with the architectural decisions inside it, one approval gate per step, no `architecture.md` |
+| L/XL | several layers, new contracts, migrations, integrations | full flow, `architecture.md`, separate approval gates |
 
 The skills only suggest a path; the user decides.
 
 ---
 
+### Documents, ids and traceability
+
+Each step writes one document with one owner, and links to the previous one by id instead of copying it:
+
+| Document | Answers | Ids |
+|----------|---------|-----|
+| `prd.md` | **What and why** (product): problem, users, goals, high-level journeys, business rules, validation criteria | `J-n`, `BR-n`, `VC-n` |
+| `spec.md` | **How the system behaves**: use cases, Given/When/Then test scenarios tagged `[unit]`, `[integration]`, `[e2e]` or `[manual]`, API, data, integrations, NFRs | `UC-n`, `SC-n`, `API-n`, `DATA-n`, `INT-n`, `NFR-n` |
+| `architecture.md` (L/XL) | **Architecture only**: modules, components, impacts, decisions, risks | `AD-n` |
+| `plan.md` | **Order and slicing**: enablers and stories, each listing the scenarios and spec items it delivers | `E<n>`, `S<n>` |
+
+Coverage is checked at each step: the spec covers every journey, rule and validation criterion of the PRD; the plan assigns every scenario and spec item to a unit; each scenario becomes a test named with its id (or a manual check), and the reviewers check the scenarios by id. Implementation agents read the spec, not the PRD.
+
 ### Shared references
 
-`workflow-intake/references/` holds what several skills share, so it is written once: `spec-template.md` (the `spec.md` template), `conventions.md` (size rubric, `status` values, folder argument). Stack-specific exploration checklists live in `workflow-create-prd/references/stacks/`, one file per technology, read only for the detected stack.
+`workflow-intake/references/` holds what several skills share, so it is written once: `conventions.md` (documents, ids, test-level tags, size rubric, `status` values, folder argument, legacy folders) and `prd-template.md`. `workflow-specify/references/` holds `spec-template.md`, `architecture-template.md` and the stack-specific exploration checklists (`stacks/`, one file per technology, read only for the detected stack).
 
-Frontmatter `status` is always lowercase: `spec.md` `explored` → `specified`; `prd.md` `draft` → `approved`; `plan.md` `draft` → `implementing` → `done`.
+Frontmatter `status` is always lowercase: `prd.md` `draft` → `approved`; `spec.md` `draft` → `approved`; `plan.md` `draft` → `implementing` → `done`.
 
 ## Principles to save tokens and time
 
-- **Each fact lives in one file.** Other documents summarize in 1 to 3 lines and link.
-- **Gap-driven interviews.** Skills pre-fill what they already know (message, source, code) and ask only about what is open. Independent questions are grouped.
-- **Analyze the code once.** `codebase-analysis.md` is created before the interview and reused by planning and implementation. Agents receive file paths, not pasted documents.
-- **Architecture by size.** `architecture.md` exists only for L/XL; for S/M the decisions live in `plan.md`.
+- **Each fact lives in one file.** Later documents link to ids; they do not copy.
+- **Gap-driven interviews.** Skills pre-fill what they already know (message, source, code) and ask only about what is open: product questions in explore-idea, technical ones in specify. Independent questions are grouped.
+- **Analyze the code once.** `codebase-analysis.md` is created by specify and reused by planning and implementation. Agents receive file paths, not pasted documents.
+- **Architecture by size.** `architecture.md` exists only for L/XL; for S/M the decisions are a short section of `spec.md`.
 
 ---
 
@@ -95,53 +108,57 @@ One-time, idempotent project setup. Creates `.specs/features/`, `.specs/fixes/`,
 
 ### `/workflow-intake` (helper)
 
-Ingests an external source: **Jira** (via the Atlassian MCP), **file** or **pasted content**. The source can be given in the request or chosen in a question. Writes `source.md` when needed (Jira, pasted content, or files outside the repo), pre-fills `spec.md` and reports which maturity items are covered, partial or missing. Optional Jira write-back only on explicit request.
+Ingests an external source: **Jira** (via the Atlassian MCP), **file** or **pasted content**. The source can be given in the request or chosen in a question. Writes `source.md` when needed (Jira, pasted content, or files outside the repo; a re-import writes a new dated snapshot and shows the diff), pre-fills `prd.md` — acceptance criteria of the source become validation criteria with their original wording — and reports which PRD maturity items are covered, partial or missing. Optional Jira write-back only on explicit request.
 
 ### `/workflow-quick-fix`
 
-Fast path for small fixes: reproduce, locate the cause, failing test, minimal fix, run tests. No PRD, no plan, no subagents. Writes the mini-spec at `.specs/fixes/<date>-<name>.md` when that folder exists (after `/workflow-setup`) or on request. Escalates to the full flow if the change is not small.
+Fast path for small fixes: reproduce, locate the cause, failing test, minimal fix, run tests. No PRD, spec or plan, no subagents. Writes the mini-spec at `.specs/fixes/<date>-<name>.md` when that folder exists (after `/workflow-setup`) or on request. Escalates to the full flow if the change is not small.
 
 ### `/workflow-explore-idea`
 
-**Goal:** turn a raw idea into a mature `spec.md` through a gap-driven Socratic interview.
+**Goal:** turn a raw idea (or an imported Jira issue, file or pasted content) into a mature `prd.md` through a gap-driven Socratic interview.
 
-- Triggered by: "explore idea", "I have an idea", "let's explore".
-- Step 0: source (intake), size triage, folder. Step 1: look at the code before asking. Step 2: interview only about open checklist items. Step 3: save `spec.md`. Step 4: confirm.
+- Triggered by: "explore idea", "I have an idea", "write a PRD", "new feature".
+- Step 0: folder, source (intake), size triage. Step 1: look at the docs and the product before asking. Step 2: interview only about open checklist items. Step 3: save `prd.md`. Step 4: confirm.
 
-Maturity checklist: problem, target users, solution, alternatives, non-negotiable requirements, main use cases, dependencies and risks, success criteria, scope and out of scope.
+PRD maturity checklist: problem, target users, goals and success metrics, solution and alternatives, user journeys, business rules, validation criteria, non-negotiables and constraints, dependencies and risks, scope and out of scope. Technical detail is recorded under "Technical Notes" for the spec.
 
-**Output:** `.specs/features/<YYYY-MM-DD>-<feature-name>/spec.md`
+**Output:** `.specs/features/<YYYY-MM-DD>-<feature-name>/prd.md`
 
-### `/workflow-create-prd`
+### `/workflow-specify`
 
-**Goal:** produce the PRD, grounded in the real codebase.
-
-| Step | Action |
-|------|--------|
-| 0 — Context | Finds existing spec (legacy `exploration.md` and `01-requirements.md` are accepted), source via intake, size triage |
-| 1 — Codebase analysis | Before the interview; saves `codebase-analysis.md` |
-| 2 — Complete the spec | Asks only open sections that apply to the delivery type (API, data, integrations, NFRs, UI, acceptance criteria) |
-| 3 — Module design | Deep modules; which modules get tests |
-| 4 — PRD | `prd.md` with summaries and links to `spec.md` |
-
-**Output:** `spec.md` (updated), `codebase-analysis.md`, `prd.md`
-
-### `/workflow-prd-to-plan`
-
-**Goal:** turn the PRD into enablers and vertical-slice stories with per-layer tasks.
+**Goal:** turn the PRD into the system's behavior and its test scenarios, grounded in the real codebase.
 
 | Step | Action |
 |------|--------|
-| 0 — Context | Locates the PRD and related documents; reads the size |
-| 1 — Codebase analysis | Reuses `codebase-analysis.md`; explores only the gaps; subagents only when worth it |
-| 2 — Architectural decisions | S/M: written into `plan.md`. L/XL: `architecture.md` by an architecture agent |
-| 3 — Technical enablers | Infrastructure prerequisites |
-| 4 — User stories | INVEST, P0/P1/P2, Fibonacci estimate; acceptance scenarios in Given/When/Then with id (`S2-AC1`), test-level tag (`[unit]`, `[integration]`, `[e2e]`, `[manual]`) and link to the spec's `AC-n`; spec coverage check |
-| 5 — Review | S/M: one gate. L/XL: gates for analysis, architecture and breakdown |
-| 6 — Save | `plan.md` |
+| 0 — Context | Finds the PRD (migrates a legacy product `spec.md`), clears its open questions, approves it, reads the size |
+| 1 — Codebase analysis | Saves `codebase-analysis.md` (stack checklist, reuse, testing patterns, E2E setup, impact map); subagents only for L/XL or 2+ layers |
+| 2 — Technical interview | Only open technical decisions that apply: API, data, integrations, NFRs, UI, design trade-offs |
+| 3 — Use cases and contracts | `UC-n` per journey; `API-n`, `DATA-n`, `INT-n`, UI states, measurable `NFR-n` |
+| 4 — Test scenarios | `SC-n` in Given/When/Then, one behavior each, concrete data, Examples tables, at least one failure path per use case, one test-level tag each |
+| 5 — Architecture | S/M: short section in the spec. L/XL: `architecture.md` (modules, components, impacts, decisions, risks) by an architecture agent |
+| 6 — PRD coverage | Every `J-n`, `BR-n`, `VC-n` covered |
+| 7 — Review | S/M: one gate. L/XL: architecture, then spec |
+| 8 — Handoff | Waits for the user |
+
+**Output:** `codebase-analysis.md`, `spec.md` (and `architecture.md` for L/XL)
+
+### `/workflow-plan`
+
+**Goal:** turn the spec into enablers and vertical-slice stories with per-layer tasks.
+
+| Step | Action |
+|------|--------|
+| 0 — Context | Locates the spec, clears its open questions, approves it, reads the size |
+| 1 — Codebase analysis | Reuses `codebase-analysis.md`; explores only what planning needs |
+| 2 — Technical enablers | Infrastructure prerequisites (including an E2E setup when the spec needs one) |
+| 3 — User stories | INVEST, P0/P1/P2, Fibonacci estimate; acceptance criteria are the ids of the spec scenarios the story delivers (no copied steps); each scenario in exactly one unit |
+| 4 — Spec coverage | Every `SC-n`, `API-n`, `DATA-n`, `INT-n`, `NFR-n` assigned to a unit; cross-cutting requirements get an explicit owner |
+| 5 — Review | One gate: breakdown, coverage, scenarios per tag, delivery risks |
+| 6 — Save | `plan.md` with a global Definition of Done |
 | 7 — Handoff | Waits for the user |
 
-**Output:** `plan.md` (and `architecture.md` for L/XL)
+**Output:** `plan.md`
 
 ### `/workflow-implement`
 
@@ -155,7 +172,7 @@ Maturity checklist: problem, target users, solution, alternatives, non-negotiabl
 | 2 — Tracker | `implementation-status.md`, with Tests and Review columns per unit |
 | 3 — Enablers | Sequential, in dependency order; a failing or Partial enabler stops the run |
 | 4 — Stories | Parallel by dependency tier; a story is Done only if its tests pass, its gates did not fail and no Critical/High finding is open |
-| 5 — Feature QA | Full test suite per stack, feature-level gates (build/type-check, lint, audit), feature review (`review.md`) with an acceptance-criteria matrix; at most 2 auto-fix rounds in total |
+| 5 — Feature QA | Full test suite per stack, feature-level gates (build/type-check, lint, audit), feature review (`review.md`) with an acceptance matrix per scenario id; at most 2 auto-fix rounds in total |
 | 6–7 — Artifacts, report | Consolidates artifacts under `artifacts/<stack>/<slug>/`; cleanup and final report |
 
 The agent prompt template lives in `references/agent-prompt.md`; testing rules, gates and the feature reviewer prompt in `references/quality.md`. Agents get file paths and a "Pre-supplied context (workflow mode)" block: the `*-feature-development` skills skip their own interview, analysis and architecture phases and start at implementation. Each unit agent still runs its own quality phase (focused tests, verification, review, at most 2 fix rounds), but unattended: no questions to the user, no commit and no PR. The orchestrator reads the unit's `Quality result` and owns approval and delivery.
@@ -175,9 +192,9 @@ The agent prompt template lives in `references/agent-prompt.md`; testing rules, 
 
 ### `/workflow-factory-run`
 
-**Goal:** take a feature to a pull request unattended, through the workflow factory (`factory/`, the `wfactory` command line tool). It starts from an approved plan, from a PRD or from a spec: the missing PRD and plan are written by headless agents. Alternative to `/workflow-implement`; use one or the other for a feature. Claude Code only; needs `uv` and a git repository.
+**Goal:** take a feature to a pull request unattended, through the workflow factory (`factory/`, the `wfactory` command line tool). It starts from an approved plan, from a spec or from a PRD: the missing spec and plan are written by headless agents. Alternative to `/workflow-implement`; use one or the other for a feature. Claude Code only; needs `uv` and a git repository.
 
-The tool, not the conversation, orchestrates. It checks that the spec is mature (and asks when it is not), writes the PRD and the plan, then for each enabler and story creates a git worktree and a branch, runs a headless implementing agent, runs the test suite itself, has the work reviewed by a separate read-only agent (with bounded fix rounds) and commits the approved unit. At the end it merges the unit branches into an integration branch, runs the suite on it and opens the pull request. It stops at approval gates chosen by the autonomy level: `gated` (PRD, plan, pull request), `supervised` (also each unit) or `full` (none). The skill starts the tool, waits, relays questions and gates to the user and reports the result.
+The tool, not the conversation, orchestrates. It checks that the PRD is mature (and asks when it is not), writes the spec and the plan (checking by id that the spec covers the PRD and the plan covers the spec), then for each enabler and story creates a git worktree and a branch, runs a headless implementing agent, runs the test suite itself, has the work reviewed by a separate read-only agent (with bounded fix rounds) and commits the approved unit. At the end it merges the unit branches into an integration branch, runs the suite on it (and the end-to-end suite, when configured) and opens the pull request. It stops at approval gates chosen by the autonomy level: `gated` (the PRD when the tool wrote it, spec, plan, pull request), `supervised` (also each unit) or `full` (none). The skill starts the tool, waits, relays questions and gates to the user and reports the result.
 
 | Step | Action |
 |------|--------|
@@ -187,15 +204,15 @@ The tool, not the conversation, orchestrates. It checks that the spec is mature 
 | 3 — Run | `wfactory run` in the background, repeated until it completes; gates wait for the user's approval, questions go to the user, failures wait for a decision |
 | 4 — Report | Pull request or integration branch, units, warnings |
 
-**Branches:** the documents are versioned with the code. On the default branch, `wfactory init` creates and checks out `feature/<folder>` and commits the spec, the PRD and the plan there; the units start from it, and the pull request carries documents and code into the default branch. The run state (`factory.json`, traces, logs) stays out of git through `.git/info/exclude`.
+**Branches:** the documents are versioned with the code. On the default branch, `wfactory init` creates and checks out `feature/<folder>` and commits the PRD, the spec and the plan there; the units start from it, and the pull request carries documents and code into the default branch. The run state (`factory.json`, traces, logs) stays out of git through `.git/info/exclude`.
 
 **Usage limits:** when the subscription's 5-hour or weekly limit is reached, the factory pauses without losing work or spending an attempt. With the skill, Claude Code waits for the reset and continues the session, and the skill resumes the run on its own; the session must stay open. Details in [`factory/README.md`](factory/README.md#flow-overview).
 
-**Output:** `prd.md` and `plan.md` when they were missing, `implementation-status.md`, one commit per unit on `factory/<feature>/<unit>` branches, the `factory/<feature>/integration` branch, the pull request, and `factory.json` and `artifacts/` in the feature folder. Details, flow and policy in [`factory/README.md`](factory/README.md).
+**Output:** `spec.md` (and `architecture.md`) and `plan.md` when they were missing, `implementation-status.md`, one commit per unit on `factory/<feature>/<unit>` branches, the `factory/<feature>/integration` branch, the pull request, and `factory.json` and `artifacts/` in the feature folder. Details, flow and policy in [`factory/README.md`](factory/README.md).
 
 | | `/workflow-implement` | `/workflow-factory-run` |
 |---|---|---|
-| Starts from | An approved `plan.md` | `spec.md`, `prd.md` or `plan.md` |
+| Starts from | An approved `plan.md` | `prd.md`, `spec.md` or `plan.md` |
 | Who orchestrates | The conversation, with subagents | The `wfactory` tool |
 | Isolation | One optional worktree for the feature | One worktree and one branch per unit |
 | Tests | At the end | After every unit, and again on the merged result |
@@ -224,11 +241,11 @@ wfactory dashboard --scan ~/projects   # once: register features created before 
 
 It is a local kanban board of every feature the factory knows about, across all projects on this machine, with one swimlane per feature. Every `wfactory init`, `run` and `answer` registers the feature, so there is nothing to set up per project.
 
-- **Columns:** backlog, ready, running, waiting for you, blocked, failed and done. The stages (readiness, PRD, plan) and the integration and pull request are cards too.
+- **Columns:** backlog, ready, running, waiting for you, blocked, failed and done. The stages (readiness, spec, plan) and the integration and pull request are cards too.
 - **Live state:** each lane shows whether a process is running, waiting at a gate, needs attention or crashed (`process dead`), with progress, cost and the pull request link.
 - **Detail panel:** click a card for its questions, unmet criteria, review findings, the last test log and the live trace of the implementer and reviewer agents.
-- **Documents:** a popup renders the feature's Markdown (`spec.md`, `prd.md`, `plan.md`, `implementation-status.md` and the units' phase documents).
-- **Actions:** answer questions (*✍ Answer*), approve gates (*Approve PRD / plan / PR*) and resume the run (*▶ Resume run*) from the browser.
+- **Documents:** a popup renders the feature's Markdown (`prd.md`, `spec.md`, `architecture.md`, `plan.md`, `implementation-status.md` and the units' phase documents).
+- **Actions:** answer questions (*✍ Answer*), approve gates (*Approve spec / plan / PR*) and resume the run (*▶ Resume run*) from the browser.
 
 > [!NOTE]
 > The skill also relays questions and gates in the chat. Act in one place: if you answer or approve on the board, tell the skill instead of answering it again. To only watch, start the board with `wfactory dashboard --read-only`.
@@ -244,11 +261,11 @@ Options, security and sample data in [`factory/README.md`](factory/README.md#vis
 ├── features/
 │   └── <YYYY-MM-DD>-<feature-name>/
 │       ├── source.md                 optional: Jira / pasted content / external file
-│       ├── spec.md                   requirements (single source of truth)
+│       ├── prd.md                    product: journeys, rules, validation criteria
 │       ├── codebase-analysis.md
-│       ├── prd.md
-│       ├── architecture.md           only for L/XL
-│       ├── plan.md
+│       ├── spec.md                   behavior: use cases, scenarios, contracts, NFRs
+│       ├── architecture.md           only for L/XL: modules, components, impacts
+│       ├── plan.md                   enablers and stories, coverage
 │       ├── implementation-status.md  (workflow-implement / workflow-factory-run)
 │       ├── factory.json               state of the factory run (workflow-factory-run)
 │       ├── review.md                 feature-level review (workflow-implement)
@@ -263,16 +280,18 @@ docs/
 
 ### Who owns what
 
-| File | Owns | References |
-|------|------|------------|
-| `source.md` | Original text (immutable; agents do not read it) | — |
-| `spec.md` | Problem, users, solution, scope, API, data, integrations, NFRs | `source.md` |
-| `codebase-analysis.md` | Current code state, patterns, reuse, impact map | `spec.md` |
-| `prd.md` | Product synthesis: capabilities, implementation and testing decisions | `spec.md`, `source.md` |
-| `architecture.md` (L/XL) | Components, data model, contracts, security, risks | `prd.md`, `codebase-analysis.md` |
-| `plan.md` | Enablers, stories, tasks; architectural decisions in S/M | `prd.md`, `spec.md`, `codebase-analysis.md`, `architecture.md` |
+| File | Owns | Written by | References | Read by |
+|------|------|------------|------------|---------|
+| `source.md` | Original text (immutable) | intake | — | explore-idea (agents do not read it) |
+| `prd.md` | Problem, users, goals, journeys `J-n`, business rules `BR-n`, validation criteria `VC-n`, scope | explore-idea | `source.md` | specify, plan (context only) |
+| `codebase-analysis.md` | Current code state, patterns, reuse, testing patterns, impact map | specify | `prd.md` | specify, plan, implementation agents |
+| `spec.md` | Use cases `UC-n`, scenarios `SC-n`, API, data, integrations, UI, NFRs; architectural decisions for S/M; PRD coverage | specify | `prd.md` ids | plan, implementation agents, reviewers |
+| `architecture.md` (L/XL) | Modules, components, impacts, decisions, risks | specify | `spec.md` ids | plan, implementation agents, reviewers |
+| `plan.md` | Enablers, stories, tasks, the scenarios each unit delivers, spec coverage, Definition of Done | plan | `spec.md` ids | implement, factory |
 
-Legacy folders with `exploration.md`, `01-requirements.md`, `02-codebase-analysis.md` and `03-architecture.md` are still read; new files are written with the new names.
+A requirement that must reach the code lives in the spec: implementation agents do not read the PRD.
+
+A `spec.md` with `status: explored`/`specified` comes from an earlier version, when it was the product document: `/workflow-specify` turns it into `prd.md` before writing the new spec. Legacy folders with `exploration.md`, `01-requirements.md`, `02-codebase-analysis.md` and `03-architecture.md` are still read; new files are written with the new names.
 
 ---
 
@@ -281,6 +300,6 @@ Legacy folders with `exploration.md`, `01-requirements.md`, `02-codebase-analysi
 | Methodology | Suggested granularity | Notes |
 |-------------|----------------------|-------|
 | Scrum | Feature / Epic | One full cycle per sprint or epic; start from the Jira issue |
-| Kanban | Story / Task | Enter at `/workflow-quick-fix`, `/workflow-create-prd` or `/workflow-prd-to-plan` |
+| Kanban | Story / Task | Enter at `/workflow-quick-fix`, `/workflow-specify` or `/workflow-plan` |
 | Shape Up | Shape / Pitch | Use `/workflow-explore-idea` as betting table prep |
 | Solo dev | Feature / Task | Use the full flow, or just quick-fix and implement |

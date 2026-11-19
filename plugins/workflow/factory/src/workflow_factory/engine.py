@@ -11,7 +11,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from . import plan, prompts, state, tester, worktree
+from . import coverage, plan, prompts, state, tester, worktree
 from .models import Factory, Handoff, Node, NodeStatus, Review, TestRun
 from .runner import AgentError, AgentResult, build_options, run_agent
 
@@ -195,7 +195,8 @@ async def _pipeline(run: RunFn, prog: _Progress, *, factory: Factory, node: Node
         return res.output
 
     handoff: Handoff = await call("implementer", prompt, resume, Handoff, "trace.jsonl")
-    rounds = test_rounds = 0
+    rounds = test_rounds = scenario_rounds = 0
+    spec_text = (folder / "spec.md").read_text() if (folder / "spec.md").exists() else ""
     while True:
         prog.handoff = handoff
         status = _BY_HANDOFF[handoff.status]
@@ -206,6 +207,17 @@ async def _pipeline(run: RunFn, prog: _Progress, *, factory: Factory, node: Node
             return NodeStatus.BLOCKED, f"the agent declared done with failing gates: {', '.join(failed)}"
         if status is not NodeStatus.DONE:
             return status, None
+        changed = worktree.changed_files(cwd) if worktree.toplevel(cwd) else []
+        missing = coverage.untested(spec_text, block, cwd, [*handoff.files, *changed],
+                                    handoff.scenario_tests)
+        if missing:
+            if scenario_rounds >= policy.max_test_fix_rounds:
+                return NodeStatus.BLOCKED, ("scenarios without a test that names them: "
+                                            + ", ".join(missing))
+            scenario_rounds += 1
+            handoff = await call("implementer", prompts.missing_tests_prompt(missing),
+                                 prog.session, Handoff, "trace.jsonl")
+            continue
         if command:
             result = await asyncio.to_thread(tester.run_tests, command, cwd,
                                              timeout_s=policy.test_timeout_s,

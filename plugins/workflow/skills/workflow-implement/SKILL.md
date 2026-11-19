@@ -1,10 +1,10 @@
 ---
 name: workflow-implement
-description: Orchestrates the implementation of a feature from an approved implementation plan. Detects the tech stack, spawns one specialized agent per enabler and story (respecting dependency order), collects the artifacts into the spec folder, checks each unit's tests, verification and review, runs the feature-level tests, gates and review, and tracks progress. Use when the user says "implement", "start coding", "execute the plan" or wants to resume a partially implemented feature. Last phase of the workflow (idea → PRD → plan → implementation). Optional flags --worktree (isolated git worktree) and --monitor (live terminal pane per unit).
+description: Orchestrates the implementation of a feature from an approved implementation plan. Detects the tech stack, spawns one specialized agent per enabler and story (respecting dependency order), collects the artifacts into the spec folder, checks each unit's tests, verification and review, runs the feature-level tests, gates and review, and tracks progress. Use when the user says "implement", "start coding", "execute the plan" or wants to resume a partially implemented feature. Last phase of the workflow (idea → PRD → spec → plan → implementation). Optional flags --worktree (isolated git worktree) and --monitor (live terminal pane per unit).
 metadata:
   scope: workflow
   author: Wesley Egberto
-  version: "1.6.0"
+  version: "2.0.0"
 ---
 
 # Workflow: Feature Implementation
@@ -24,11 +24,11 @@ Artifacts are grouped **by stack**, then **by unit** (`<slug>` = `e1-<slug>`, `s
 ```
 .specs/features/<date>-<feature-name>/
 ├── source.md                  ← optional (workflow-intake)
-├── spec.md                    ← workflow-explore-idea / workflow-create-prd
-├── codebase-analysis.md       ← workflow-create-prd / workflow-prd-to-plan
-├── prd.md                     ← workflow-create-prd
-├── architecture.md            ← workflow-prd-to-plan (size L/XL only)
-├── plan.md                    ← workflow-prd-to-plan
+├── prd.md                     ← workflow-explore-idea
+├── codebase-analysis.md       ← workflow-specify
+├── spec.md                    ← workflow-specify (use cases, scenarios SC-n, contracts)
+├── architecture.md            ← workflow-specify (size L/XL only)
+├── plan.md                    ← workflow-plan
 ├── implementation-status.md   ← this skill (source of truth for per-unit status)
 ├── review.md                  ← this skill (feature-level review, Step 5)
 └── artifacts/<stack>/<slug>/  ← implementation, quality (tests, review, verification), summary, state.json
@@ -42,9 +42,10 @@ Legacy folders may contain `exploration.md`, `01-requirements.md`, `02-codebase-
 
 1. **Folder argument.** Resolve the folder as described in `conventions.md` ("Folder argument"; find it with Glob `**/workflow-intake/references/conventions.md`) and check that `plan.md` exists there.
 2. Without a folder argument: if the conversation just worked on a folder with a `plan.md`, propose it as the default in one line. Otherwise Glob `.specs/features/*/plan.md`, skip plans with `status: done`, list the rest most recent first (marking those with an in-progress `implementation-status.md`) and ask which one to implement.
-3. Read the `plan.md` in full. Extract the feature name, the spec folder, the enablers (title, tasks, acceptance criteria, dependencies) and the stories (same, plus "Depends on").
-4. No plan found: if the request is a small fix (or `.specs/fixes/` has a matching mini-spec), suggest `/workflow-quick-fix`; otherwise ask whether to create one with `/workflow-prd-to-plan`.
-5. If `implementation-status.md` exists, tell the user how many enablers/stories are done and ask: resume or start fresh. On resume, skip completed units in Steps 4 and 5.
+3. Read the `plan.md` in full. Extract the feature name, the spec folder, the enablers (title, tasks, acceptance criteria, dependencies) and the stories (same, plus "Depends on"). A unit's acceptance criteria are scenario ids (`SC-n`) whose Given/When/Then live in `spec.md`, or the unit's own `E<n>-AC<m>` criteria.
+4. **Coverage check.** Run `uv run --project <factory> wfactory check <folder>`, where `<factory>` is `../../factory` from this skill's base directory (the folder with `pyproject.toml`). It confirms by id that the spec covers the PRD and the plan covers the spec (each `SC-n` in exactly one unit, each contract item in a unit). Gaps: show them and ask whether to fix the plan or spec first (recommended) or implement as it is. Legacy folders are reported as not checked. Without `uv`, skip it and say so.
+5. No plan found: if the request is a small fix (or `.specs/fixes/` has a matching mini-spec), suggest `/workflow-quick-fix`; otherwise ask whether to create one with `/workflow-plan` (or `/workflow-specify` first, if the folder has no `spec.md`).
+6. If `implementation-status.md` exists, tell the user how many enablers/stories are done and ask: resume or start fresh. On resume, skip completed units in Steps 4 and 5.
 6. **Small-plan shortcut.** A plan with no enablers and exactly one story needs no unit subagent. Still set `status: implementing` / `done` in `plan.md`; implement the story inline (tasks in order), apply the "Testing rules" of `references/quality.md` where the project has a test setup, keep `implementation-status.md` to a single row, then run **Step 5 in full** (suite, gates, and the feature-level review, which is the only review this path gets) before going to Step 6. Do not skip quality because the plan is small.
 
 ## Step 0.5 — Flags
@@ -105,7 +106,7 @@ Not run yet.
 Enablers are prerequisites. Run them **one at a time**, in dependency order. For each one, spawn an agent using the template in `references/agent-prompt.md` (unit type: enabler).
 
 After each enabler:
-- Read the unit's quality result following `references/quality.md` ("Reading a unit's quality result"). Update `implementation-status.md`: Tests and Review columns, and ✅ Done with the artifact path only if tests pass, gates did not fail and no Critical/High finding is unresolved; ⚠️ Partial + notes if the quality phase was missing or has pending items; ❌ Failed + reason.
+- Read the unit's quality result following `references/quality.md` ("Reading a unit's quality result"). Update `implementation-status.md`: Tests and Review columns, and ✅ Done with the artifact path only if tests pass, gates did not fail, every `[unit]`/`[integration]` scenario has a passing test in its "Scenario tests" lines, and no Critical/High finding is unresolved; ⚠️ Partial + notes if the quality phase was missing or has pending items; ❌ Failed + reason.
 - If the agent had a `name` (always with `MONITOR_MODE`), call `TaskStop` with `task_id: <name>` once its result and artifacts are collected. A named agent stays running until stopped.
 - If an enabler fails, or is ⚠️ Partial with failing tests or an unresolved Critical/High finding, **stop** and report the blocker. Do not start stories until it is resolved: stories build on it.
 
@@ -126,9 +127,9 @@ After each tier:
 
 Units already ran their own tests and review. This step checks the feature as a whole; it is also the only quality step of the small-plan shortcut. Run after all stories complete (or on request mid-way). Details and prompts in `references/quality.md`.
 
-1. **Tests.** Run the full suite with the test command of **each** detected stack (Step 1 table; fullstack: backend and frontend) and report the result.
+1. **Tests.** Run the full suite with the test command of **each** detected stack (Step 1 table; fullstack: backend and frontend) and report the result. If `spec.md` has `[e2e]` scenarios, also run the E2E suite once (`references/quality.md`, "End-to-end suite").
 2. **Gates.** Run the feature-level gates for each stack (build/type-check, lint, security audit; table in `references/quality.md`). Record command and real result; "not configured" is not a pass.
-3. **Failures.** For each failed test or gate, map it to its story (use the acceptance criteria) and ask whether to auto-fix or let the user review. Auto-fix: spawn a targeted agent with the failing output and the story context. Re-run steps 1 and 2 after each fix.
+3. **Failures.** For each failed test or gate, map it to its story (use the scenario ids in the test names and the plan's "Spec Coverage") and ask whether to auto-fix or let the user review. Auto-fix: spawn a targeted agent with the failing output and the story context. Re-run steps 1 and 2 after each fix.
 4. **Review.** Once tests and gates pass, spawn the feature-level reviewer (prompt in `references/quality.md`), save `review.md` and append the "Feature Review" acceptance matrix to `implementation-status.md`.
 5. **Findings.** Critical and High findings, and "Not met" criteria, are fixed like failures in step 3; re-run steps 1 and 2 and re-review only the changed files. Medium and Low go to "Known issues / follow-up".
 6. **Bound.** At most **2 fix rounds in total** across steps 3 and 5. If something is still failing or unresolved, report it and stop; do not loop.
@@ -167,7 +168,7 @@ Then set the Artifacts column of every row in `implementation-status.md` to `.sp
 **Tests:** ✅ All passing | ❌ N failing
 **Gates:** build ✅/❌/n.a. | lint ✅/❌/n.a. | audit N findings/n.a.
 **Feature review:** Approved | Approved with minor fixes | Requires changes (C Critical, H High unresolved)
-**Acceptance criteria:** X met / Y total scenarios; spec coverage: X / Y `AC-n` met
+**Acceptance criteria:** X met / Y total scenarios (`SC-n`); PRD validation criteria: X / Y `VC-n` proven by met scenarios
 
 ### Manual checks for the user
 - <`[manual]` scenarios and `[e2e]` scenarios without an automated test, with their Given/When/Then; or "None">

@@ -1,4 +1,4 @@
-"""Imports the plan.md written by workflow-prd-to-plan into a Factory."""
+"""Imports the plan.md written by workflow-plan into a Factory."""
 
 from __future__ import annotations
 

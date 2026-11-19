@@ -72,7 +72,7 @@ def card_payload(key: str, item: str) -> dict[str, Any] | None:
     if item.upper() == "PR":
         raw = factory.integration.model_dump(mode="json")
         tests = factory.integration.tests
-    elif item.lower() in ("readiness", "prd", "plan"):
+    elif item.lower() in ("readiness", "spec", "plan"):
         raw = factory.stage(item).model_dump(mode="json")
         tests = []
     else:
@@ -141,7 +141,7 @@ def _approval_problem(factory: Factory, gate: str) -> str | None:
         except KeyError:
             return "this feature has no readiness stage"
         return "readiness is running" if st.status is NodeStatus.RUNNING else None
-    if gate in ("prd", "plan"):
+    if gate in ("spec", "plan"):
         try:
             st = factory.stage(gate)
         except KeyError:
@@ -205,7 +205,7 @@ def run_action(key: str, launch=_launch) -> dict[str, Any]:
 def _answer_problem(factory: Factory, item: str) -> str | None:
     """Why `item` cannot be answered now (same rules as `wfactory answer`)."""
     try:
-        target = (factory.stage(item) if item.lower() in ("readiness", "prd", "plan")
+        target = (factory.stage(item) if item.lower() in ("readiness", "spec", "plan")
                   else factory.node(item))
     except KeyError:
         return f"unknown unit or stage: {item}"

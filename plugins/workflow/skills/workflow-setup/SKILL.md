@@ -4,7 +4,7 @@ description: One-time, idempotent project setup for the workflow plugin. Creates
 metadata:
   scope: workflow
   author: Wesley Egberto
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # Workflow: Setup
@@ -15,7 +15,7 @@ You prepare a project so agents find the workflow history and the living documen
 
 | Folder | Purpose |
 |--------|---------|
-| `.specs/features/` | One folder per feature (`<date>-<name>/`) with the history: spec, codebase analysis, PRD, plan, architecture and implementation |
+| `.specs/features/` | One folder per feature (`<date>-<name>/`) with the history: PRD, codebase analysis, spec, architecture, plan and implementation |
 | `.specs/fixes/` | Bug fixes already made (mini-specs), to check before fixing something similar |
 | `docs/project/` | Living project documentation: overview, system architecture, tech stack, data architecture, API strategy, deployment, development workflow. Entry point: `index.md` |
 | `docs/business/` | Living product documentation: business rules, processes, modules. Entry point: `index.md` |
@@ -77,7 +77,7 @@ For each chosen file, insert or update the block below between the markers. Incl
 <!-- workflow:start -->
 ## Workflow documentation
 
-- `.specs/features/` — one folder per feature (`<date>-<name>/`) with its history: spec, codebase analysis, PRD, plan, architecture and implementation status. Read the folder of the feature you are changing before changing it.
+- `.specs/features/` — one folder per feature (`<date>-<name>/`) with its history: PRD, codebase analysis, spec, architecture, plan and implementation status. Read the folder of the feature you are changing before changing it.
 - `.specs/fixes/` — bug fixes already made (mini-specs). Check it before fixing something similar.
 - `docs/project/` — living project documentation. Read `docs/project/index.md` before exploring the code, then only the documents you need. Trust a document only as far as its "Last updated" date.
 - `docs/business/` — business rules, processes and modules of the product. Read `docs/business/index.md` when a requirement involves a business rule.

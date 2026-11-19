@@ -58,44 +58,29 @@ def write_trace(path: Path, records: list[dict]) -> None:
 
 SPEC = """---
 title: Export orders
-status: ready
+status: approved
+size: M
+prd: prd.md
 ---
 # Spec: Export orders
 
-## Problem
-Store managers copy orders by hand into spreadsheets every Monday.
+## Use Cases
 
-## Users
-- Store managers
-- Finance analysts
+### UC-1: Export orders of a date range ← J-1
+**Actor:** store manager · **Preconditions:** signed in, store has orders
 
-## Acceptance criteria
-- [x] Export the orders of a date range as CSV
-- [ ] Exports run in the background and notify when done
-- [ ] Past exports can be listed and downloaded
+**Scenarios:**
+- **SC-1 — Exports the orders of the range as CSV** `[integration]` ← VC-1
+  - Given 3 orders between 2026-01-01 and 2026-01-07
+  - When the manager exports that range
+  - Then the file has a header row and 3 order rows
+- **SC-2 — Rejects an inverted range** `[unit]` ← BR-1
+  - Given a range from 2026-01-07 to 2026-01-01
+  - When the manager exports it
+  - Then the export is refused with `INVALID_RANGE`
 
-See the [PRD](prd.md) and the [plan](plan.md).
-"""
-
-PRD = """---
-title: PRD — Export orders
-status: approved
----
-# PRD: Export orders
-
-## Goals
-1. Cut the weekly manual export from **2 hours** to *one click*.
-2. Keep exports for 30 days.
-
-## User stories
-| # | As a | I want to | So that |
-|---|------|-----------|---------|
-| S1 | store manager | export orders as CSV | I can share them with finance |
-| S2 | store manager | list my exports | I can find older files |
-| S3 | finance analyst | download an export | I can reconcile payments |
-
-## Technical considerations
-> The exporter already streams rows; reuse `OrderExporter` instead of loading everything in memory.
+## API Contract
+- **API-1:** `POST /exports` — starts an export; 202 with the export id; 400 `INVALID_RANGE`.
 
 ```java
 public interface OrderExporter {
@@ -103,9 +88,43 @@ public interface OrderExporter {
 }
 ```
 
-## Out of scope
-- XLSX format
-- Scheduled exports
+## PRD Coverage
+| PRD id | Covered by |
+|--------|------------|
+| J-1 | UC-1 |
+| VC-1 | SC-1 |
+| BR-1 | SC-2 |
+
+See the [PRD](prd.md) and the [plan](plan.md).
+"""
+
+PRD = """---
+title: Export orders
+status: approved
+---
+# PRD: Export orders
+
+## Problem
+Store managers copy orders by hand into spreadsheets every Monday.
+
+## Goals and Success Metrics
+1. Cut the weekly manual export from **2 hours** to *one click*.
+2. Keep exports for 30 days.
+
+## User Journeys
+### J-1: Export a week of orders
+**Actor:** store manager · **Trigger:** weekly closing · **Outcome:** a CSV for finance
+
+## Business Rules
+- **BR-1:** the start of the range comes before its end.
+
+## Validation Criteria
+- **VC-1:** the manager gets every order of the chosen range in one CSV file ← J-1
+
+## Scope and Out of Scope
+> The exporter already streams rows; the spec reuses it.
+
+**Out of scope:** XLSX format, scheduled exports.
 """
 
 PLAN = """# Plan: Export orders
@@ -226,7 +245,7 @@ def seed(root: Path) -> Path:
               session_id="demo-readiness-session",
               questions=["Are partial refunds allowed, or only the full amount?",
                          "Who approves refunds above $1,000?"]),
-        Stage(name="prd"), Stage(name="plan")]))
+        Stage(name="spec"), Stage(name="plan")]))
 
     # 3. web-checkout / cart-coupons — waiting for a person, failed, retry and attempts exhausted
     feature("web-checkout", Factory(feature="cart-coupons", base_branch="develop",

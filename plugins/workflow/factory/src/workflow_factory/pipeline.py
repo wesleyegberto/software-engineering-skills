@@ -7,6 +7,7 @@ it reached a gate waiting for approval, or something needs a person's attention.
 from __future__ import annotations
 
 import asyncio
+import re
 import subprocess
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -14,12 +15,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import engine, plan, prompts, stacks, state, tester, worktree
+from . import coverage, engine, plan, prompts, stacks, state, tester, worktree
 from .engine import RunFn, UnitError
 from .models import Factory, Handoff, Node, NodeStatus, Readiness, Stage
 from .runner import AgentError, build_options, run_agent
 
-APPROVABLE = ("readiness", "prd", "plan", "pr")
+APPROVABLE = ("readiness", "spec", "plan", "pr")
 # (worktree, base, branch, title, body) -> PR URL
 GhFn = Callable[[Path, str | None, str, str, str], str]
 
@@ -34,16 +35,41 @@ class Outcome:
 
 # --- stages ---------------------------------------------------------------
 
+_FRONTMATTER_STATUS = re.compile(r"\A---\s*\n.*?^status:\s*([A-Za-z_-]+)", re.S | re.M)
+
+
+def doc_status(path: Path) -> str | None:
+    """The frontmatter `status` of a Markdown document, lowercase; None without one."""
+    m = _FRONTMATTER_STATUS.match(path.read_text()) if path.exists() else None
+    return m.group(1).lower() if m else None
+
+
+def has_spec(folder: Path) -> bool:
+    """Whether `spec.md` can be planned from: the technical spec written by workflow-specify (it
+    has scenario ids), or the old pair of workflow 1.x.
+
+    Before workflow 2.0, `spec.md` was the product document (status explored/specified) and came
+    before the PRD. Next to a `prd.md` it is the old pair, complete enough to plan from. Any
+    other spec.md without scenario ids (legacy and alone, hand-written, a draft) is the input of
+    the readiness stage, like a PRD: the spec stage then writes the technical spec.
+    """
+    spec = folder / "spec.md"
+    if not spec.exists():
+        return False
+    if coverage.is_technical_spec(spec.read_text()):
+        return True
+    return (folder / "prd.md").exists() and doc_status(spec) in ("explored", "specified")
+
+
 def initial_stages(folder: Path) -> list[Stage]:
     """Stages to run given what the folder already has. Empty: the plan was provided."""
     if (folder / "plan.md").exists():
         return []
-    has_prd = (folder / "prd.md").exists()
-    if not has_prd and not any((folder / n).exists() for n in ("spec.md", "source.md")):
-        raise ValueError(f"{folder} has no plan.md, prd.md, spec.md or source.md")
-    given = NodeStatus.DONE if has_prd else NodeStatus.PENDING
-    return [Stage(name="readiness", status=given, provided=has_prd),
-            Stage(name="prd", status=given, provided=has_prd),
+    if not any((folder / n).exists() for n in ("prd.md", "spec.md", "source.md")):
+        raise ValueError(f"{folder} has no plan.md, spec.md, prd.md or source.md")
+    given = NodeStatus.DONE if has_spec(folder) else NodeStatus.PENDING
+    return [Stage(name="readiness", status=given, provided=given is NodeStatus.DONE),
+            Stage(name="spec", status=given, provided=given is NodeStatus.DONE),
             Stage(name="plan")]
 
 
@@ -79,12 +105,12 @@ def _evaluate(name: str, folder: Path, repo: Path, output: Any,
     if name == "readiness":
         r: Readiness = output
         if r.ready and not r.missing:
-            if not (folder / "spec.md").exists():
-                return NodeStatus.FAILED, "spec.md does not exist after the stage", [], r.summary, None
+            if not (folder / "prd.md").exists():
+                return NodeStatus.FAILED, "prd.md does not exist after the stage", [], r.summary, None
             return NodeStatus.DONE, None, [], r.summary, None
         if r.questions:
             return NodeStatus.NEEDS_HUMAN, None, r.questions, r.summary, None
-        return (NodeStatus.BLOCKED, f"immature spec, with no questions: {', '.join(r.missing)}",
+        return (NodeStatus.BLOCKED, f"immature PRD, with no questions: {', '.join(r.missing)}",
                 [], r.summary, None)
     h: Handoff = output
     if h.status == "needs_human":
@@ -100,13 +126,20 @@ def _evaluate(name: str, folder: Path, repo: Path, output: Any,
             state.validate_dag(imported)
         except ValueError as exc:
             return NodeStatus.FAILED, f"plan.md is not in the expected format: {exc}", [], h.notes, None
+        gaps = coverage.check_plan(folder)
+        if gaps:
+            return NodeStatus.FAILED, "plan.md does not cover the spec: " + "; ".join(gaps), [], h.notes, None
         return NodeStatus.DONE, None, [], h.notes, imported.nodes
+    gaps = coverage.check_spec(folder)
+    if gaps:
+        return NodeStatus.FAILED, "spec.md is incomplete: " + "; ".join(gaps), [], h.notes, None
     return NodeStatus.DONE, None, [], h.notes, None
 
 
 def run_stage(folder: Path, name: str, *, repo: Path | None = None, run: RunFn = run_agent,
               answers: str | None = None) -> Stage:
     """Runs (or resumes, with `answers`) a stage before the plan."""
+    name = {"prd": "spec"}.get(name.lower(), name.lower())  # stage name before workflow 2.0
     folder = folder.resolve()
     repo = (repo or engine.repo_root(folder)).resolve()
     with state.transaction(folder) as factory:
@@ -130,6 +163,8 @@ def run_stage(folder: Path, name: str, *, repo: Path | None = None, run: RunFn =
                 raise UnitError(f"{name} reached max_attempts ({factory.policy.max_attempts}); "
                                 "use `wfactory reset` to try again")
             st.attempts += 1
+            if name == "readiness" and not (folder / "prd.md").exists():
+                st.drafted = True  # the agent writes the PRD: it goes through the gate
         prior = st.model_copy(deep=True)
         if answers is None:
             prior.attempts -= 1  # the attempt counted above does not count if the usage limit interrupts it
@@ -197,15 +232,16 @@ def run_stage(folder: Path, name: str, *, repo: Path | None = None, run: RunFn =
 def reset_stage(folder: Path, name: str) -> Stage:
     with state.transaction(folder.resolve()) as factory:
         st = _stage(factory, name)
-        st.status, st.attempts, st.provided = NodeStatus.PENDING, 0, False
+        st.status, st.attempts, st.provided, st.drafted = NodeStatus.PENDING, 0, False, False
         st.error = st.session_id = None
         st.questions = []
     return st
 
 
 def approve(folder: Path, gate: str) -> Factory:
-    """Approves a gate (prd, plan, pr) or treats the spec as mature (readiness)."""
-    gate = gate.lower()
+    """Approves a gate (readiness, spec, plan, pr). On a readiness waiting for answers, treats the
+    PRD as mature instead."""
+    gate = {"prd": "spec", "merge": "pr"}.get(gate.lower(), gate.lower())
     if gate not in APPROVABLE:
         raise UnitError(f"unknown gate: {gate} (use: {', '.join(APPROVABLE)})")
     with state.transaction(folder.resolve()) as factory:
@@ -213,8 +249,15 @@ def approve(folder: Path, gate: str) -> Factory:
             st = _stage(factory, "readiness")
             if st.status is NodeStatus.RUNNING:
                 raise UnitError("readiness is running")
-            st.status, st.provided, st.error, st.questions = NodeStatus.DONE, True, None, []
-        elif gate in ("prd", "plan"):
+            if st.status is NodeStatus.DONE and not st.provided:
+                if gate not in factory.approvals:  # the PRD the agent wrote
+                    factory.approvals.append(gate)
+            elif not (folder / "prd.md").exists() and not (folder / "spec.md").exists():
+                raise UnitError("there is no prd.md to vouch for (nor a legacy spec.md); write "
+                                "it, or let the readiness stage write it from source.md")
+            else:
+                st.status, st.provided, st.error, st.questions = NodeStatus.DONE, True, None, []
+        elif gate in ("spec", "plan"):
             if _stage(factory, gate).status is not NodeStatus.DONE:
                 raise UnitError(f"{gate} is not ready for approval yet")
             if gate not in factory.approvals:
@@ -284,7 +327,7 @@ def wrong_branch(repo: Path, factory: Factory) -> str | None:
 def feature_docs(folder: Path) -> list[Path]:
     """Markdown documents of the feature that go to the pull request with the code.
 
-    The top-level ones (spec, PRD, plan, codebase analysis, architecture, implementation status)
+    The top-level ones (PRD, spec, architecture, plan, codebase analysis, implementation status)
     and the units' phase documents under `artifacts/`. The factory state, traces, logs and the
     answers given to the agents stay out.
     """
@@ -321,12 +364,12 @@ def _commit_docs(folder: Path, repo: Path, path: Path, feature: str) -> str | No
     return None
 
 
-def _suite(folder: Path, path: Path, factory: Factory) -> tuple[list, str | None]:
+def _suite(folder: Path, path: Path, factory: Factory, *, e2e: bool = False) -> tuple[list, str | None]:
     """Runs every test command on the integration worktree; (runs, failing command or None)."""
     log = folder / "artifacts" / "integration" / "test-output.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     runs = []
-    for command in dict.fromkeys(factory.policy.test_commands.values()):
+    for command in _commands(factory, e2e=e2e):
         run = tester.run_tests(command, path, timeout_s=factory.policy.test_timeout_s, log_path=log)
         runs.append(run)
         if not run.passed:
@@ -334,9 +377,29 @@ def _suite(folder: Path, path: Path, factory: Factory) -> tuple[list, str | None
     return runs, None
 
 
-def _tested_key(path: Path, factory: Factory) -> str:
+def _commands(factory: Factory, *, e2e: bool = False) -> list[str]:
+    """Test commands of the integration: the suites, then (final integration only: the units
+    built so far rarely make a whole journey) the end-to-end suite."""
+    commands = list(dict.fromkeys(factory.policy.test_commands.values()))
+    extra = factory.policy.e2e_command if e2e else None
+    return commands + ([extra] if extra and extra not in commands else [])
+
+
+def _e2e_warning(folder: Path, factory: Factory) -> str | None:
+    """Warning when the spec has `[e2e]` scenarios and no end-to-end command runs them."""
+    if factory.policy.e2e_command:
+        return None
+    found = coverage.e2e_scenarios((folder / "spec.md").read_text()
+                                   if (folder / "spec.md").exists() else "")
+    if not found:
+        return None
+    return (f"{len(found)} [e2e] scenario(s) not run by the factory ({', '.join(found)}): no "
+            "e2e_command in the policy (`wfactory init --e2e-command`); check them by hand")
+
+
+def _tested_key(path: Path, factory: Factory, *, e2e: bool = False) -> str:
     """Integration commit plus the test commands: a green run counts only for both."""
-    commands = "|".join(sorted(set(factory.policy.test_commands.values())))
+    commands = "|".join(sorted(set(_commands(factory, e2e=e2e))))
     return f"{worktree.head(path)} {commands}"
 
 
@@ -371,7 +434,7 @@ def integrate_done(folder: Path, repo: Path) -> str | None:
         i.branch, i.worktree, i.error = branch, str(path), None
         i.merged += [n.id for n in fresh if n.id not in i.merged]
     current = _tested_key(path, factory)
-    if current == integ.tested_head or not factory.policy.test_commands:
+    if current == integ.tested_head or not _commands(factory):
         return None
     runs, failing = _suite(folder, path, factory)
     with state.transaction(folder) as f:
@@ -405,9 +468,9 @@ def integrate(folder: Path, repo: Path) -> None:
         sources = ([factory.feature_branch] if factory.feature_branch else []) + branches
         path, branch = worktree.ensure(repo, factory.feature, "integration", sources,
                                        base=factory.feature_branch)
-        current = _tested_key(path, factory)
+        current = _tested_key(path, factory, e2e=True)
         if current != factory.integration.tested_head:  # else: nothing new since the last green run
-            tests, failing = _suite(folder, path, factory)
+            tests, failing = _suite(folder, path, factory, e2e=True)
             if failing:
                 error = f"the suite failed on the integration branch: `{failing}`"
             else:
@@ -417,7 +480,8 @@ def integrate(folder: Path, repo: Path) -> None:
     with state.transaction(folder) as f:
         i = f.integration
         i.status = NodeStatus.FAILED if error else NodeStatus.DONE
-        i.error, i.tests, i.warnings = error, tests, []
+        i.error, i.tests = error, tests
+        i.warnings = [w for w in [_e2e_warning(folder, factory)] if w]
         i.tested_head = factory.integration.tested_head
         i.merged = [n.id for n in f.nodes if n.branch or n.id in i.merged]
         if branch:
@@ -431,7 +495,7 @@ def integrate(folder: Path, repo: Path) -> None:
             warning = f"the feature documents were not committed: {exc}"
         if warning:
             with state.transaction(folder) as f:
-                f.integration.warnings = [warning]
+                f.integration.warnings.append(warning)
     if not error and factory.policy.delete_unit_branches:
         _delete_integrated_units(folder, repo)
 
@@ -615,7 +679,8 @@ def advance(folder: Path, *, repo: Path | None = None, run: RunFn = run_agent,
         factory = state.load(folder)
         gate = state.pending_gate(factory)
         if gate:
-            return Outcome(GATE, f"gate {gate}: review {gate}.md and approve it with "
+            doc = state.GATE_DOCS.get(gate, f"{gate}.md")
+            return Outcome(GATE, f"gate {gate}: review {doc} and approve it with "
                                  f"`wfactory approve <folder> {gate}`")
         st = next((s for s in factory.stages if s.status is not NodeStatus.DONE), None)
         if st is None:

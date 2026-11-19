@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 from claude_agent_sdk import ResultMessage
 
-from workflow_factory import (engine, pipeline, plan, profiles, prompts, stacks, state, tester,
-                              worktree)
+from workflow_factory import (board, coverage, engine, pipeline, plan, profiles, prompts, stacks,
+                              state, tester, worktree)
 from workflow_factory.cli import main
 from workflow_factory.models import GateResult
 from workflow_factory.models import (Factory, Finding, Handoff, Node, NodeStatus, Policy,
@@ -97,8 +97,9 @@ def _agent(handoff, calls: list | None = None, touch=None, reviews=()):
         item = queue.pop(0) if len(queue) > 1 else queue[0]
         if role == "implementer" and touch:
             name = (touch.pop(0) if len(touch) > 1 else touch[0]) if isinstance(touch, list) else touch
-            if name:
-                (Path(options.cwd) / name).write_text("x")
+            if name:  # names the scenarios of the prompt, as a test would
+                ids = " ".join(dict.fromkeys(re.findall(r"\bSC-\d+\b", prompt)))
+                (Path(options.cwd) / name).write_text(f"x {ids}".strip())
         if isinstance(item, BaseException):
             raise item
         cost = 0.1 if role == "reviewer" else 0.5
@@ -181,10 +182,13 @@ def test_prompts_tie_tests_and_review_to_scenario_ids(tmp_path):
     for text in (prompts.implement_prompt(tmp_path, f, node, block),
                  prompts.internal_implement_prompt(tmp_path, f, node, block)):
         assert "scenario id in the test name" in text
-        assert "acceptance criteria ids (`S2-AC1`)" in text
+        assert "acceptance criteria ids (`SC-3`, `E1-AC1`)" in text
     review = prompts.review_prompt(tmp_path, f, node, block, Handoff(status="done"))
     assert "identifiable by the" in review and "high finding" in review
-    assert "every `AC-n` of `spec.md` is covered" in prompts.stage_prompt("plan", tmp_path)
+    assert "is delivered by a unit" in prompts.stage_prompt("plan", tmp_path)
+    spec = prompts.stage_prompt("spec", tmp_path)
+    assert "workflow:workflow-specify" in spec and "PRD Coverage" in spec
+    assert "prd-template.md" in prompts.stage_prompt("readiness", tmp_path)
 
 
 def test_import_plan_without_units_fails(tmp_path):
@@ -753,12 +757,12 @@ FLAT_PLAN = PLAN.replace("**Depends on:** Enabler 1, Story 1", "**Depends on:** 
 
 
 @pytest.fixture
-def spec_project(tmp_path: Path) -> tuple[Path, Path]:
-    """Git repo with only spec.md (no PRD or plan), and no factory.json yet."""
+def prd_project(tmp_path: Path) -> tuple[Path, Path]:
+    """Git repo with only prd.md (no spec or plan), and no factory.json yet."""
     repo = tmp_path / "repo"
     folder = repo / ".specs" / "features" / "2026-01-01-export"
     folder.mkdir(parents=True)
-    (folder / "spec.md").write_text("# Spec\nExport orders as CSV.\n")
+    (folder / "prd.md").write_text("# PRD\nExport orders as CSV.\n")
     (repo / "pyproject.toml").write_text("[project]\nname='x'\n")
     _git(repo, "init", "-q", "-b", "main")
     _git(repo, "config", "user.email", "t@example.com")
@@ -778,9 +782,38 @@ def _writes(folder: Path, name: str, text: str = "x", extra: Path | None = None)
     return item
 
 
+SPEC = """---
+status: draft
+---
+# Spec: Export
+
+## Use Cases
+
+### UC-1: Export orders ← J-1
+**Scenarios:**
+- **SC-1 — Migration creates the table** `[integration]`
+  - Given an empty database
+  - When the migration runs
+  - Then the exports table exists
+- **SC-2 — Exports orders as CSV** `[integration]` ← VC-1
+  - Given 2 orders
+  - When the user exports them
+  - Then a CSV with 2 rows is generated
+- **SC-3 — Lists past exports** `[e2e]`
+  - Given 1 export
+  - When the user opens the exports page
+  - Then the export is listed
+"""
+
+# PLAN with its criteria as the ids of SPEC's scenarios (what the plan stage writes).
+STAGE_PLAN = (PLAN.replace("- [ ] migration applies", "- [ ] **SC-1** `[integration]` — migration")
+              .replace("- [ ] csv is generated", "- [ ] **SC-2** `[integration]` — csv")
+              .replace("- [ ] list is shown", "- [ ] **SC-3** `[e2e]` — list"))
+
+
 def _stages(folder: Path, **override):
-    script = {"readiness": [READY], "prd": [_writes(folder, "prd.md")],
-              "plan": [_writes(folder, "plan.md", PLAN)]}
+    script = {"readiness": [READY], "spec": [_writes(folder, "spec.md", SPEC)],
+              "plan": [_writes(folder, "plan.md", STAGE_PLAN)]}
     script.update(override)
     return script
 
@@ -807,19 +840,23 @@ def _pipeline_agent(script: dict, unit=None, calls: list | None = None):
     return run
 
 
-def test_init_picks_the_stages_from_what_the_folder_has(spec_project, capsys):
-    _, folder = spec_project
+def test_init_picks_the_stages_from_what_the_folder_has(prd_project, capsys):
+    _, folder = prd_project
     assert main(["init", str(folder), "--no-tests"]) == 0
     f = state.load(folder)
     assert [(s.name, s.status.value, s.provided) for s in f.stages] == [
-        ("readiness", "pending", False), ("prd", "pending", False), ("plan", "pending", False)]
+        ("readiness", "pending", False), ("spec", "pending", False), ("plan", "pending", False)]
     assert f.nodes == [] and f.base_branch == "main"
     assert "Stages: readiness" in capsys.readouterr().out
     assert main(["next", str(folder)]) == 1 and "stage: readiness (pending)" in capsys.readouterr().out
-    (folder / "prd.md").write_text("# PRD")
+    (folder / "spec.md").write_text("# Spec")  # no scenarios: not a spec to plan from
     assert main(["init", str(folder), "--no-tests", "--force"]) == 0
     assert [(s.name, s.provided) for s in state.load(folder).stages] == [
-        ("readiness", True), ("prd", True), ("plan", False)]
+        ("readiness", False), ("spec", False), ("plan", False)]
+    (folder / "spec.md").write_text(SPEC)
+    assert main(["init", str(folder), "--no-tests", "--force"]) == 0
+    assert [(s.name, s.provided) for s in state.load(folder).stages] == [
+        ("readiness", True), ("spec", True), ("plan", False)]
     (folder / "plan.md").write_text(PLAN)
     assert main(["init", str(folder), "--no-tests", "--force"]) == 0
     assert state.load(folder).stages == [] and len(state.load(folder).nodes) == 3
@@ -828,14 +865,39 @@ def test_init_picks_the_stages_from_what_the_folder_has(spec_project, capsys):
     assert main(["init", str(folder)]) == 2
 
 
-def test_full_autonomy_goes_from_spec_to_integrated_branch(spec_project):
-    repo, folder = spec_project
+def test_legacy_product_spec_starts_at_readiness(tmp_path):
+    (tmp_path / "spec.md").write_text("---\nstatus: specified\n---\n# Spec\n")
+    assert [(s.name, s.status.value) for s in pipeline.initial_stages(tmp_path)] == [
+        ("readiness", "pending"), ("spec", "pending"), ("plan", "pending")]
+    (tmp_path / "prd.md").write_text("# PRD\n")  # the old pair: plan from both
+    assert [(s.name, s.provided) for s in pipeline.initial_stages(tmp_path)] == [
+        ("readiness", True), ("spec", True), ("plan", False)]
+    (tmp_path / "prd.md").unlink()
+    (tmp_path / "spec.md").write_text("---\ntitle: x\nstatus: draft\n---\n# Spec\n")
+    assert not pipeline.initial_stages(tmp_path)[1].provided  # a draft with no scenarios
+    (tmp_path / "spec.md").write_text("# Hand-written product notes\n")  # no frontmatter either
+    assert not pipeline.initial_stages(tmp_path)[1].provided
+    (tmp_path / "spec.md").write_text(SPEC)
+    assert pipeline.initial_stages(tmp_path)[1].provided  # new technical spec
+
+
+def test_prd_is_an_alias_of_the_spec_stage(prd_project):
+    _, folder = prd_project
+    assert main(["init", str(folder), "--no-tests"]) == 0
+    agent = _pipeline_agent(_stages(folder))
+    assert pipeline.advance(folder, run=agent).code == pipeline.GATE
+    pipeline.approve(folder, "prd")  # name of the gate before workflow 2.0
+    assert state.load(folder).approvals == ["spec"]
+
+
+def test_full_autonomy_goes_from_prd_to_integrated_branch(prd_project):
+    repo, folder = prd_project
     assert main(["init", str(folder), "--autonomy", "full", "--test-command", "test -f e1.txt"]) == 0
     calls: list = []
     out = pipeline.advance(folder, run=_pipeline_agent(_stages(folder), calls=calls))
     assert out.code == pipeline.COMPLETE and "no `origin` remote" in out.reason
-    assert [c[0] for c in calls] == ["readiness", "prd", "plan"]
-    assert "workflow:workflow-create-prd" in calls[1][1] and "workflow:workflow-prd-to-plan" in calls[2][1]
+    assert [c[0] for c in calls] == ["readiness", "spec", "plan"]
+    assert "workflow:workflow-specify" in calls[1][1] and "workflow:workflow-plan" in calls[2][1]
     assert "Bash" not in calls[0][2].allowed_tools and Path(calls[1][2].cwd) == repo.resolve()
     f = state.load(folder)
     assert all(s.status is NodeStatus.DONE for s in f.stages)
@@ -848,8 +910,8 @@ def test_full_autonomy_goes_from_spec_to_integrated_branch(spec_project):
     assert "Integration: ✅ done" in state.render_status(f)
 
 
-def test_gates_stop_the_run_until_approved_and_pr_is_opened(spec_project, tmp_path):
-    repo, folder = spec_project
+def test_gates_stop_the_run_until_approved_and_pr_is_opened(prd_project, tmp_path):
+    repo, folder = prd_project
     bare = tmp_path / "origin.git"
     _git(tmp_path, "init", "-q", "--bare", str(bare))
     _git(repo, "remote", "add", "origin", str(bare))
@@ -863,13 +925,13 @@ def test_gates_stop_the_run_until_approved_and_pr_is_opened(spec_project, tmp_pa
         return "https://example.com/pr/1"
 
     out = pipeline.advance(folder, run=agent, gh=gh)
-    assert out.code == pipeline.GATE and "gate prd" in out.reason
+    assert out.code == pipeline.GATE and "gate spec" in out.reason
     assert pipeline.advance(folder, run=agent, gh=gh).code == pipeline.GATE
-    assert [c[0] for c in calls] == ["readiness", "prd"]  # stopped: nothing runs again
-    assert "prd ✅ done (waiting for approval)" in state.render_status(state.load(folder))
+    assert [c[0] for c in calls] == ["readiness", "spec"]  # stopped: nothing runs again
+    assert "spec ✅ done (waiting for approval)" in state.render_status(state.load(folder))
     with pytest.raises(engine.UnitError, match="not ready for approval yet"):
         pipeline.approve(folder, "plan")
-    pipeline.approve(folder, "prd")
+    pipeline.approve(folder, "spec")
     out = pipeline.advance(folder, run=agent, gh=gh)
     assert "gate plan" in out.reason and len(state.load(folder).nodes) == 3
     assert all(n.status is NodeStatus.PENDING for n in state.load(folder).nodes)
@@ -891,8 +953,8 @@ def test_gates_stop_the_run_until_approved_and_pr_is_opened(spec_project, tmp_pa
     assert "PR: https://example.com/pr/1" in state.render_status(state.load(folder))
 
 
-def test_pr_failure_is_reported_and_retried(spec_project, tmp_path):
-    repo, folder = spec_project
+def test_pr_failure_is_reported_and_retried(prd_project, tmp_path):
+    repo, folder = prd_project
     bare = tmp_path / "origin.git"
     _git(tmp_path, "init", "-q", "--bare", str(bare))
     _git(repo, "remote", "add", "origin", str(bare))
@@ -910,8 +972,8 @@ def test_pr_failure_is_reported_and_retried(spec_project, tmp_path):
     assert out.code == pipeline.COMPLETE and state.load(folder).integration.pr_error is None
 
 
-def test_no_pr_policy_ends_at_the_integration_branch(spec_project, tmp_path):
-    repo, folder = spec_project
+def test_no_pr_policy_ends_at_the_integration_branch(prd_project, tmp_path):
+    repo, folder = prd_project
     _git(repo, "remote", "add", "origin", str(tmp_path / "nowhere.git"))
     assert main(["init", str(folder), "--no-tests", "--autonomy", "full", "--no-pr"]) == 0
     out = pipeline.advance(folder, run=_pipeline_agent(_stages(folder)),
@@ -919,8 +981,8 @@ def test_no_pr_policy_ends_at_the_integration_branch(spec_project, tmp_path):
     assert out.code == pipeline.COMPLETE and "PR turned off" in out.reason
 
 
-def test_immature_spec_asks_and_resumes_with_the_answers(spec_project):
-    _, folder = spec_project
+def test_immature_prd_asks_and_resumes_with_the_answers(prd_project):
+    _, folder = prd_project
     assert main(["init", str(folder), "--no-tests", "--autonomy", "full"]) == 0
     asks = Readiness(ready=False, missing=["scope"], questions=["Which formats?"])
     calls: list = []
@@ -931,13 +993,13 @@ def test_immature_spec_asks_and_resumes_with_the_answers(spec_project):
     assert pipeline.advance(folder, run=agent).code == pipeline.ATTENTION and len(calls) == 1
     st = pipeline.run_stage(folder, "readiness", answers="only CSV", run=agent)
     name, prompt, options = calls[1]
-    assert "only CSV" in prompt and "spec.md" in prompt and options.resume == "readiness-sess"
+    assert "only CSV" in prompt and "prd.md" in prompt and options.resume == "readiness-sess"
     assert st.status is NodeStatus.DONE and st.attempts == 1 and st.cost_usd == pytest.approx(0.4)
     assert pipeline.advance(folder, run=agent).code == pipeline.COMPLETE
 
 
-def test_user_can_vouch_for_the_spec(spec_project):
-    _, folder = spec_project
+def test_user_can_vouch_for_the_prd(prd_project):
+    _, folder = prd_project
     assert main(["init", str(folder), "--no-tests"]) == 0
     assert main(["approve", str(folder), "readiness"]) == 0
     st = state.load(folder).stage("readiness")
@@ -945,17 +1007,17 @@ def test_user_can_vouch_for_the_spec(spec_project):
     assert main(["approve", str(folder), "banana"]) == 2
 
 
-def test_unparsable_plan_is_retried_with_the_error_then_gives_up(spec_project):
-    _, folder = spec_project
+def test_unparsable_plan_is_retried_with_the_error_then_gives_up(prd_project):
+    _, folder = prd_project
     assert main(["init", str(folder), "--no-tests", "--autonomy", "full"]) == 0
     calls: list = []
     bad = _writes(folder, "plan.md", "# Plan\nno units here\n")
-    agent = _pipeline_agent(_stages(folder, plan=[bad, _writes(folder, "plan.md", PLAN)]), calls=calls)
+    agent = _pipeline_agent(_stages(folder, plan=[bad, _writes(folder, "plan.md", STAGE_PLAN)]), calls=calls)
     assert pipeline.advance(folder, run=agent).code == pipeline.COMPLETE
     plans = [c for c in calls if c[0] == "plan"]
     assert len(plans) == 2 and "not in the expected format" in plans[1][1]
     (folder / "plan.md").unlink()
-    (folder / "prd.md").unlink()
+    (folder / "spec.md").unlink()
     assert main(["init", str(folder), "--no-tests", "--autonomy", "full", "--force"]) == 0
     out = pipeline.advance(folder, run=_pipeline_agent(_stages(folder, plan=[bad])))
     assert out.code == pipeline.ATTENTION and "has no attempts left" in out.reason
@@ -964,14 +1026,14 @@ def test_unparsable_plan_is_retried_with_the_error_then_gives_up(spec_project):
     assert state.load(folder).stage("plan").status is NodeStatus.PENDING
 
 
-def test_stage_missing_document_fails_and_outside_changes_are_flagged(spec_project):
-    repo, folder = spec_project
+def test_stage_missing_document_fails_and_outside_changes_are_flagged(prd_project):
+    repo, folder = prd_project
     assert main(["init", str(folder), "--no-tests", "--autonomy", "full"]) == 0
-    forgot = Handoff(status="done")  # says done without writing prd.md
-    sneaky = _writes(folder, "prd.md", extra=repo / "hack.py")
-    agent = _pipeline_agent(_stages(folder, prd=[forgot, sneaky]))
+    forgot = Handoff(status="done")  # says done without writing spec.md
+    sneaky = _writes(folder, "spec.md", SPEC, extra=repo / "hack.py")
+    agent = _pipeline_agent(_stages(folder, spec=[forgot, sneaky]))
     assert pipeline.advance(folder, run=agent).code == pipeline.COMPLETE
-    st = state.load(folder).stage("prd")
+    st = state.load(folder).stage("spec")
     assert st.attempts == 2 and st.warnings == ["changed outside the feature folder: hack.py"]
 
 
@@ -1070,7 +1132,7 @@ def test_cli_run_reports_result_and_exit_code(project, capsys):
     capsys.readouterr()
     assert main(["run", str(folder)]) == 0  # nothing for the agents: only integrates
     out = capsys.readouterr().out
-    assert "result: complete" in out and "Gates: plan, pr, prd" in out
+    assert "result: complete" in out and "Gates: plan, pr, readiness, spec" in out
 
 
 def test_model_per_role_defaults_and_overrides(project, tmp_path, capsys):
@@ -1093,12 +1155,21 @@ def test_model_per_role_defaults_and_overrides(project, tmp_path, capsys):
 
 
 def test_gate_presets_and_legacy_alias():
-    assert Policy().active_gates() == {"prd", "plan", "pr"}
+    assert Policy().active_gates() == {"readiness", "spec", "plan", "pr"}
     assert Policy(autonomy="full").active_gates() == set()
-    assert Policy(autonomy="supervised").active_gates() == {"prd", "plan", "unit", "pr"}
-    assert Policy(autonomy="full", gates=["prd", "plan", "merge"]).active_gates() == {"prd", "plan", "pr"}
+    assert Policy(autonomy="supervised").active_gates() == {"readiness", "spec", "plan", "unit", "pr"}
+    assert Policy(autonomy="full", gates=["prd", "plan", "merge"]).active_gates() == {"spec", "plan", "pr"}
     assert Factory.model_validate({"feature": "old", "policy": {"gates": ["prd", "plan", "merge"]},
                                   "nodes": []}).stages == []
+
+
+def test_factory_json_from_before_the_spec_stage_still_loads():
+    old = Factory.model_validate({"feature": "old", "approvals": ["prd"], "nodes": [],
+                                  "stages": [{"name": "readiness", "status": "done"},
+                                             {"name": "prd", "status": "done"}, {"name": "plan"}]})
+    assert [s.name for s in old.stages] == ["readiness", "spec", "plan"]
+    assert old.approvals == ["spec"] and old.stage("prd").name == "spec"
+    assert state.pending_gate(old) is None
 
 
 # --- cleanup --------------------------------------------------------------
@@ -1325,8 +1396,8 @@ def test_run_stops_on_the_rate_limit_and_resumes(project, monkeypatch, capsys):
     assert "result: rate_limit — x" in capsys.readouterr().out
 
 
-def test_rate_limit_in_a_stage_keeps_its_attempts(spec_project):
-    _, spec_folder = spec_project
+def test_rate_limit_in_a_stage_keeps_its_attempts(prd_project):
+    _, spec_folder = prd_project
     assert main(["init", str(spec_folder), "--no-tests", "--autonomy", "full"]) == 0
     out = pipeline.advance(spec_folder, run=_pipeline_agent(_stages(spec_folder, readiness=[LIMIT])))
     assert out.code == pipeline.RATE_LIMIT
@@ -1338,8 +1409,8 @@ def test_rate_limit_in_a_stage_keeps_its_attempts(spec_project):
 # --- feature documents on the integration branch ---------------------------
 
 
-def _integrated(spec_project, extra_init: tuple[str, ...] = ()) -> tuple[Path, Path, Factory]:
-    repo, folder = spec_project
+def _integrated(prd_project, extra_init: tuple[str, ...] = ()) -> tuple[Path, Path, Factory]:
+    repo, folder = prd_project
     assert main(["init", str(folder), "--autonomy", "full", "--test-command", "test -f e1.txt",
                  *extra_init]) == 0
     art = folder / "artifacts" / "python" / "s1-export-orders"
@@ -1353,8 +1424,8 @@ def _integrated(spec_project, extra_init: tuple[str, ...] = ()) -> tuple[Path, P
     return repo, folder, state.load(folder)
 
 
-def test_integration_commits_the_feature_documents(spec_project):
-    repo, folder, f = _integrated(spec_project)
+def test_integration_commits_the_feature_documents(prd_project):
+    repo, folder, f = _integrated(prd_project)
     branch, rel = f.integration.branch, ".specs/features/2026-01-01-export"
     files = set(_git(repo, "ls-tree", "-r", "--name-only", branch, "--", rel).splitlines())
     assert {f"{rel}/{n}" for n in ("spec.md", "prd.md", "plan.md", "implementation-status.md")} <= files
@@ -1364,12 +1435,15 @@ def test_integration_commits_the_feature_documents(spec_project):
     assert _git(repo, "log", "-1", "--format=%s", branch) == "docs(2026-01-01-export): add the feature documents"
     status = _git(repo, "show", f"{branch}:{rel}/implementation-status.md")
     assert "Integrated into" in status  # written after the integration was recorded
-    assert f.integration.warnings == []
+    # SPEC has an [e2e] scenario and the policy no e2e_command: said once, nothing else
+    assert f.integration.warnings == [
+        "1 [e2e] scenario(s) not run by the factory (SC-3): no e2e_command in the policy "
+        "(`wfactory init --e2e-command`); check them by hand"]
     assert _git(repo, "status", "--porcelain", "--", rel) == ""  # docs committed, run state excluded
 
 
-def test_integrating_again_does_not_repeat_the_docs_commit(spec_project):
-    repo, folder, f = _integrated(spec_project)
+def test_integrating_again_does_not_repeat_the_docs_commit(prd_project):
+    repo, folder, f = _integrated(prd_project)
     head = _git(repo, "rev-parse", f.integration.branch)
     with state.transaction(folder) as changed:
         changed.integration.status = NodeStatus.PENDING
@@ -1382,8 +1456,8 @@ def test_integrating_again_does_not_repeat_the_docs_commit(spec_project):
     assert _git(repo, "rev-list", "--count", f"{head}..{f.integration.branch}") == "1"
 
 
-def test_ignored_specs_are_not_forced_into_the_branch(spec_project):
-    repo, folder = spec_project
+def test_ignored_specs_are_not_forced_into_the_branch(prd_project):
+    repo, folder = prd_project
     (repo / ".gitignore").write_text(".specs/\n")
     _git(repo, "add", ".gitignore")
     _git(repo, "commit", "-q", "-m", "ignore specs")
@@ -1391,12 +1465,12 @@ def test_ignored_specs_are_not_forced_into_the_branch(spec_project):
     files = _git(repo, "ls-tree", "-r", "--name-only", f.integration.branch, "--", ".specs")
     assert files == ""
     assert f.integration.status is NodeStatus.DONE
-    assert "ignored by the project's .gitignore" in f.integration.warnings[0]
+    assert "ignored by the project's .gitignore" in f.integration.warnings[-1]
     assert "warning: `.specs/features/2026-01-01-export` is ignored" in state.render_status(f)
 
 
-def test_commit_docs_policy_turns_it_off(spec_project):
-    repo, folder = spec_project
+def test_commit_docs_policy_turns_it_off(prd_project):
+    repo, folder = prd_project
     assert main(["init", str(folder), "--autonomy", "full", "--test-command", "test -f e1.txt"]) == 0
     with state.transaction(folder) as f:
         f.policy.commit_docs = False
@@ -1407,7 +1481,7 @@ def test_commit_docs_policy_turns_it_off(spec_project):
     assert _git(repo, "log", "--format=%s", f.feature_branch, "--", rel).splitlines() == [
         "docs(2026-01-01-export): add the feature documents"]
     files = _git(repo, "ls-tree", "-r", "--name-only", f.integration.branch, "--", rel)
-    assert f"{rel}/prd.md" not in files and f"{rel}/plan.md" not in files
+    assert f"{rel}/spec.md" not in files and f"{rel}/plan.md" not in files
 
 
 def test_feature_docs_selection(tmp_path):
@@ -1433,14 +1507,14 @@ def _tree(repo: Path, ref: str) -> set[str]:
     return set(_git(repo, "ls-tree", "-r", "--name-only", ref, "--", REL).splitlines())
 
 
-def test_init_on_the_default_branch_creates_the_feature_branch_and_commits_the_docs(spec_project, capsys):
-    repo, folder = spec_project
+def test_init_on_the_default_branch_creates_the_feature_branch_and_commits_the_docs(prd_project, capsys):
+    repo, folder = prd_project
     assert main(["init", str(folder), "--no-tests"]) == 0
     assert "created branch `feature/2026-01-01-export`" in capsys.readouterr().out
     f = state.load(folder)
     assert (f.base_branch, f.feature_branch) == ("main", FEATURE)
     assert worktree.current_branch(repo) == FEATURE
-    assert _tree(repo, FEATURE) == {f"{REL}/spec.md"}
+    assert _tree(repo, FEATURE) == {f"{REL}/prd.md"}
     assert _tree(repo, "main") == set()  # main is left alone
     assert _git(repo, "log", "-1", "--format=%s", FEATURE) == "docs(2026-01-01-export): add the feature documents"
     assert _git(repo, "status", "--porcelain") == ""  # factory.json and the run state are ignored
@@ -1448,18 +1522,18 @@ def test_init_on_the_default_branch_creates_the_feature_branch_and_commits_the_d
     assert "Branches: documents on `feature/2026-01-01-export`; pull request into `main`" in state.render_status(f)
 
 
-def test_init_on_another_branch_uses_it_as_the_feature_branch(spec_project):
-    repo, folder = spec_project
+def test_init_on_another_branch_uses_it_as_the_feature_branch(prd_project):
+    repo, folder = prd_project
     _git(repo, "switch", "-q", "-c", "my-work")
     assert main(["init", str(folder), "--no-tests"]) == 0
     f = state.load(folder)
     assert (f.base_branch, f.feature_branch) == ("main", "my-work")
     assert worktree.current_branch(repo) == "my-work" and not worktree.branch_exists(repo, FEATURE)
-    assert f"{REL}/spec.md" in _tree(repo, "my-work")
+    assert f"{REL}/prd.md" in _tree(repo, "my-work")
 
 
-def test_init_base_option_and_remote_default(spec_project, tmp_path):
-    repo, folder = spec_project
+def test_init_base_option_and_remote_default(prd_project, tmp_path):
+    repo, folder = prd_project
     _git(repo, "switch", "-q", "-c", "develop")
     assert main(["init", str(folder), "--no-tests", "--base", "develop"]) == 0
     assert state.load(folder).base_branch == "develop" and worktree.current_branch(repo) == FEATURE
@@ -1470,8 +1544,8 @@ def test_init_base_option_and_remote_default(spec_project, tmp_path):
     assert worktree.default_branch(repo) == "trunk"
 
 
-def test_init_refuses_an_existing_feature_branch_and_a_detached_head(spec_project):
-    repo, folder = spec_project
+def test_init_refuses_an_existing_feature_branch_and_a_detached_head(prd_project):
+    repo, folder = prd_project
     _git(repo, "branch", FEATURE)
     assert main(["init", str(folder), "--no-tests"]) == 2
     assert worktree.current_branch(repo) == "main" and not (folder / state.STATE_FILE).exists()
@@ -1480,24 +1554,24 @@ def test_init_refuses_an_existing_feature_branch_and_a_detached_head(spec_projec
     assert main(["init", str(folder), "--no-tests"]) == 2
 
 
-def test_init_warns_about_changes_carried_to_the_feature_branch(spec_project, capsys):
-    repo, folder = spec_project
+def test_init_warns_about_changes_carried_to_the_feature_branch(prd_project, capsys):
+    repo, folder = prd_project
     (repo / "pyproject.toml").write_text("[project]\nname='changed'\n")
     assert main(["init", str(folder), "--no-tests"]) == 0
     assert "pyproject.toml" in capsys.readouterr().err
     assert "pyproject.toml" not in _git(repo, "show", "--name-only", "--format=", FEATURE)  # not committed
 
 
-def test_no_worktree_mode_creates_no_branch(spec_project):
-    repo, folder = spec_project
+def test_no_worktree_mode_creates_no_branch(prd_project):
+    repo, folder = prd_project
     assert main(["init", str(folder), "--no-tests", "--no-worktree"]) == 0
     f = state.load(folder)
     assert f.feature_branch is None and worktree.current_branch(repo) == "main"
     assert not worktree.branch_exists(repo, FEATURE) and not (folder / ".gitignore").exists()
 
 
-def test_stages_commit_their_documents_and_units_start_with_them(spec_project):
-    repo, folder = spec_project
+def test_stages_commit_their_documents_and_units_start_with_them(prd_project):
+    repo, folder = prd_project
     assert main(["init", str(folder), "--autonomy", "full", "--test-command", "test -f e1.txt"]) == 0
     seen: list[set[str]] = []
 
@@ -1506,19 +1580,19 @@ def test_stages_commit_their_documents_and_units_start_with_them(spec_project):
             return AgentResult(output=Review(verdict="approved"), cost_usd=0.0, session_id="r",
                                num_turns=1)
         seen.append({p.name for p in (Path(options.cwd) / REL).glob("*.md")})
-        (Path(options.cwd) / "e1.txt").write_text("x")
+        (Path(options.cwd) / "e1.txt").write_text(" ".join(re.findall(r"\bSC-\d+\b", prompt)))
         return AgentResult(output=Handoff(status="done", files=["e1.txt"]), cost_usd=0.0,
                            session_id="s", num_turns=1)
 
     out = pipeline.advance(folder, run=_pipeline_agent(_stages(folder), unit=unit))
     assert out.code == pipeline.COMPLETE, out.reason
     subjects = _git(repo, "log", "--format=%s", FEATURE).splitlines()
-    assert "docs(2026-01-01-export): prd" in subjects and "docs(2026-01-01-export): plan" in subjects
+    assert "docs(2026-01-01-export): spec" in subjects and "docs(2026-01-01-export): plan" in subjects
     assert {"spec.md", "prd.md", "plan.md"} <= seen[0]  # the unit's worktree has the documents
 
 
-def test_run_stops_when_the_checkout_left_the_feature_branch(spec_project):
-    repo, folder = spec_project
+def test_run_stops_when_the_checkout_left_the_feature_branch(prd_project):
+    repo, folder = prd_project
     assert main(["init", str(folder), "--no-tests", "--autonomy", "full"]) == 0
     _git(repo, "switch", "-q", "main")
     calls: list = []
@@ -1527,9 +1601,9 @@ def test_run_stops_when_the_checkout_left_the_feature_branch(spec_project):
     assert calls == []  # nothing ran
 
 
-def test_merging_the_pull_request_into_main_does_not_collide(spec_project):
+def test_merging_the_pull_request_into_main_does_not_collide(prd_project):
     """The original bug: untracked copies of the documents on main blocked `git pull`."""
-    repo, folder = spec_project
+    repo, folder = prd_project
     assert main(["init", str(folder), "--autonomy", "full", "--test-command", "test -f e1.txt"]) == 0
     out = pipeline.advance(folder, run=_pipeline_agent(_stages(folder)))
     assert out.code == pipeline.COMPLETE, out.reason
@@ -1542,8 +1616,8 @@ def test_merging_the_pull_request_into_main_does_not_collide(spec_project):
     assert (repo / "e1.txt").exists()
 
 
-def test_run_state_is_excluded_locally_on_every_branch(spec_project):
-    repo, folder = spec_project
+def test_run_state_is_excluded_locally_on_every_branch(prd_project):
+    repo, folder = prd_project
     assert main(["init", str(folder), "--no-tests"]) == 0
     exclude = repo / ".git" / "info" / "exclude"
     text = exclude.read_text()
@@ -1560,8 +1634,8 @@ def test_run_state_is_excluded_locally_on_every_branch(spec_project):
     assert _git(repo, "status", "--porcelain") == ""
 
 
-def test_the_status_report_goes_only_with_the_integration(spec_project):
-    repo, folder = spec_project
+def test_the_status_report_goes_only_with_the_integration(prd_project):
+    repo, folder = prd_project
     assert main(["init", str(folder), "--autonomy", "full", "--test-command", "test -f e1.txt"]) == 0
     assert pipeline.advance(folder, run=_pipeline_agent(_stages(folder))).code == pipeline.COMPLETE
     f = state.load(folder)
@@ -1818,3 +1892,247 @@ async def test_a_failed_agent_reports_in_english(tmp_path):
 
     with pytest.raises(AgentError, match="the agent failed \\(error_during_execution\\)"):
         await run_agent("x", build_options(role="implementer", cwd=tmp_path), query_fn=failing)
+
+
+# --- coverage between PRD, spec and plan (workflow 2.0) --------------------
+
+def test_unit_prompts_carry_the_unit_scenarios_from_the_spec(tmp_path):
+    (tmp_path / "spec.md").write_text(SPEC)
+    (tmp_path / "plan.md").write_text(STAGE_PLAN)
+    f = plan.import_plan(tmp_path, tmp_path)
+    node = f.node("S1")
+    block = plan.unit_blocks(STAGE_PLAN)["S1"]
+    for text in (prompts.implement_prompt(tmp_path, f, node, block),
+                 prompts.internal_implement_prompt(tmp_path, f, node, block),
+                 prompts.review_prompt(tmp_path, f, node, block,
+                                       Handoff(status="done", scenario_tests=["SC-2: t.py::test_csv"]))):
+        assert "## Scenarios of this unit" in text
+        assert "UC-1: Export orders" in text and "Then a CSV with 2 rows is generated" in text
+        assert "Migration creates the table" not in text  # SC-1 belongs to E1
+        assert f"Spec: {tmp_path / 'spec.md'}" in text  # the spec stays a reference
+    assert "SC-2: t.py::test_csv" in text  # the reviewer starts from the implementer's map
+    ghost = block.replace("**SC-2**", "**SC-9**")
+    assert "Not found in spec.md: SC-9" in prompts.implement_prompt(tmp_path, f, node, ghost)
+
+
+def test_spec_check_wants_scenarios_and_every_prd_item(tmp_path):
+    (tmp_path / "prd.md").write_text("### J-1: Export\n- **BR-1:** x\n- **VC-1:** csv ← J-1\n")
+    (tmp_path / "spec.md").write_text("---\nstatus: explored\n---\n# Old product spec\n")
+    assert "has no test scenarios" in coverage.check_spec(tmp_path)[0]
+    (tmp_path / "spec.md").write_text(SPEC)
+    assert coverage.check_spec(tmp_path) == [
+        'PRD items absent from spec.md (add them to the "PRD Coverage" table, covered or '
+        '`not covered: <reason>`): BR-1']
+    (tmp_path / "spec.md").write_text(SPEC + "\n| BR-1 | not covered: later |\n")
+    assert coverage.check_spec(tmp_path) == []
+
+
+def test_plan_check_assigns_each_scenario_to_one_unit(tmp_path):
+    (tmp_path / "spec.md").write_text(SPEC + "\n### API-1: GET /exports\n")
+    (tmp_path / "plan.md").write_text(STAGE_PLAN.replace("**SC-3**", "**SC-2**") + "\n**SC-7**\n")
+    problems = coverage.check_plan(tmp_path)
+    assert "spec scenarios in no unit's acceptance criteria: SC-3" in problems
+    assert "scenarios in more than one unit (each belongs to exactly one): SC-2 (S1, S2)" in problems
+    assert any("SC-7" in p for p in problems)
+    assert any(p.startswith("spec items no unit delivers") and "API-1" in p for p in problems)
+    (tmp_path / "plan.md").write_text(STAGE_PLAN + "\n| API-1 | S1 |\n")
+    assert coverage.check_plan(tmp_path) == []
+    (tmp_path / "spec.md").write_text("# Legacy spec, no scenario ids\n")
+    assert coverage.check_plan(tmp_path) == []  # nothing to check against
+
+
+def test_spec_and_plan_stages_are_retried_until_they_cover_the_documents(prd_project):
+    _, folder = prd_project
+    (folder / "prd.md").write_text("# PRD\n### J-1: Export\n- **VC-1:** csv ← J-1\n- **VC-2:** zip ← J-1\n")
+    assert main(["init", str(folder), "--no-tests", "--autonomy", "full"]) == 0
+    calls: list = []
+    full = SPEC + "\n| VC-2 | not covered: next release |\n"
+    gap = _writes(folder, "plan.md", STAGE_PLAN.replace("- [ ] **SC-3** `[e2e]` — list", "- [ ] list"))
+    agent = _pipeline_agent(_stages(folder, spec=[_writes(folder, "spec.md", SPEC),
+                                                  _writes(folder, "spec.md", full)],
+                                    plan=[gap, _writes(folder, "plan.md", STAGE_PLAN)]), calls=calls)
+    assert pipeline.advance(folder, run=agent).code == pipeline.COMPLETE
+    specs = [c[1] for c in calls if c[0] == "spec"]
+    plans = [c[1] for c in calls if c[0] == "plan"]
+    assert len(specs) == 2 and "PRD items absent from spec.md" in specs[1] and "VC-2" in specs[1]
+    assert len(plans) == 2 and "no unit's acceptance criteria: SC-3" in plans[1]
+
+
+def test_a_prd_written_by_the_agent_waits_for_approval(prd_project):
+    _, folder = prd_project
+    (folder / "prd.md").rename(folder / "source.md")
+    assert main(["init", str(folder), "--no-tests"]) == 0  # gated
+
+    def drafts():
+        (folder / "prd.md").write_text("# PRD\n")
+        return READY
+
+    calls: list = []
+    agent = _pipeline_agent(_stages(folder, readiness=[drafts]), calls=calls)
+    out = pipeline.advance(folder, run=agent)
+    assert out.code == pipeline.GATE and out.reason.startswith("gate readiness: review prd.md")
+    assert [c[0] for c in calls] == ["readiness"]
+    pipeline.approve(folder, "readiness")
+    out = pipeline.advance(folder, run=agent)
+    assert "gate spec" in out.reason and [c[0] for c in calls] == ["readiness", "spec"]
+
+
+def test_a_prd_given_by_the_user_needs_no_approval(prd_project):
+    _, folder = prd_project
+    assert main(["init", str(folder), "--no-tests"]) == 0
+    out = pipeline.advance(folder, run=_pipeline_agent(_stages(folder)))
+    assert "gate spec" in out.reason and not state.load(folder).stage("readiness").drafted
+
+
+def test_the_e2e_command_runs_on_the_integration_branch(prd_project):
+    repo, folder, f = _integrated(prd_project, ("--e2e-command", "test -f s2.txt"))
+    assert [t.command for t in f.integration.tests] == ["test -f e1.txt", "test -f s2.txt"]
+    assert all(t.passed for t in f.integration.tests) and f.integration.warnings == []
+
+
+def test_unmet_scenarios_show_their_title(project):
+    _, folder = project
+    (folder / "spec.md").write_text(SPEC)
+    engine.run_unit(folder, "E1", run=_agent(Handoff(status="blocked", criteria_unmet=["SC-1"])))
+    f = state.load(folder)
+    assert "unmet criterion: SC-1 — Migration creates the table" in state.render_status(f, folder)
+    card = next(c for c in board.feature_lane(folder, f, str(folder))["cards"] if c["id"] == "E1")
+    assert card["reason"] == "unmet criterion: SC-1 — Migration creates the table"
+    assert coverage.describe(folder, ["SC-1: no table", "E1-AC1"]) == ["SC-1: no table", "E1-AC1"]
+
+
+def test_readiness_reads_the_checklist_from_the_conventions():
+    text = prompts.stage_prompt("readiness", Path("/tmp/feature"))
+    assert "validation criteria" in text and "out of scope" in text
+    assert "conventions.md (find it with Glob" not in text  # found next to the factory
+
+
+def test_the_planner_also_gets_the_architecture_plugin(tmp_path):
+    names = lambda role: [p["path"].rsplit("/", 1)[-1]  # noqa: E731
+                          for p in build_options(role=role, cwd=tmp_path).plugins]
+    assert "architecture" in names("planner")
+    assert "architecture" not in names("implementer")
+
+
+# --- review round: dropped ids, ids outside the body, check command, scenario tests ----------
+
+def test_dropped_ids_leave_the_coverage_checks(tmp_path):
+    (tmp_path / "prd.md").write_text("---\nsource: jira:BR-123\n---\n### J-1: Export\n"
+                                     "- **VC-1:** csv ← J-1\n- **VC-2:** zip (dropped: later)\n"
+                                     "<!-- VC-9 is only an example -->\n```\nBR-77\n```\n")
+    spec = SPEC.replace("- **SC-3 — Lists past exports** `[e2e]`",
+                        "- **SC-3 — Lists past exports** `[e2e]` (dropped: next release)")
+    (tmp_path / "spec.md").write_text(spec + "\n### API-1: GET /exports\n- API-2 (dropped: merged into API-1)\n")
+    assert coverage.check_spec(tmp_path) == []  # BR-123, VC-2, VC-9 and BR-77 are not PRD items
+    plan_text = (STAGE_PLAN.replace("- [ ] **SC-3** `[e2e]` — list", "- [ ] list")
+                 .replace("**Blocks:** Story 1, Story 2", "**Blocks:** Story 1, Story 2\n**Delivers:** API-1"))
+    (tmp_path / "plan.md").write_text(plan_text)
+    assert coverage.check_plan(tmp_path) == []  # SC-3 and API-2 are dropped
+    assert "SC-3" not in coverage.scenarios(spec) and coverage.e2e_scenarios(spec) == []
+
+
+def test_spec_check_catches_duplicates_tags_questions_and_architecture(tmp_path):
+    spec = (SPEC.replace("`[e2e]`", "[e2e]")  # tag without backticks
+            .replace("SC-2 — Exports", "SC-1 — Exports")
+            + "\n## Open Questions\n- Which delimiter?\n")
+    (tmp_path / "spec.md").write_text(spec.replace("status: draft", "status: draft\nsize: L"))
+    problems = coverage.check_spec(tmp_path)
+    assert "scenario ids used more than once: SC-1" in problems
+    assert any(p.startswith("scenarios without exactly one test-level tag") and "SC-3" in p
+               for p in problems)
+    assert any("1 open question(s)" in p for p in problems)
+    assert "size L/XL needs architecture.md (modules, components, impacts)" in problems
+    (tmp_path / "spec.md").write_text(SPEC + "\n## Open Questions\n- None\n")
+    assert coverage.check_spec(tmp_path) == []
+
+
+def test_plan_check_counts_only_acceptance_criteria_and_unit_blocks(tmp_path):
+    (tmp_path / "spec.md").write_text(SPEC + "\n### API-1: GET /exports\n")
+    no_heading = STAGE_PLAN.replace("### Acceptance Criteria\n- [ ] **SC-3**", "- [ ] **SC-3**")
+    (tmp_path / "plan.md").write_text(no_heading + "\n## Spec Coverage\n| API-1 | S1 |\n")  # table only
+    problems = coverage.check_plan(tmp_path)
+    assert "units without a `### Acceptance Criteria` section: S2" in problems
+    assert "spec scenarios in no unit's acceptance criteria: SC-3" in problems  # not from tasks
+    assert any(p.startswith("spec items no unit delivers") and "API-1" in p for p in problems)
+    waived = STAGE_PLAN.replace("- [ ] **SC-3** `[e2e]` — list", "- [ ] list")
+    (tmp_path / "plan.md").write_text(waived + "\n## Spec Coverage\n| SC-3 | not planned: manual demo |\n"
+                                      "| API-1 | not planned: exists already |\n")
+    assert coverage.check_plan(tmp_path) == []
+
+
+def test_check_command_reports_the_gaps(tmp_path, capsys):
+    folder = tmp_path / "f"
+    folder.mkdir()
+    (folder / "spec.md").write_text("---\nstatus: explored\n---\n# Old\n")
+    assert main(["check", str(folder)]) == 0 and "coverage not checked" in capsys.readouterr().out
+    (folder / "spec.md").write_text(SPEC)
+    (folder / "plan.md").write_text(STAGE_PLAN)
+    assert main(["check", str(folder)]) == 0 and "coverage ok" in capsys.readouterr().out
+    (folder / "plan.md").write_text(STAGE_PLAN.replace("**SC-3**", "**SC-1**"))
+    assert main(["check", str(folder)]) == 1
+    out = capsys.readouterr().out
+    assert "- plan: spec scenarios in no unit's acceptance criteria: SC-3" in out
+
+
+def test_init_warns_when_a_given_plan_misses_spec_scenarios(prd_project, capsys):
+    _, folder = prd_project
+    (folder / "spec.md").write_text(SPEC)
+    (folder / "plan.md").write_text(PLAN)  # criteria with no scenario ids
+    assert main(["init", str(folder), "--no-tests"]) == 0
+    err = capsys.readouterr().err
+    assert "warning: coverage: plan: spec scenarios in no unit's acceptance criteria: SC-1, SC-2, SC-3" in err
+
+
+def test_a_unit_without_tests_naming_its_scenarios_is_sent_back(project):
+    _, folder = project
+    (folder / "spec.md").write_text(SPEC)
+    (folder / "plan.md").write_text(STAGE_PLAN)
+    calls: list = []
+    agent = _agent(Handoff(status="done", files=["e1.txt"]), calls=calls, touch=["e1.txt"])
+
+    async def forgetful(prompt, options, *, trace_path, timeout_s, schema):
+        if schema is not Review and "orchestrator looked for the acceptance scenarios" not in prompt:
+            (Path(options.cwd) / "e1.txt").write_text("no ids here")
+            return AgentResult(Handoff(status="done", files=["e1.txt"]), cost_usd=0.1,
+                               session_id="s", num_turns=1)
+        return await agent(prompt, options, trace_path=trace_path, timeout_s=timeout_s, schema=schema)
+
+    node = engine.run_unit(folder, "E1", run=forgetful)
+    assert node.status is NodeStatus.DONE
+    fix = [c[0] for c in calls if "orchestrator looked for the acceptance scenarios" in c[0]]
+    assert len(fix) == 1 and "SC-1" in fix[0]
+
+    async def never(prompt, options, *, trace_path, timeout_s, schema):
+        return AgentResult(Handoff(status="done"), cost_usd=0.1, session_id="s", num_turns=1)
+
+    engine.reset_unit(folder, "E1")
+    node = engine.run_unit(folder, "E1", run=never)
+    assert node.status is NodeStatus.BLOCKED
+    assert node.error == "scenarios without a test that names them: SC-1"
+
+
+def test_approve_readiness_needs_a_prd(prd_project):
+    _, folder = prd_project
+    (folder / "prd.md").rename(folder / "source.md")
+    assert main(["init", str(folder), "--no-tests"]) == 0
+    with pytest.raises(engine.UnitError, match="no prd.md to vouch for"):
+        pipeline.approve(folder, "readiness")
+    (folder / "prd.md").write_text("# PRD\n")
+    pipeline.approve(folder, "readiness")
+    assert state.load(folder).stage("readiness").provided
+
+
+def test_reset_readiness_forgets_that_the_agent_drafted_the_prd(prd_project):
+    _, folder = prd_project
+    (folder / "prd.md").rename(folder / "source.md")
+    assert main(["init", str(folder), "--no-tests"]) == 0
+
+    def drafts():
+        (folder / "prd.md").write_text("# PRD\n")
+        return READY
+
+    assert pipeline.advance(folder, run=_pipeline_agent(_stages(folder, readiness=[drafts]))).code == pipeline.GATE
+    assert main(["reset", str(folder), "readiness"]) == 0
+    assert not state.load(folder).stage("readiness").drafted
+    out = pipeline.advance(folder, run=_pipeline_agent(_stages(folder)))  # prd.md now exists
+    assert "gate spec" in out.reason

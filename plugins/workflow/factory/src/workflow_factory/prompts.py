@@ -3,8 +3,10 @@ adapted for headless runs (absolute paths, no checkpoints with the user)."""
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
+from . import coverage, stacks
 from .models import Factory, Handoff, Node, Review, TestRun
 from .profiles import SECURITY_CHECKLIST, TEST_RULES, StackProfile, profile
 from .stacks import STACKS
@@ -18,14 +20,16 @@ _REFS = (
 )
 
 
-ACCEPTANCE_TESTS = """Acceptance scenarios: each criterion of the unit has an id (`S2-AC1`), usually Given/When/Then
-steps and one test-level tag. Write at least one test per `[unit]` and `[integration]` scenario, at
-that level: Given = arrange (with the scenario's data), When = act, Then/And = assert. An Examples
+ACCEPTANCE_TESTS = """Acceptance scenarios: each criterion of the unit is the id of a spec scenario (`SC-3`) with its
+test-level tag; its Given/When/Then are under "Scenarios of this unit" above, copied from spec.md
+(enablers may instead have their own short criteria `E1-AC1`). Write at least one test per `[unit]` and `[integration]` scenario, at that
+level: Given = arrange (with the scenario's data), When = act, Then/And = assert. An Examples
 table becomes one parameterized test. Put the scenario id in the test name or in a comment on the
-test (e.g. `// S2-AC1`). `[e2e]` scenarios: write the E2E test only if the project already has an
+test (e.g. `// SC-3`). Implement the spec items the unit lists under "Delivers" (API-n, DATA-n,
+INT-n, NFR-n) exactly as spec.md describes them. `[e2e]` scenarios: write the E2E test only if the project already has an
 E2E setup; otherwise report them as not automated in notes. `[manual]` scenarios: no test; list
-them in notes for the user to check. Criteria without an id (older plans): treat each bullet as
-one scenario and use its text as the id."""
+them in notes for the user to check. Older plans write the scenarios inline (`S2-AC1` with
+Given/When/Then) or as plain bullets: treat each as one scenario and use its id, or its text."""
 
 
 def artifacts_dir(folder: Path, node: Node) -> Path:
@@ -39,6 +43,21 @@ def _references(folder: Path) -> list[str]:
         if found:
             refs.append(f"- {label}: {found}")
     return refs
+
+
+def unit_scenarios(folder: Path, block: str) -> str:
+    """Section with the spec scenarios the unit delivers, copied from spec.md. The spec stays in
+    the reference files for the rest (use cases, contracts); this only spares the search."""
+    spec = folder / "spec.md"
+    if not spec.exists():
+        return ""
+    found, missing = coverage.unit_scenarios(spec.read_text(), block)
+    if not found and not missing:
+        return ""
+    body = "\n\n".join(found) or "(none found)"
+    gap = (f"\nNot found in spec.md: {', '.join(missing)}. Look for them there; if they do not exist, "
+           "report it in notes instead of guessing their behavior.\n" if missing else "")
+    return f"\n## Scenarios of this unit (copied from spec.md)\n{body}\n{gap}"
 
 
 def implement_prompt(folder: Path, factory: Factory, node: Node, block: str,
@@ -71,7 +90,7 @@ verification step.
     return f"""Implement this {'enabler' if enabler else 'user story'} as part of the {factory.feature} feature.
 
 ## {'Enabler' if enabler else 'Story'} to implement
-{block}
+{block}{unit_scenarios(folder, block)}
 ## How
 {how}
 
@@ -106,9 +125,11 @@ Create the directory if needed. Do NOT move them to docs/features/.
 - status "needs_human": a decision is required; put the questions in questions.
 - files: every source file you created, modified or deleted, as paths relative to the working
   directory. Only these are committed, so leave out generated files (caches, build output).
-- criteria_verified / criteria_unmet: the acceptance criteria ids (`S2-AC1`), one per entry. A
+- criteria_verified / criteria_unmet: the acceptance criteria ids (`SC-3`, `E1-AC1`), one per entry. A
   `[manual]` scenario, or an `[e2e]` one left without a test, counts as verified only when the code
   that delivers it is in place; say so in notes.
+- scenario_tests: one entry per acceptance criterion that has a test, as
+  `SC-3: <test file>::<test name>` (several tests: one entry each). The reviewer starts from it.
 """
 
 
@@ -149,7 +170,7 @@ def internal_implement_prompt(folder: Path, factory: Factory, node: Node, block:
     return f"""You are {p.persona}. Implement this {'enabler' if enabler else 'user story'} of the {factory.feature} feature.
 
 ## {'Enabler' if enabler else 'Story'} to implement
-{block}
+{block}{unit_scenarios(folder, block)}
 ## Reference files (read before implementing; paths only)
 {refs}
 {retry}
@@ -201,9 +222,11 @@ You stay responsible for the result and for the gates.
   criteria_unmet. status "needs_human": put the questions in questions.
 - files: every source file you created, modified or deleted, as paths relative to the working
   directory. Only these are committed, so leave out generated files (caches, build output).
-- criteria_verified / criteria_unmet: the acceptance criteria ids (`S2-AC1`), one per entry. A
+- criteria_verified / criteria_unmet: the acceptance criteria ids (`SC-3`, `E1-AC1`), one per entry. A
   `[manual]` scenario, or an `[e2e]` one left without a test, counts as verified only when the code
   that delivers it is in place; say so in notes.
+- scenario_tests: one entry per acceptance criterion that has a test, as
+  `SC-3: <test file>::<test name>` (several tests: one entry each). The reviewer starts from it.
 - gates: one entry per gate above, with the command you ran and passed | failed |
   not_configured.
 - notes: key decisions, deviations from the plan and why, what you deliberately did not test.
@@ -226,27 +249,34 @@ def review_prompt(folder: Path, factory: Factory, node: Node, block: str, handof
     if p.security:
         focus += f"\n{SECURITY_CHECKLIST}\n"
     files = "\n".join(f"- {f}" for f in handoff.files) or "- (the implementer listed none; rely on git)"
+    mapped = "\n".join(f"- {t}" for t in handoff.scenario_tests) or "- (none given: find the tests yourself)"
     refs = "\n".join(_references(folder)) or "- (none)"
     return f"""Review the implementation of this {'enabler' if node.kind == 'enabler' else 'user story'} of the {factory.feature} feature.
 
 ## Unit under review
-{block}
+{block}{unit_scenarios(folder, block)}
 ## What to review
 Only the uncommitted work in the current directory: run `git status`, `git diff HEAD` and read the
 untracked files. Do not review code that was already committed. Files the implementer reported:
 {files}
+
+Tests the implementer mapped to each acceptance criterion:
+{mapped}
 
 ## How
 Use the Skill tool to load `{skill}` and apply its criteria. You are read-only: do not edit files,
 do not run the tests, do not fix anything. This run is headless: do not ask questions.
 
 Check, in this order:
-1. Every acceptance criterion of the unit (by id, e.g. `S2-AC1`) is really implemented, not just
-   claimed: the code produces the outcome of its Then/And steps for the data of its Given.
+1. Every acceptance criterion of the unit (by id, e.g. `SC-3`; its Given/When/Then are under
+   "Scenarios of this unit" above) is really implemented, not just claimed: the code produces the outcome of its Then/And steps for
+   the data of its Given. The spec items the unit "Delivers" (API-n, DATA-n, INT-n, NFR-n) match
+   spec.md.
 2. Correctness: bugs, unhandled edge cases, broken existing behavior.
 3. Scope: nothing outside this unit was implemented or changed.
 4. Tests: every `[unit]` and `[integration]` scenario has a test at that level, identifiable by the
-   scenario id, that asserts its Then/And steps through the public interface. A scenario with no
+   scenario id, that asserts its Then/And steps through the public interface. Start from the
+   implementer's map below and check each entry against the code. A scenario with no
    test, or a test that does not assert its outcome, is a high finding. `[e2e]` and `[manual]`
    scenarios need no test here.
 5. Security and the project's existing patterns.
@@ -287,6 +317,18 @@ Finish with the handoff under the same rules as before (do not commit)."""
 test_fix_prompt.__test__ = False  # not a pytest test
 
 
+def missing_tests_prompt(missing: list[str]) -> str:
+    return f"""After your handoff the orchestrator looked for the acceptance scenarios of this unit in
+the files you changed and in your scenario_tests, and found no test naming these `[unit]` /
+`[integration]` scenarios: {', '.join(missing)}.
+
+Write the missing tests at the scenario's level, from its Given/When/Then (under "Scenarios of
+this unit" in the first message), with the scenario id in the test name or in a comment on the
+test. List the test files in files and in scenario_tests (`SC-3: <test file>::<test name>`). If a
+test already exists under another name, add the id to it. Run the tests, and finish with the
+handoff under the same rules as before (do not commit)."""
+
+
 def fix_prompt(review: Review) -> str:
     lines = []
     for i, f in enumerate(review.blocking, 1):
@@ -310,12 +352,19 @@ confirmation, interview and approval step of the skill. Decide what the document
 answer; if a decision truly belongs to the user and cannot be derived, stop and report it instead
 of guessing. Write only inside the feature folder: do not change source code."""
 
-_CHECKLIST = (
-    "problem; target users; proposed solution; alternatives considered; non-negotiable "
-    "requirements; main use cases; acceptance criteria; dependencies and risks; success criteria; "
-    "scope and out of scope; plus API, data, integrations and non-functional requirements when "
-    "they apply to this delivery"
-)
+_CONVENTIONS = "workflow/skills/workflow-intake/references/conventions.md"
+
+
+def prd_checklist() -> str:
+    """The PRD maturity checklist, read from conventions.md (its single source)."""
+    root = stacks.plugins_root()
+    path = root / _CONVENTIONS if root else None
+    if path and path.exists():
+        m = re.search(r"^## PRD maturity checklist\s*\n(.*?)(?=^## |\Z)", path.read_text(), re.S | re.M)
+        if m:
+            return m.group(1).strip()
+    return ("the \"PRD maturity checklist\" section of conventions.md (find it with Glob "
+            "`**/workflow-intake/references/conventions.md`)")
 
 
 def _tag(name: str) -> str:
@@ -327,19 +376,25 @@ def stage_prompt(name: str, folder: Path, previous: str | None = None) -> str:
              "Fix that.\n" if previous else "")
     if name == "readiness":
         return f"""{_tag(name)}
-Assess whether the specification of this feature is mature enough to write a PRD and an
+Assess whether the PRD of this feature is mature enough to write the technical spec and the
 implementation plan without asking the user anything else.
 
 Feature folder: {folder}
-Read `spec.md` there. If it does not exist, create it first from `source.md` in the same folder,
-using the template found with Glob `**/workflow-intake/references/spec-template.md`; copy what the
-source says and leave open sections empty. Look at the code of the project when it helps.
+Read `prd.md` there. If it does not exist, create it first, using the template found with Glob
+`**/workflow-intake/references/prd-template.md`, from `source.md` or from `spec.md` when it has
+no test scenarios (`SC-n`): the product document of earlier versions, or a hand-written one.
+Leave that file as it is; the spec stage replaces it. Copy what the
+source says, keep acceptance criteria of the source verbatim as validation criteria `VC-n`, put
+technical detail under "Technical Notes", give ids (`J-n`, `BR-n`, `VC-n`) and leave open sections
+empty. Look at the code of the project when it helps.
 
-Checklist: {_CHECKLIST}.
+## Checklist
+{prd_checklist()}
 
-Judge each item as covered or missing. An item that does not apply to this delivery, or that you
-can verify in the code, counts as covered. An item is missing only when writing the PRD or the plan
-would force you to guess a decision that belongs to the user.
+Here, judge each item only as covered or missing, and ask nothing during the stage. An item that does not apply to this delivery, or that you
+can verify in the code, counts as covered. An item is missing only when writing the spec or the
+plan would force you to guess a product decision that belongs to the user. Technical items (API,
+data, integrations, NFRs) are not PRD items: the next stage covers them.
 {retry}
 {_HEADLESS}
 
@@ -349,25 +404,33 @@ would force you to guess a decision that belongs to the user.
 - questions: one precise question per missing decision, answerable in a sentence or two.
 - summary: two or three sentences.
 """
-    if name == "prd":
+    if name == "spec":
         return f"""{_tag(name)}
-Write the PRD of this feature. Use the Skill tool to load `workflow:workflow-create-prd` and follow
-it for the feature folder below.
+Write the technical spec of this feature. Use the Skill tool to load `workflow:workflow-specify`
+and follow it for the feature folder below.
 
 Feature folder: {folder}
-The specification (`spec.md`) was already assessed as mature.
+The PRD (`prd.md`) was already assessed as mature.
 
 How to apply the skill here:
-- Step 0: the folder is given; do not triage or offer other workflows.
-- Step 1: do the codebase analysis yourself and save `codebase-analysis.md`.
-- Step 2: no interview. Complete `spec.md` only with what the spec, the source and the code answer.
-- Step 3: choose the modules yourself.
-- Step 4: save `prd.md` with the frontmatter the skill defines.
+- Step 0: the folder is given; do not triage or offer other workflows. Apply the legacy-folder
+  rule when it applies.
+- Step 1: do the codebase analysis yourself, inline, and save `codebase-analysis.md`.
+- Step 2: no interview. Decide what the PRD, its "Technical Notes" and the code answer; a
+  technical decision with several valid options and no basis to choose is a question for the user.
+- Steps 3 to 6 as written. Size L/XL: write `architecture.md` yourself, following the template.
+- Step 7: save `spec.md` (and `architecture.md`); skip the approval gates.
+- Step 8: nothing to hand over.
+
+The plan stage and the implementers rely on the spec's ids: every use case `UC-n`, every scenario
+`SC-n` with Given / When / Then and exactly one test-level tag, every contract `API-n`, `DATA-n`,
+`INT-n`, `NFR-n`, and a "PRD Coverage" table where every `J-n`, `BR-n` and `VC-n` is covered.
 {retry}
 {_HEADLESS}
 
 ## Handoff (your final answer)
-- status "done": `prd.md` and `codebase-analysis.md` are saved in the feature folder.
+- status "done": `spec.md` and `codebase-analysis.md` (and `architecture.md` for L/XL) are saved
+  in the feature folder.
 - status "needs_human": a decision belongs to the user; put the questions in questions.
 - status "blocked": you could not finish; explain in notes.
 - files: the files you wrote. notes: the main decisions you took.
@@ -375,15 +438,15 @@ How to apply the skill here:
     if name == "plan":
         return f"""{_tag(name)}
 Write the implementation plan of this feature. Use the Skill tool to load
-`workflow:workflow-prd-to-plan` and follow it for the feature folder below.
+`workflow:workflow-plan` and follow it for the feature folder below.
 
 Feature folder: {folder}
-The PRD (`prd.md`) is approved.
+The spec (`spec.md`, and `architecture.md` for L/XL) is approved.
 
 How to apply the skill here:
 - Steps 0 to 4 as written, exploring inline; reuse `codebase-analysis.md`.
-- Step 5: skip the approval gates.
-- Step 6: save `plan.md` (and `architecture.md` only for size L or XL).
+- Step 5: skip the approval gate.
+- Step 6: save `plan.md`.
 - Step 7: nothing to hand over.
 
 The plan is read by a tool, so the format of the units is strict:
@@ -392,10 +455,11 @@ The plan is read by a tool, so the format of the units is strict:
   `**Blocks:** <Story N, ...>`;
 - no dependency cycles, and every referenced unit exists;
 - every unit has `### Tasks` and `### Acceptance Criteria`; each criterion is a checkbox line with
-  its id, a title and one test-level tag (for example `- [ ] **S2-AC1 — Rejects an empty cart**`
-  followed by the tag `[integration]`), and for stories indented Given / When / Then steps, as the
-  skill's Step 4 describes;
-- every `AC-n` of `spec.md` is covered by at least one scenario.
+  the id of a spec scenario (for example `- [ ] **SC-3**`, then its tag `[integration]` and title)
+  or, for an enabler with no scenario, its own id `E<n>-AC<m>`, title and tag. Do not copy the
+  Given / When / Then steps: they stay in `spec.md`;
+- every `SC-n`, `API-n`, `DATA-n`, `INT-n` and `NFR-n` of `spec.md` is delivered by a unit
+  ("Spec Coverage" table).
 Keep units small enough to be implemented and reviewed one at a time.
 {retry}
 {_HEADLESS}
@@ -410,8 +474,8 @@ Keep units small enough to be implemented and reviewed one at a time.
 
 
 def stage_answer_prompt(name: str, answers: str) -> str:
-    update = ("First record the answers in `spec.md`, in the sections they belong to. Then assess "
-              "the specification again." if name == "readiness" else
+    update = ("First record the answers in `prd.md`, in the sections they belong to. Then assess "
+              "the PRD again." if name == "readiness" else
               "Continue the stage from where you stopped, under the same rules.")
     return f"""{_tag(name)}
 The user answered your questions:
@@ -440,6 +504,7 @@ def pr_body(factory: Factory) -> str:
         "## Integration",
         f"All unit branches were merged into `{integ.branch}`. Suite on the result: {suite}.",
         "",
+        *(["## Warnings", *(f"- {w}" for w in integ.warnings), ""] if integ.warnings else []),
         "## Implementation notes",
         *(notes or ["- (none)"]),
         "",

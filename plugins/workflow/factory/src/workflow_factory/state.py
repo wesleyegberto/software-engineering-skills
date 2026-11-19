@@ -77,12 +77,22 @@ def runnable(factory: Factory) -> list[Node]:
     ]
 
 
+# Document to review at each stage gate.
+GATE_DOCS = {"readiness": "prd.md", "spec": "spec.md (and architecture.md, if any)", "plan": "plan.md"}
+
+
 def pending_gate(factory: Factory) -> str | None:
-    """Stage gate (prd, plan) waiting for approval, if any."""
+    """Stage gate (readiness, spec, plan) waiting for approval, if any.
+
+    readiness is a gate only when the stage wrote prd.md itself: a PRD written or reviewed by a
+    person needs no approval before the spec.
+    """
     gates = factory.policy.active_gates()
     for s in factory.stages:
         if s.status is not NodeStatus.DONE:
             return None
+        if s.name == "readiness" and not s.drafted:
+            continue
         if s.name in gates and not s.provided and s.name not in factory.approvals:
             return s.name
     return None
@@ -165,7 +175,10 @@ def _integration_lines(factory: Factory) -> list[str]:
     return lines
 
 
-def render_status(factory: Factory) -> str:
+def render_status(factory: Factory, folder: Path | None = None) -> str:
+    """Status table; with the feature folder, unmet scenarios also show their title."""
+    from . import coverage  # coverage -> plan -> stacks: import late, state is imported everywhere
+
     lines = [
         f"Feature: {factory.feature}",
         "",
@@ -205,7 +218,9 @@ def render_status(factory: Factory) -> str:
             detail += [f"  gate {g.gate}: failed ({g.command}) {g.details}".rstrip()
                        for g in n.handoff.gates if g.result == "failed"]
         if n.handoff and n.handoff.criteria_unmet:
-            detail += [f"  unmet criterion: {c}" for c in n.handoff.criteria_unmet]
+            unmet = (coverage.describe(folder, n.handoff.criteria_unmet) if folder
+                     else n.handoff.criteria_unmet)
+            detail += [f"  unmet criterion: {c}" for c in unmet]
         if n.tests and not n.tests[-1].passed:
             t = n.tests[-1]
             how = "timed out" if t.timed_out else f"exited with {t.exit_code}"

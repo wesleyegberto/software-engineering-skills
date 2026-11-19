@@ -197,25 +197,25 @@ def test_board_running_without_process_is_flagged_stale(tmp_path):
 
 def test_board_stages_gate_and_units_wait_behind_open_stages(tmp_path):
     stages = [Stage(name="readiness", status=NodeStatus.DONE),
-              Stage(name="prd", status=NodeStatus.DONE),
+              Stage(name="spec", status=NodeStatus.DONE),
               Stage(name="plan", status=NodeStatus.PENDING)]
     folder = _feature(tmp_path, "f", _factory(stages=stages))
     lane = board.feature_lane(folder, state.load(folder), str(tmp_path))
     cards = _cards(lane)
     assert cards["readiness"]["column"] == "done"
-    assert cards["prd"]["column"] == "human" and "gate" in cards["prd"]["flags"]
-    assert cards["prd"]["action"].startswith("wfactory approve") and cards["prd"]["action"].endswith("prd")
+    assert cards["spec"]["column"] == "human" and "gate" in cards["spec"]["flags"]
+    assert cards["spec"]["action"].startswith("wfactory approve") and cards["spec"]["action"].endswith("spec")
     assert cards["plan"]["column"] == "backlog"
     assert cards["S1"]["column"] == "backlog"  # without an approved plan nothing is "ready"
-    assert lane["gate"] == "prd" and lane["run_state"] == "gate"
+    assert lane["gate"] == "spec" and lane["run_state"] == "gate"
 
 
 def test_board_provided_stage_is_done(tmp_path):
-    stages = [Stage(name="prd", status=NodeStatus.DONE, provided=True),
+    stages = [Stage(name="spec", status=NodeStatus.DONE, provided=True),
               Stage(name="plan", status=NodeStatus.PENDING)]
     folder = _feature(tmp_path, "f", _factory(stages=stages, nodes=[]))
     cards = _cards(board.feature_lane(folder, state.load(folder), str(tmp_path)))
-    assert cards["prd"]["column"] == "done" and "provided" in cards["prd"]["flags"]
+    assert cards["spec"]["column"] == "done" and "provided" in cards["spec"]["flags"]
     assert cards["plan"]["column"] == "ready"
     assert "PR" not in cards  # no units, no integration card
 
@@ -321,9 +321,9 @@ def test_trace_files_for_unit_and_stage(tmp_path):
     _trace(art / "review-trace.jsonl", [ASSISTANT])
     assert set(board.trace_files(folder, factory, "S1")) == {"reviewer"}  # only the reviewer one
     _trace(art / "trace.jsonl", [ASSISTANT])
-    _trace(folder / "artifacts" / "_stages" / "prd-trace.jsonl", [ASSISTANT])
+    _trace(folder / "artifacts" / "_stages" / "spec-trace.jsonl", [ASSISTANT])
     assert set(board.trace_files(folder, factory, "S1")) == {"implementer", "reviewer"}
-    assert set(board.trace_files(folder, factory, "prd")) == {"prd"}
+    assert set(board.trace_files(folder, factory, "spec")) == {"spec"}
     assert board.trace_files(folder, factory, "S9") == {}
 
 
@@ -460,7 +460,7 @@ def _post(url: str, body: dict, token: str | None = "secret",
 
 
 def _gated(tmp_path: Path) -> tuple[Path, str]:
-    stages = [Stage(name="prd", status=NodeStatus.DONE), Stage(name="plan")]
+    stages = [Stage(name="spec", status=NodeStatus.DONE), Stage(name="plan")]
     folder = _feature(tmp_path, "f", _factory(stages=stages, nodes=[]))
     registry.register(folder, tmp_path)
     return folder, board.feature_key(folder)
@@ -475,7 +475,7 @@ def test_index_embeds_token_and_mode(action_server):
 def test_board_exposes_approve_and_can_run(tmp_path):
     folder, _ = _gated(tmp_path)
     lane = board.feature_lane(folder, state.load(folder), str(tmp_path))
-    assert _cards(lane)["prd"]["approve"] == "prd" and _cards(lane)["plan"]["approve"] is None
+    assert _cards(lane)["spec"]["approve"] == "spec" and _cards(lane)["plan"]["approve"] is None
     assert lane["can_run"] is True
     _write_run(folder)
     assert board.feature_lane(folder, state.load(folder), str(tmp_path))["can_run"] is False
@@ -483,7 +483,7 @@ def test_board_exposes_approve_and_can_run(tmp_path):
 
 def test_board_readiness_questions_can_be_vouched(tmp_path):
     stages = [Stage(name="readiness", status=NodeStatus.NEEDS_HUMAN, questions=["?"]),
-              Stage(name="prd"), Stage(name="plan")]
+              Stage(name="spec"), Stage(name="plan")]
     folder = _feature(tmp_path, "f", _factory(stages=stages, nodes=[]))
     cards = _cards(board.feature_lane(folder, state.load(folder), str(tmp_path)))
     assert cards["readiness"]["approve"] == "readiness"
@@ -492,9 +492,9 @@ def test_board_readiness_questions_can_be_vouched(tmp_path):
 def test_approve_endpoint_records_the_gate(tmp_path, action_server):
     url, _, _ = action_server
     folder, key = _gated(tmp_path)
-    status, data = _post(url + "/api/approve", {"f": key, "gate": "prd"})
+    status, data = _post(url + "/api/approve", {"f": key, "gate": "spec"})
     assert status == 200 and data["ok"]
-    assert "prd" in state.load(folder).approvals
+    assert "spec" in state.load(folder).approvals
     assert state.pending_gate(state.load(folder)) is None
 
 
@@ -504,7 +504,7 @@ def test_approve_endpoint_rejects_gate_not_ready(tmp_path, action_server):
     status, data = _post(url + "/api/approve", {"f": key, "gate": "plan"})
     assert status == 409 and "plan" in data["error"]
     assert _post(url + "/api/approve", {"f": key, "gate": "deploy"})[0] == 400
-    assert _post(url + "/api/approve", {"f": "nao-existe", "gate": "prd"})[0] == 404
+    assert _post(url + "/api/approve", {"f": "nao-existe", "gate": "spec"})[0] == 404
     assert state.load(folder).approvals == []
 
 
@@ -518,7 +518,7 @@ def test_approve_endpoint_rejects_gate_not_ready(tmp_path, action_server):
 def test_actions_require_token_and_local_origin(tmp_path, action_server, token, headers):
     url, launched, _ = action_server
     folder, key = _gated(tmp_path)
-    assert _post(url + "/api/approve", {"f": key, "gate": "prd"}, token, headers)[0] == 403
+    assert _post(url + "/api/approve", {"f": key, "gate": "spec"}, token, headers)[0] == 403
     assert _post(url + "/api/run", {"f": key}, token, headers)[0] == 403
     assert state.load(folder).approvals == [] and launched == []
 
@@ -527,7 +527,7 @@ def test_actions_accept_local_origin(tmp_path, action_server):
     url, _, _ = action_server
     _, key = _gated(tmp_path)
     port = url.rsplit(":", 1)[1]
-    status, _ = _post(url + "/api/approve", {"f": key, "gate": "prd"},
+    status, _ = _post(url + "/api/approve", {"f": key, "gate": "spec"},
                       headers={"Origin": f"http://localhost:{port}"})
     assert status == 200
 
@@ -548,7 +548,7 @@ def test_read_only_server_refuses_actions(tmp_path):
     try:
         url = f"http://127.0.0.1:{srv.server_address[1]}"
         folder, key = _gated(tmp_path)
-        status, data = _post(url + "/api/approve", {"f": key, "gate": "prd"})
+        status, data = _post(url + "/api/approve", {"f": key, "gate": "spec"})
         assert status == 403 and "read-only" in data["error"]
         assert 'name="wf-read-only" content="true"' in _get(url + "/")[1]
     finally:
@@ -590,7 +590,7 @@ def test_launch_starts_the_cli_detached_without_a_shell(tmp_path, monkeypatch):
 
 def _with_docs(tmp_path: Path) -> Path:
     node = Node(id="S1", kind="story", title="Export orders", stack="java")
-    stages = [Stage(name="readiness", status=NodeStatus.DONE), Stage(name="prd", status=NodeStatus.DONE),
+    stages = [Stage(name="readiness", status=NodeStatus.DONE), Stage(name="spec", status=NodeStatus.DONE),
               Stage(name="plan", status=NodeStatus.DONE)]
     folder = _feature(tmp_path, "f", _factory(nodes=[node], stages=stages))
     for name in ("plan.md", "notes.md", "prd.md", "spec.md", "codebase-analysis.md"):
@@ -605,7 +605,7 @@ def _with_docs(tmp_path: Path) -> Path:
 def test_list_docs_orders_feature_docs_then_unit_docs(tmp_path):
     folder = _with_docs(tmp_path)
     assert board.list_docs(folder) == [
-        "spec.md", "codebase-analysis.md", "prd.md", "plan.md", "implementation-status.md",
+        "prd.md", "spec.md", "codebase-analysis.md", "plan.md", "implementation-status.md",
         "notes.md", "artifacts/java/s1-export-orders/implementation.md"]
 
 
@@ -613,8 +613,8 @@ def test_card_docs_link_each_card_to_its_documents(tmp_path):
     folder = _with_docs(tmp_path)
     lane = board.feature_lane(folder, state.load(folder), str(tmp_path))
     cards = _cards(lane)
-    assert cards["readiness"]["docs"] == ["spec.md"]
-    assert cards["prd"]["docs"] == ["prd.md", "codebase-analysis.md"]
+    assert cards["readiness"]["docs"] == ["prd.md"]
+    assert cards["spec"]["docs"] == ["spec.md", "codebase-analysis.md"]
     assert cards["plan"]["docs"] == ["plan.md"]
     assert cards["S1"]["docs"] == ["artifacts/java/s1-export-orders/implementation.md"]
     assert cards["PR"]["docs"] == ["implementation-status.md"]
@@ -638,7 +638,7 @@ def test_server_docs_endpoints(tmp_path, server):
     registry.register(folder, tmp_path)
     key = board.feature_key(folder)
     status, data = _get(f"{server}/api/docs?f={key}")
-    assert status == 200 and data["docs"][0] == "spec.md"
+    assert status == 200 and data["docs"][0] == "prd.md"
     status, doc = _get(f"{server}/api/doc?f={key}&path=artifacts/java/s1-export-orders/implementation.md")
     assert status == 200 and doc["content"] == "# impl\n"
     assert _get(f"{server}/api/doc?f={key}&path=../factory.json")[0] == 404
@@ -647,13 +647,13 @@ def test_server_docs_endpoints(tmp_path, server):
 
 
 @pytest.mark.parametrize("stages, integration, gate, expected", [
-    ([Stage(name="prd"), Stage(name="plan")], None, "prd", "prd is not ready for approval yet"),
-    ([Stage(name="plan")], None, "prd", "this feature has no prd stage"),
+    ([Stage(name="spec"), Stage(name="plan")], None, "spec", "spec is not ready for approval yet"),
+    ([Stage(name="plan")], None, "spec", "this feature has no spec stage"),
     ([], None, "readiness", "this feature has no readiness stage"),
     ([Stage(name="readiness", status=NodeStatus.RUNNING)], None, "readiness", "readiness is running"),
     ([], Integration(status=NodeStatus.RUNNING), "pr",
      "the integration has not finished; there is nothing to publish"),
-    ([Stage(name="prd", status=NodeStatus.DONE)], None, "prd", None),
+    ([Stage(name="spec", status=NodeStatus.DONE)], None, "spec", None),
     ([], Integration(status=NodeStatus.DONE), "pr", None),
 ])
 def test_approval_problems_are_reported_in_english(stages, integration, gate, expected):
@@ -669,7 +669,7 @@ def _waiting(tmp_path: Path, *, session: str | None = "sess-1") -> tuple[Path, s
                 session_id=session, handoff=Handoff(status="needs_human",
                                                     questions=["Stack with free shipping?"]))
     stages = [Stage(name="readiness", status=NodeStatus.NEEDS_HUMAN, session_id="sess-r",
-                    questions=["Partial refunds?"]), Stage(name="prd"), Stage(name="plan")]
+                    questions=["Partial refunds?"]), Stage(name="spec"), Stage(name="plan")]
     folder = _feature(tmp_path, "f", _factory(nodes=[node], stages=stages))
     registry.register(folder, tmp_path)
     return folder, board.feature_key(folder)
@@ -679,7 +679,7 @@ def test_board_marks_answerable_cards(tmp_path):
     folder, _ = _waiting(tmp_path)
     cards = _cards(board.feature_lane(folder, state.load(folder), str(tmp_path)))
     assert cards["S1"]["answer"] is True and cards["readiness"]["answer"] is True
-    assert cards["prd"]["answer"] is False and cards["PR"]["answer"] is False
+    assert cards["spec"]["answer"] is False and cards["PR"]["answer"] is False
     folder2, _ = _waiting(tmp_path / "other", session=None)
     assert _cards(board.feature_lane(folder2, state.load(folder2), str(tmp_path)))["S1"]["answer"] is False
 
@@ -715,7 +715,7 @@ def test_answer_endpoint_does_not_chain_a_run_while_one_is_alive(tmp_path, actio
     ("S1", "   ", 400, "empty"),
     ("S1", "x" * (dashboard.MAX_ANSWER_CHARS + 1), 413, "longer than"),
     ("S9", "yes", 409, "unknown unit or stage: S9"),
-    ("prd", "yes", 409, "prd is not waiting for an answer (status: pending)"),
+    ("spec", "yes", 409, "spec is not waiting for an answer (status: pending)"),
 ])
 def test_answer_endpoint_rejects_bad_requests(tmp_path, action_server, item, text, status, message):
     url, launched, _ = action_server
@@ -740,10 +740,10 @@ def test_cli_answer_then_run_continues_the_feature(tmp_path, monkeypatch, capsys
     calls = []
     monkeypatch.setattr(engine, "answer_unit", lambda f, i, t: calls.append(("answer", i, t)))
     monkeypatch.setattr(pipeline, "advance",
-                        lambda f, **kw: calls.append(("advance",)) or pipeline.Outcome(4, "gate prd"))
+                        lambda f, **kw: calls.append(("advance",)) or pipeline.Outcome(4, "gate spec"))
     answers = tmp_path / "a.md"
     answers.write_text("yes")
     assert main(["answer", str(folder), "S1", "--file", str(answers), "--then-run"]) == 4
     assert calls == [("answer", "S1", "yes"), ("advance",)]
-    assert "result: gate — gate prd" in capsys.readouterr().out
+    assert "result: gate — gate spec" in capsys.readouterr().out
     assert not (folder / heartbeat.RUN_FILE).exists()  # heartbeat removed at the end

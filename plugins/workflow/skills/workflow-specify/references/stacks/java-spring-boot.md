@@ -1,6 +1,6 @@
 # Java / Spring Boot exploration checklist
 
-Exploration checklist for `/workflow-create-prd` (Step 1) and `/workflow-prd-to-plan` (Step 1). For each point, record in `codebase-analysis.md` what the project does today, in one or two lines with an example location. Skip points that do not apply to the feature.
+Exploration checklist for `/workflow-specify` (Step 1) and `/workflow-plan` (Step 1, gaps only). For each point, record in `codebase-analysis.md` what the project does today, in one or two lines with an example location. Skip points that do not apply to the feature.
 
 1. **Structure:** package organization (by layer or by domain); where controllers, services, repositories, entities, DTOs and config live.
 2. **Domain model:** entities and JPA relationships; aggregates or bounded contexts relevant to the feature.

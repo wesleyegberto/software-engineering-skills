@@ -1,23 +1,23 @@
 ---
 name: workflow-factory-run
-description: Runs a feature through the workflow factory, a deterministic orchestrator that takes it from a spec, a PRD or an approved plan to a pull request with headless agents - it writes the PRD and the plan when they are missing, implements each enabler and story in its own git worktree, runs the test suite itself, has each unit reviewed by an independent agent, merges the unit branches and opens the pull request, stopping at approval gates. Alternative to /workflow-implement for unattended, verified execution. Use when the user says "run the factory", "factory run", "implement with the factory", "run the plan unattended", "take this spec to a PR" or wants to resume a factory run. Claude Code only; needs uv and a git repository.
+description: Runs a feature through the workflow factory, a deterministic orchestrator that takes it from a PRD, a spec or an approved plan to a pull request with headless agents - it writes the spec (with architecture for large features) and the plan when they are missing, implements each enabler and story in its own git worktree, runs the test suite itself, has each unit reviewed by an independent agent, merges the unit branches and opens the pull request, stopping at approval gates. Alternative to /workflow-implement for unattended, verified execution. Use when the user says "run the factory", "factory run", "implement with the factory", "run the plan unattended", "take this PRD to a PR", "take this spec to a PR" or wants to resume a factory run. Claude Code only; needs uv and a git repository.
 metadata:
   scope: workflow
   author: Wesley Egberto
-  version: "2.0.0"
+  version: "3.0.0"
 ---
 
 # Workflow: Factory Run
 
 You drive the `wfactory` command line tool and talk to the user. The tool does the work: it writes the missing documents, picks the order of the units, creates the worktrees, runs the agents, the tests and the reviews, commits, merges and opens the pull request. You start it, wait, relay its questions and gates, and report the result.
 
-Do not write the PRD or the plan, implement, fix or review code yourself in this skill, and do not edit the worktrees. If something cannot pass, report it and let the user decide.
+Do not write the PRD, the spec or the plan, implement, fix or review code yourself in this skill, and do not edit the worktrees. If something cannot pass, report it and let the user decide.
 
 ## Factory run or `/workflow-implement`
 
 | | `/workflow-implement` | `/workflow-factory-run` |
 |---|---|---|
-| Starts from | An approved `plan.md` | `spec.md`, `prd.md` or `plan.md` |
+| Starts from | An approved `plan.md` | `prd.md`, `spec.md` or `plan.md` |
 | Who orchestrates | This conversation, with subagents | The `wfactory` tool, outside the conversation |
 | Isolation | One optional worktree for the feature | One worktree and one branch per unit |
 | Tests | At the end | By the tool after every unit, and again on the merged result |
@@ -32,11 +32,11 @@ Use one or the other for a feature, not both.
 ## Step 0 — Locate the feature
 
 1. **Folder argument.** Resolve the feature folder as described in `conventions.md` ("Folder argument"; find it with Glob `**/workflow-intake/references/conventions.md`).
-2. Without a folder argument: if the conversation just worked on a folder, propose it in one line. Otherwise Glob `.specs/features/*/` and list, most recent first, the folders that have a `spec.md`, `prd.md` or `plan.md` and whose plan is not `status: done` (mark those that already have a `factory.json`); ask which one to run.
-3. **External source.** If the user starts from a Jira issue, a file or pasted content, invoke `/workflow-intake` first: it creates the folder and `spec.md`. The factory does not read Jira.
-4. The folder needs at least one of `spec.md`, `source.md`, `prd.md`, `plan.md`. If it has none, offer `/workflow-explore-idea` and stop.
+2. Without a folder argument: if the conversation just worked on a folder, propose it in one line. Otherwise Glob `.specs/features/*/` and list, most recent first, the folders that have a `prd.md`, `spec.md` or `plan.md` and whose plan is not `status: done` (mark those that already have a `factory.json`); ask which one to run.
+3. **External source.** If the user starts from a Jira issue, a file or pasted content, invoke `/workflow-intake` first: it creates the folder and `prd.md`. The factory does not read Jira.
+4. The folder needs at least one of `prd.md`, `source.md`, `spec.md`, `plan.md`. If it has none, offer `/workflow-explore-idea` and stop.
 
-Tell the user where the run will start: at the units (there is a `plan.md`), at the plan (there is a `prd.md`) or at the readiness check of the spec.
+Tell the user where the run will start: at the units (there is a `plan.md`), at the plan (there is a `spec.md` written by `/workflow-specify`), or at the readiness check of the PRD (there is a `prd.md`, a `source.md`, or a legacy `spec.md` with `status: explored`/`specified`).
 
 ## Step 1 — Preflight
 
@@ -56,11 +56,11 @@ Run every command from the project root. Check, and stop with a clear message if
 
 **No `factory.json` in the folder.** Ask, in one `AskUserQuestion`:
 
-- **Autonomy:** `gated` (recommended: stops for approval of the PRD, of the plan and before the pull request), `supervised` (also stops after each unit) or `full` (no stops).
+- **Autonomy:** `gated` (recommended: stops for approval of the PRD when the tool wrote it, of the spec, of the plan and before the pull request), `supervised` (also stops after each unit) or `full` (no stops).
 - **Pull request:** open one at the end, or stop at the integration branch (`--no-pr`). Opening it publishes a branch to `origin`; it needs the GitHub CLI logged in.
 - **Parallel units:** 1 (default) or more. More is faster and consumes the usage limit faster.
 
-Then run `wfactory init <folder> --autonomy <choice>` with the matching options (`--no-pr`, `--parallel <n>`, `--no-worktree`) and show its output. Confirm the detected stack and test command (the `Tests:` line). If the user gives another command, re-run `init` with `--force --test-command "<cmd>"`.
+Then run `wfactory init <folder> --autonomy <choice>` with the matching options (`--no-pr`, `--parallel <n>`, `--no-worktree`) and show its output. Confirm the detected stack and test command (the `Tests:` line). When the folder already had a `plan.md`, relay any `warning: coverage:` line (a spec scenario or item no unit delivers): ask whether to fix the plan first (then `init --force`) or run it as it is. If the user gives another command, re-run `init` with `--force --test-command "<cmd>"`. If the project has an end-to-end suite (Playwright, Cypress, ...), pass it with `--e2e-command "<cmd>"`: it runs once on the final integration, for the spec's `[e2e]` scenarios; without it they stay manual checks.
 
 `init` versions the feature documents with the code. On the project's default branch it creates and checks out `feature/<folder>` and commits the documents there (its output says so); on another branch, it uses that branch. Tell the user which branch holds the documents and that the checkout must stay on it while the factory runs: the pull request goes from the integration branch into the default branch. If `init` refuses because `feature/<folder>` already exists, ask whether to switch to it (`git switch feature/<folder>`) and run `init` again. If `run` later stops because the checkout left the feature branch, ask before switching back.
 
@@ -88,7 +88,8 @@ When it ends, read its output. It ends with the status table, the details of any
 
 The reason names the gate. Never approve on the user's behalf.
 
-- **`gate prd`** / **`gate plan`**: the tool wrote `prd.md` / `plan.md`. Give the path and a summary of at most ten lines (for the plan: the table of units with their dependencies). Ask: approve, request changes, or stop. On approve: `wfactory approve <folder> <gate>`. On changes to the PRD: edit `prd.md` as the user says, then ask again. On changes to the plan: edit `plan.md` as the user says, keeping the unit headings in the form `## Enabler N: <title>` / `## Story N: <title>`; the tool already imported the units, so they must be imported again with `wfactory init <folder> --force`, which restarts at the units with the edited plan treated as approved. Say so and do it on confirmation.
+- **`gate readiness`**: the tool wrote `prd.md` itself (from `source.md` or a legacy product `spec.md`) and found it mature. Give the path and a summary of at most ten lines (journeys, validation criteria, scope). Ask: approve, request changes, or stop. On approve: `wfactory approve <folder> readiness`. On changes: edit `prd.md` as the user says, keeping the ids, then ask again.
+- **`gate spec`** / **`gate plan`**: the tool wrote `spec.md` (and `architecture.md` for L/XL) / `plan.md`. Give the path and a summary of at most ten lines (for the spec: use cases, scenarios per tag and any PRD item not covered; for the plan: the table of units with their dependencies and any spec item not planned). Ask: approve, request changes, or stop. On approve: `wfactory approve <folder> <gate>`. On changes to the spec: edit `spec.md` / `architecture.md` as the user says, keeping the ids, then ask again. On changes to the plan: edit `plan.md` as the user says, keeping the unit headings in the form `## Enabler N: <title>` / `## Story N: <title>`; the tool already imported the units, so they must be imported again with `wfactory init <folder> --force`, which restarts at the units with the edited plan treated as approved. Say so and do it on confirmation.
 - **`gate unit`**: one unit (or one parallel batch) finished. Report it in two lines (tests, review, warnings) and ask whether to continue. Continuing is just running again.
 - **`gate pr`**: everything is implemented and merged in the integration branch named in the reason. Report the units and the branch, then ask: publish the branch and open the pull request, or stop here. Publishing is visible to others. On approve: `wfactory approve <folder> pr`.
 
@@ -96,7 +97,7 @@ The reason names the gate. Never approve on the user's behalf.
 
 The details under the table say what happened.
 
-- **A stage or unit in `needs_human`**: its questions are the lines with `?`. Ask them with `AskUserQuestion`, write the answers to a temporary file (question and answer pairs) and run `wfactory answer <folder> <id> --file <file>` in the background (`<id>` is the unit, or `readiness`, `prd`, `plan`). For `readiness`, the user may instead choose to go on with the spec as it is: `wfactory approve <folder> readiness`.
+- **A stage or unit in `needs_human`**: its questions are the lines with `?`. Ask them with `AskUserQuestion`, write the answers to a temporary file (question and answer pairs) and run `wfactory answer <folder> <id> --file <file>` in the background (`<id>` is the unit, or `readiness`, `spec`, `plan`). For `readiness`, the user may instead choose to go on with the PRD as it is: `wfactory approve <folder> readiness`.
 - **`blocked` or `failed` with the attempts used up**: show the reason exactly as printed (error, unmet criteria, failing test command and its log path, review findings). Ask what to do: try again (`wfactory reset <folder> <id>`, then run), or stop. Do not reset on your own.
 - **Integration failed**: a merge conflict or a failing suite on the integration branch. Show the message, which names the worktree and the command. This needs a person: offer to help resolve the conflict in that worktree only if the user asks.
 - **Publishing failed**: show the message (no `gh`, not logged in, rejected by the remote). After the user fixes it, run again.

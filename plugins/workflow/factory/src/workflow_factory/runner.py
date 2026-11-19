@@ -131,7 +131,9 @@ def build_options(
 ) -> ClaudeAgentOptions:
     policy = policy or Policy()
     profile = PROFILES[role]
-    dirs = stacks.plugin_dirs(stack) if policy.context == "lean" else None
+    # The planner writes the spec and the architecture (L/XL): it also gets the architecture skills.
+    extra = ("architecture",) if role == "planner" else ()
+    dirs = stacks.plugin_dirs(stack, extra) if policy.context == "lean" else None
     if dirs:  # lean context: project settings + only the role's plugins
         sources, plugins = ["project"], [{"type": "local", "path": str(d)} for d in dirs]
     else:  # full context: everything the user has installed

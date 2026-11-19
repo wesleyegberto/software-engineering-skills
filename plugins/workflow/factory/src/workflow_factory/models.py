@@ -5,7 +5,7 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 SCHEMA_VERSION = 5
 
@@ -26,11 +26,11 @@ class Autonomy(StrEnum):
 
 
 # Model per role when the policy does not say otherwise. Claude Code aliases.
-# Decisions that hold for the whole feature (PRD, plan) go to the deepest reasoning model;
+# Decisions that hold for the whole feature (spec, plan) go to the deepest reasoning model;
 # implementing and reviewing a small unit, to the coding model.
 DEFAULT_MODELS = {
-    "analyst": "sonnet",      # spec readiness
-    "planner": "opus",        # PRD and plan
+    "analyst": "sonnet",      # PRD readiness
+    "planner": "opus",        # spec and plan
     "implementer": "sonnet",
     "reviewer": "sonnet",
 }
@@ -38,9 +38,17 @@ INHERIT = "inherit"  # uses the user's Claude Code default model
 
 _PRESETS = {
     Autonomy.FULL: set(),
-    Autonomy.GATED: {"prd", "plan", "pr"},
-    Autonomy.SUPERVISED: {"prd", "plan", "unit", "pr"},
+    Autonomy.GATED: {"readiness", "spec", "plan", "pr"},
+    Autonomy.SUPERVISED: {"readiness", "spec", "plan", "unit", "pr"},
 }
+
+# Names from earlier versions -> current ones. Before workflow 2.0 the stage after
+# readiness wrote the PRD and was called "prd"; it now writes the spec and is called "spec".
+_RENAMED = {"merge": "pr", "prd": "spec"}
+
+
+def _current(name: str) -> str:
+    return _RENAMED.get(name, name)
 
 
 class Policy(BaseModel):
@@ -57,6 +65,9 @@ class Policy(BaseModel):
     max_review_rounds: int = Field(2, ge=0)  # fix rounds after a review; 0 turns the review off
     # stack -> test command run by the orchestrator ("*" applies to all); empty turns it off
     test_commands: dict[str, str] = Field(default_factory=dict)
+    # end-to-end suite, run once on the integration branch after the test commands (the spec's
+    # `[e2e]` scenarios); None: not run, and the integration warns when the spec has such scenarios
+    e2e_command: str | None = None
     max_test_fix_rounds: int = Field(2, ge=0)  # fix rounds after a failing suite
     test_timeout_s: int = Field(900, ge=1)
 
@@ -65,7 +76,7 @@ class Policy(BaseModel):
     implementer: Literal["skill", "internal"] = "skill"
     parallel: int = Field(1, ge=1)  # units at the same time in `wfactory run` (needs worktree)
     open_pr: bool = True  # push the integration branch and open the PR
-    # commit the feature's Markdown documents (spec, PRD, plan, status, phase docs): on the feature
+    # commit the feature's Markdown documents (PRD, spec, plan, status, phase docs): on the feature
     # branch after init and after each stage, and the final ones on the integration branch
     commit_docs: bool = True
     # merge each unit into the integration branch as soon as it is done and run the suite there,
@@ -74,7 +85,8 @@ class Policy(BaseModel):
     # after the integration, remove the worktree and branch of every unit it contains (a unit
     # worktree with uncommitted changes to tracked files is kept)
     delete_unit_branches: bool = True
-    # Points where `wfactory run` stops and waits for approval: prd, plan, unit, pr.
+    # Points where `wfactory run` stops and waits for approval: readiness (only when the stage
+    # wrote prd.md itself, from source.md or a legacy spec), spec, plan, unit, pr.
     # An explicit `gates` wins; None derives from `autonomy`.
     autonomy: Autonomy = Autonomy.GATED
     gates: list[str] | None = None
@@ -88,7 +100,7 @@ class Policy(BaseModel):
 
     def active_gates(self) -> set[str]:
         if self.gates is not None:
-            return {"pr" if g == "merge" else g for g in self.gates}
+            return {_current(g) for g in self.gates}
         return set(_PRESETS[self.autonomy])
 
 
@@ -110,6 +122,8 @@ class Handoff(BaseModel):
     criteria_unmet: list[str] = Field(default_factory=list)
     questions: list[str] = Field(default_factory=list)
     gates: list[GateResult] = Field(default_factory=list)  # `implementer: internal` mode
+    # one entry per acceptance criterion with a test: "SC-3: <test file>::<test name>"
+    scenario_tests: list[str] = Field(default_factory=list)
     notes: str = ""
 
 
@@ -183,7 +197,7 @@ class Node(BaseModel):
 
 
 class Readiness(BaseModel):
-    """Output contract of the readiness stage: is the spec enough to write the PRD and the plan?"""
+    """Output contract of the readiness stage: is the PRD enough to write the spec and the plan?"""
 
     ready: bool
     covered: list[str] = Field(default_factory=list)
@@ -193,11 +207,13 @@ class Readiness(BaseModel):
 
 
 class Stage(BaseModel):
-    """Stage before the units: readiness, prd or plan."""
+    """Stage before the units: readiness (of the PRD), spec or plan."""
 
-    name: Literal["readiness", "prd", "plan"]
+    name: Literal["readiness", "spec", "plan"]
     status: NodeStatus = NodeStatus.PENDING
     provided: bool = False  # artifact provided or vouched for by the user (no agent, no gate)
+    # readiness: the agent wrote prd.md (from source.md or a legacy spec); no one reviewed it yet
+    drafted: bool = False
     attempts: int = 0
     session_id: str | None = None
     cost_usd: float = 0.0
@@ -206,6 +222,11 @@ class Stage(BaseModel):
     notes: str = ""
     warnings: list[str] = Field(default_factory=list)
     trace: str | None = None
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _rename(cls, v: str) -> str:
+        return _current(v)
 
 
 class Integration(BaseModel):
@@ -229,7 +250,7 @@ class Factory(BaseModel):
     schema_version: int = SCHEMA_VERSION
     feature: str
     base_branch: str | None = None  # branch the pull request goes to (the repo's default)
-    # Branch that carries the feature documents (spec, PRD, plan); the project checkout is on it
+    # Branch that carries the feature documents (PRD, spec, plan); the project checkout is on it
     # during the run, and the units and the integration start from it. None: started from HEAD.
     feature_branch: str | None = None
     policy: Policy = Field(default_factory=Policy)
@@ -238,9 +259,14 @@ class Factory(BaseModel):
     integration: Integration = Field(default_factory=Integration)
     approvals: list[str] = Field(default_factory=list)  # approved gates
 
+    @field_validator("approvals", mode="before")
+    @classmethod
+    def _rename(cls, v: list[str]) -> list[str]:
+        return [_current(g) for g in v]
+
     def stage(self, name: str) -> Stage:
         for s in self.stages:
-            if s.name == name.lower():
+            if s.name == _current(name.lower()):
                 return s
         raise KeyError(f"unknown stage: {name}")
 

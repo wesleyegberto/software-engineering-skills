@@ -104,6 +104,12 @@ def dirty(path: Path) -> list[str]:
     return [line[3:] for line in out.splitlines() if line.strip()]
 
 
+def changed_files(path: Path) -> list[str]:
+    """Every file with uncommitted changes, one by one (inside untracked folders too)."""
+    out = _git(path, "status", "--porcelain", "-uall").stdout
+    return [line[3:].split(" -> ")[-1].strip('"') for line in out.splitlines() if line.strip()]
+
+
 def commit(path: Path, message: str, files: list[str] | None = None) -> list[str]:
     """Commits the work of the unit and returns the paths left out.
 

@@ -1,6 +1,6 @@
 # workflow-factory
 
-Deterministic orchestrator for the `workflow` plugin. It takes a feature from a specification (or from a PRD, or from an approved plan) to a pull request, keeps all state in `factory.json`, and drives headless Claude Code agents through the Claude Agent SDK. The agents run on the local `claude` binary, so the logged-in subscription is used.
+Deterministic orchestrator for the `workflow` plugin. It takes a feature from a PRD (or from a technical spec, or from an approved plan) to a pull request, keeps all state in `factory.json`, and drives headless Claude Code agents through the Claude Agent SDK. The agents run on the local `claude` binary, so the logged-in subscription is used.
 
 The order of the work, the retries, the tests, the merges and the approvals are plain code. Models are called only to write documents, implement units and review them.
 
@@ -34,7 +34,7 @@ The order of the work, the retries, the tests, the merges and the approvals are 
     - [Steps: input and output](#steps-input-and-output)
       - [Init (`wfactory init`)](#init-wfactory-init)
       - [A. Readiness (agent)](#a-readiness-agent)
-      - [B. PRD (agent)](#b-prd-agent)
+      - [B. Spec (agent)](#b-spec-agent)
       - [C. Plan (agent)](#c-plan-agent)
       - [D. Units](#d-units)
         - [1. Preconditions](#1-preconditions)
@@ -63,7 +63,7 @@ The order of the work, the retries, the tests, the merges and the approvals are 
 
   To work on the factory itself, `uv sync` in this folder and run `uv run wfactory ...`. The `/workflow-factory-run` skill does not need either: it runs the copy of the factory shipped with the plugin through `uv run --project`.
 
-The factory operates on a feature folder under `.specs/features/<folder>/`. It detects what is in the folder and begins execution from the earliest available input: `spec.md`, `prd.md`, or `plan.md`.
+The factory operates on a feature folder under `.specs/features/<folder>/`. It detects what is in the folder and begins execution from the latest available input: `plan.md`, `spec.md`, or `prd.md` (or `source.md`).
 
 The documents are versioned with the code: on the project's default branch, `init` creates and checks out `feature/<folder>`, commits the documents there, and the pull request carries them with the code. See [Branches and documents](#branches-and-documents).
 
@@ -73,13 +73,12 @@ The documents are versioned with the code: on the project's default branch, `ini
 
 If you are using Claude Code with the `workflow` plugin installed:
 
-1. **Intake or explore:**
-   - **From Jira, file, or pasted notes:** Run `/workflow-intake` to create the feature directory and write `spec.md`.
-   - **From a raw concept:** Run `/workflow-explore-idea` to refine requirements through a structured Socratic interview into `spec.md`.
-2. **Product synthesis and planning:**
-   - Run `/workflow-create-prd` to analyze the codebase and write `prd.md`.
-   - Run `/workflow-prd-to-plan` to create `plan.md` with structured enablers, stories, acceptance criteria, and dependencies.
-3. **Run with the factory:**
+1. **PRD:** Run `/workflow-explore-idea` to turn a raw idea — or a Jira issue, file or pasted notes, imported through `/workflow-intake` — into `prd.md`: journeys, business rules and validation criteria.
+2. **Spec:** Run `/workflow-specify` to analyze the codebase and write `spec.md` (use cases, Given/When/Then test scenarios tagged by test level, contracts, NFRs) and, for large features, `architecture.md`.
+3. **Plan:** Run `/workflow-plan` to create `plan.md` with enablers, stories, dependencies and the spec scenarios each unit delivers.
+
+You can stop after any of these steps and let the factory write the rest.
+4. **Run with the factory:**
    - **In Claude Code:** Run `/workflow-factory-run <folder>` — it calls `wfactory` in the background, relays questions and gates to you in the chat, and reports results.
    - **In your terminal:**
      ```bash
@@ -98,10 +97,10 @@ You can use the factory without the `workflow-*` skills by creating the feature 
    mkdir -p .specs/features/2026-10-27-export-orders
    ```
 2. **Add any ONE of the following files:**
-   - **`spec.md` (Lightest):** Contains problem statement, user roles, requirements, and acceptance criteria.
-     > The factory starts at stage **A. Readiness**, assesses completeness (asks questions if immature), generates `prd.md`, creates `plan.md`, and then implements.
-   - **`prd.md` (Product specs):** Contains capabilities, implementation scope, and testing decisions.
-     > The factory skips readiness/PRD, writes `plan.md`, and then implements.
+   - **`prd.md` (product: what and why):** problem, users, high-level journeys, business rules and validation criteria (template: `skills/workflow-intake/references/prd-template.md`). A `source.md` with the raw request works too.
+     > The factory starts at stage **A. Readiness**, assesses the PRD (asks questions if immature), writes `spec.md` (and `architecture.md` for large features), creates `plan.md`, and then implements.
+   - **`spec.md` (technical: how the system behaves):** use cases, Given/When/Then test scenarios `SC-n` with a test-level tag, contracts and NFRs (template: `skills/workflow-specify/references/spec-template.md`).
+     > The factory skips readiness and spec, writes `plan.md`, and then implements. The factory recognizes the spec by its scenarios (`- **SC-n — <title>**`): a `spec.md` without them (the product document of earlier versions, or a hand-written one) is treated as a product document, so the factory starts at readiness and the spec stage writes the technical spec.
    - **`plan.md` (Direct execution):** Contains structured units using headings:
      ```markdown
      ## Enabler 1: Database Migration
@@ -112,12 +111,10 @@ You can use the factory without the `workflow-*` skills by creating the feature 
      ## Story 1: Export Orders to CSV
      **Depends on:** Enabler 1
      ### Acceptance Criteria
-     - [ ] **S1-AC1 — Downloads the orders as CSV** `[integration]` ← AC-1
-       - Given 3 orders of the logged-in customer
-       - When the customer requests the CSV export
-       - Then the response is 200 with a header row and 3 order rows
+     - [ ] **SC-1** `[integration]` — Downloads the orders as CSV
+     - [ ] **SC-2** `[unit]` — Rejects an inverted date range
      ```
-     Each criterion has an id, a test-level tag (`[unit]`, `[integration]`, `[e2e]`, `[manual]`) and, for stories, Given/When/Then steps. The implementer writes a test per `[unit]`/`[integration]` scenario with its id; the reviewer checks each id against its test. Plain `- [ ] <criterion>` bullets from older plans still work.
+     A criterion is the id of a scenario of `spec.md` (its Given/When/Then live there), or, for an enabler with no scenario, its own one-line criterion with an id and a test-level tag (`[unit]`, `[integration]`, `[e2e]`, `[manual]`). The implementer writes a test per `[unit]`/`[integration]` scenario with its id; the reviewer checks each id against its test. Without a `spec.md`, write the criteria inline (`S1-AC1` with Given/When/Then) or as plain `- [ ] <criterion>` bullets: older plans still work.
      > The factory starts directly at stage **D. Units**, spawns worktrees, and implements immediately.
 3. **Initialize and run:**
    ```bash
@@ -138,8 +135,8 @@ wfactory dashboard --scan ~/projects   # registers all features across projects
 
 <img src="img/dashboard-exemple.png" alt="wfactory dashboard" width="1000px" />
 
-- **What you can see:** Swimlanes per feature, cards for each stage and unit, live agent terminal traces, test logs, cost metrics, and an integrated Markdown reader for all feature docs (`spec.md`, `prd.md`, `plan.md`, `implementation-status.md`, unit artifacts).
-- **What you can do:** One-click approvals (*Approve PRD/Plan/PR*), answering agent questions directly in the browser form (*✍ Answer*), and resuming runs (*▶ Resume run*) without switching back to the CLI.
+- **What you can see:** Swimlanes per feature, cards for each stage and unit, live agent terminal traces, test logs, cost metrics, and an integrated Markdown reader for all feature docs (`prd.md`, `spec.md`, `architecture.md`, `plan.md`, `implementation-status.md`, unit artifacts).
+- **What you can do:** One-click approvals (*Approve spec/plan/PR*), answering agent questions directly in the browser form (*✍ Answer*), and resuming runs (*▶ Resume run*) without switching back to the CLI.
 - **Try it with sample data:** Run `uv run python scripts/demo_dashboard.py --dir /tmp/wf-demo --live`, then open `WFACTORY_STATE_DIR=/tmp/wf-demo/state uv run wfactory dashboard --open`.
 
 ---
@@ -149,17 +146,17 @@ wfactory dashboard --scan ~/projects   # registers all features across projects
 ```mermaid
 flowchart TD
     subgraph Inputs["Starting points"]
-        SPEC["spec.md\nor\nsource.md)"]
-        PRD["prd.md"]
+        PRD["prd.md\nor\nsource.md"]
+        SPEC["spec.md"]
         PLAN["plan.md"]
     end
 
     subgraph Stages["Specification & Planning"]
         A["A. Readiness\nCheck"] -->|questions| ANS["wfactory answer"]
         ANS --> A
-        A --> B["B. PRD Stage"]
-        B --> G_PRD{"[gate prd]"}
-        G_PRD --> C["C. Plan Stage"]
+        A --> B["B. Spec Stage"]
+        B --> G_SPEC{"[gate spec]"}
+        G_SPEC --> C["C. Plan Stage"]
         C --> G_PLAN{"[gate plan]"}
     end
 
@@ -180,8 +177,8 @@ flowchart TD
         F["F. Publish &\nOpen PR"]
     end
 
-    SPEC --> A
-    PRD --> C
+    PRD --> A
+    SPEC --> C
     PLAN --> D1
     G_PLAN --> D1
     D6 --> G_UNIT
@@ -207,7 +204,7 @@ A stage or unit ends in one of four states:
 |-------|---------|
 | `done` | Finished and verified |
 | `needs_human` | The agent needs a decision it must not guess |
-| `blocked` | The work exists but did not pass: unmet criteria, suite still failing, review not approved, immature spec |
+| `blocked` | The work exists but did not pass: unmet criteria, suite still failing, review not approved, immature PRD |
 | `failed` | The run itself broke: agent error, timeout, turn limit, missing document, git error, interruption |
 
 `run` retries `blocked` and `failed` items on its own until `max_attempts` is reached, passing the failure to the agent. Before a unit is retried, whatever its last attempt left in the worktree is saved to `refs/factory-attempts/<folder>/<unit>/<n>` (`git show --stat <ref>`), and the retry builds on top of it.
@@ -231,16 +228,17 @@ The gates and each step, with what it takes in and leaves behind, are detailed i
 
 Detailed walkthrough of each execution mode:
 
-### 1. Full lifecycle from specification to pull request
+### 1. Full lifecycle from PRD to pull request
 
-When starting from `spec.md` (or `source.md`), the factory takes the feature through readiness check, PRD drafting, planning, unit implementations, integration, and pull request creation:
+When starting from `prd.md` (or `source.md`), the factory takes the feature through the readiness check of the PRD, the spec, planning, unit implementations, integration, and pull request creation:
 
 ```bash
-F=.specs/features/2026-10-27-export-orders      # contains spec.md
+F=.specs/features/2026-10-27-export-orders      # contains prd.md
 
 wfactory init $F                 # default autonomy: gated
-wfactory run $F                  # readiness check, then PRD stage -> stops at gate prd
-wfactory approve $F prd          # after reviewing prd.md
+wfactory run $F                  # readiness check, then spec stage -> stops at gate spec
+                                 # (from source.md: stops first at gate readiness, to review prd.md)
+wfactory approve $F spec         # after reviewing spec.md (and architecture.md)
 wfactory run $F                  # plan stage                      -> stops at gate plan
 wfactory approve $F plan         # after reviewing plan.md
 wfactory run $F                  # unit execution, then integration -> stops at gate pr
@@ -256,7 +254,7 @@ result: gate — gate plan: review plan.md and approve it with `wfactory approve
 
 ### 2. From an approved plan (Execution & Delivery)
 
-When the folder already has an approved `plan.md` (generated via `/workflow-prd-to-plan` or manually created with an AI), the factory skips earlier stages and begins directly at the units:
+When the folder already has an approved `plan.md` (generated via `/workflow-plan` or manually created with an AI), the factory skips earlier stages and begins directly at the units:
 
 ```bash
 wfactory init $F --parallel 2
@@ -275,7 +273,7 @@ wfactory init $F --autonomy full --no-pr  # stops at the integration branch
 
 ### 4. Supervised execution (`--autonomy supervised`)
 
-Stops for human review after each unit (or each parallel batch of units) in addition to `prd`, `plan`, and `pr` gates:
+Stops for human review after each unit (or each parallel batch of units) in addition to `spec`, `plan`, and `pr` gates:
 
 ```bash
 wfactory init $F --autonomy supervised
@@ -333,7 +331,8 @@ Removing a worktree discards uncommitted files (caches, lockfiles and anything u
 | `wfactory init <folder>` | Create `factory.json` from what the folder has |
 | `wfactory run <folder>` | Take the feature as far as possible (`--parallel N` overrides the policy) |
 | `wfactory status <folder>` | Show stages, units, gates and integration |
-| `wfactory approve <folder> <gate>` | Approve `prd`, `plan` or `pr`; `readiness` vouches for the spec |
+| `wfactory approve <folder> <gate>` | Approve `readiness` (the PRD the factory wrote), `spec`, `plan` or `pr`; on a readiness waiting for answers, `readiness` vouches for the PRD |
+| `wfactory check <folder>` | Check by id that `spec.md` covers `prd.md` and `plan.md` covers `spec.md`; exit 1 on gaps (no `factory.json` needed; the skills call it too) |
 | `wfactory answer <folder> <id> "<text>"` | Answer a unit or stage in `needs_human` and resume it (`--file <path>` reads the answers from a file; `--then-run` then takes the feature forward as `run` does) |
 | `wfactory reset <folder> <id>` | Return a unit or stage to `pending` |
 | `wfactory next <folder>` | List the units that are ready, need attention or are waiting |
@@ -342,7 +341,7 @@ Removing a worktree discards uncommitted files (caches, lockfiles and anything u
 | `wfactory stacks [stack]` | Show stack profile: persona, delivery, team, test rules, gates and review focus |
 | `wfactory dashboard` | Serve a local kanban board of every registered feature, with answers, approvals, runs and the feature documents (see [Visual Monitoring: Web Dashboard](#visual-monitoring-web-dashboard) and [Dashboard options](#dashboard-options)) |
 
-`<id>` is a unit (`E<n>` for enablers, `S<n>` for stories) or a stage (`readiness`, `prd`, `plan`).
+`<id>` is a unit (`E<n>` for enablers, `S<n>` for stories) or a stage (`readiness`, `spec`, `plan`). Before workflow 2.0 the spec stage was called `prd`; the old name still works.
 
 `init` options:
 
@@ -355,6 +354,7 @@ Removing a worktree discards uncommitted files (caches, lockfiles and anything u
 | `--model <role>=<model>` | Model for a role (`analyst`, `planner`, `implementer`, `reviewer` or `all`); repeatable |
 | `--test-command "<cmd>"` | Use this command for every stack instead of the detected one |
 | `--no-tests` | Turn the test step off |
+| `--e2e-command "<cmd>"` | End-to-end suite, run once on the final integration (the spec's `[e2e]` scenarios); default: not run |
 | `--no-worktree` | Run units in the project root, with no branches, no commits and no integration |
 | `--context lean\|full` | `lean` (default) loads only the plugins a role needs; `full` loads everything the user has installed |
 | `--base <branch>` | Branch the pull request goes to (default: the repo's default branch). When `init` runs on it, it creates and checks out `feature/<folder>` |
@@ -407,6 +407,7 @@ Edit the `policy` object in `factory.json` to change these.
 | `timeout_s_per_unit` | 3600 | Time limit **per agent run**, in seconds (the same applies to the stages) |
 | `max_budget_usd_per_unit` | none | Nominal cost limit **per agent run**; a unit with two fix rounds and a review can spend up to four times it |
 | `test_commands` | detected | Test command per stack (`"*"` applies to every stack); empty turns the test step off |
+| `e2e_command` | none | End-to-end suite, run on the final integration after the test commands; without it, the integration warns about the spec's `[e2e]` scenarios |
 | `max_test_fix_rounds` | 2 | Fix rounds after a failing suite |
 | `test_timeout_s` | 900 | Time limit per suite run, in seconds |
 | `max_review_rounds` | 2 | Fix rounds after a review that requests changes; `0` turns the review off |
@@ -424,12 +425,12 @@ Default model per role (Claude Code aliases):
 
 | Role | Runs | Default |
 |------|------|---------|
-| `analyst` | Readiness check of the spec | `sonnet` |
-| `planner` | PRD and plan | `opus` |
+| `analyst` | Readiness check of the PRD | `sonnet` |
+| `planner` | Spec and plan | `opus` |
 | `implementer` | Each unit, and its fix rounds | `sonnet` |
 | `reviewer` | Review of each unit | `sonnet` |
 
-The PRD and the plan run once per feature and decide everything that follows, so they get the deeper model. Units are small and run many times. Change one with `wfactory init --model reviewer=haiku`, all with `--model all=opus`, or edit `policy.models`.
+The spec and the plan run once per feature and decide everything that follows, so they get the deeper model. Units are small and run many times. Change one with `wfactory init --model reviewer=haiku`, all with `--model all=opus`, or edit `policy.models`.
 
 The agents load no MCP servers and see only the tools their role needs. Both keep the prompt small and its cache stable; with the account's connectors loaded, every request carried their tool definitions and the cache was rewritten at the start of each run.
 
@@ -443,10 +444,10 @@ The cost shown by `wfactory status` is the nominal API price reported by Claude 
 ├── .factory.lock                     lock file for factory.json
 ├── .factory.run                      heartbeat of the running `wfactory` process (dashboard)
 ├── implementation-status.md          tracker of units, tests, review and integration
-├── spec.md, codebase-analysis.md,   written by the stages when they were not there
-│   prd.md, plan.md
+├── prd.md, spec.md, architecture.md, written by the stages when they were not there
+│   codebase-analysis.md, plan.md
 └── artifacts/
-    ├── _stages/<stage>-trace.jsonl  messages of the readiness, prd and plan agents
+    ├── _stages/<stage>-trace.jsonl  messages of the readiness, spec and plan agents
     ├── <stack>/<slug>/
     │   ├── trace.jsonl              implementer messages
     │   ├── review-trace.jsonl       reviewer messages
@@ -477,12 +478,12 @@ The feature's documents are versioned with the code, as GitHub Spec Kit and Kiro
 
 | Branch | Holds | Created by |
 |--------|-------|------------|
-| `feature/<folder>` (or the branch you were on) | `spec.md`, `prd.md`, `plan.md`, `codebase-analysis.md`, `architecture.md` | `init` |
+| `feature/<folder>` (or the branch you were on) | `prd.md`, `spec.md`, `architecture.md`, `plan.md`, `codebase-analysis.md` | `init` |
 | `factory/<folder>/<unit>` | One unit's commit, on top of the integration branch as it was when the unit started (or of the feature branch, for the first units). Removed once the integration contains it | Each unit |
 | `factory/<folder>/integration` | The feature branch, every unit (merged as each is done) and a final docs commit (`implementation-status.md` and the units' phase documents) | The first unit done |
 
 - **Init:** on the repo's default branch (or the one given with `--base`), `init` creates `feature/<folder>` and checks it out; the feature folder goes along, as with `git switch`. On any other branch, that branch is the feature branch. Uncommitted changes elsewhere also go along and are listed as a warning; the factory never commits them.
-- **Documents commits:** after `init` and after each stage (readiness, PRD, plan), the documents are committed on the feature branch (`docs(<folder>): …`), and only them. Every unit worktree therefore has the spec and the plan.
+- **Documents commits:** after `init` and after each stage (readiness, spec, plan), the documents are committed on the feature branch (`docs(<folder>): …`), and only them. Every unit worktree therefore has the spec and the plan.
 - **Run state stays out of git:** `factory.json`, `.factory.*`, traces, logs, answers and `implementation-status.md` (rewritten on every change) go to the local `.git/info/exclude`, as do the factory worktrees. The rule holds on every branch, so switching back to the default branch and pulling the merged pull request never collides with local files.
 - **Pull request:** from the integration branch into the default branch (or `--base`).
 - **During the run**, keep the checkout on the feature branch: `run` stops and asks you to switch back otherwise. After the integration you can switch freely.
@@ -494,20 +495,21 @@ A gate is a point where `run` stops and waits for a person.
 
 | Gate | Stops | Approve with |
 |------|-------|--------------|
-| `prd` | After the factory wrote `prd.md`, before planning | `wfactory approve <folder> prd` |
+| `readiness` | Only when the readiness stage wrote `prd.md` itself (from `source.md` or a legacy product `spec.md`), before the spec | `wfactory approve <folder> readiness` |
+| `spec` | After the factory wrote `spec.md` (and `architecture.md`), before planning | `wfactory approve <folder> spec` |
 | `plan` | After the factory wrote `plan.md`, before any code | `wfactory approve <folder> plan` |
 | `unit` | After each unit (or each parallel batch) | Running `wfactory run` again |
 | `pr` | After integration, before anything leaves the machine | `wfactory approve <folder> pr` |
 
-The `prd` and `plan` gates apply only to documents the factory wrote. A `prd.md` or `plan.md` that was already in the folder at `init` is treated as approved.
+The gates apply only to documents the factory wrote. A `prd.md`, `spec.md` or `plan.md` that was already in the folder at `init` is treated as approved.
 
 `--autonomy` picks the set of gates:
 
 | Autonomy | Gates |
 |----------|-------|
 | `full` | none |
-| `gated` (default) | `prd`, `plan`, `pr` |
-| `supervised` | `prd`, `plan`, `unit`, `pr` |
+| `gated` (default) | `readiness`, `spec`, `plan`, `pr` |
+| `supervised` | `readiness`, `spec`, `plan`, `unit`, `pr` |
 
 For another combination, set `policy.gates` in `factory.json` (for example `["plan", "pr"]`); it overrides the preset.
 
@@ -518,36 +520,38 @@ For another combination, set `policy.gates` in `factory.json` (for example `["pl
 | | |
 |---|---|
 | **Input** | The feature folder and the project root |
-| **Does** | Picks the starting point from what the folder has: `plan.md` → units; `prd.md` → plan stage; `spec.md` or `source.md` → readiness. Imports the units when there is a plan. Detects the stack and the test command. Sets the base of the pull request (the default branch, or `--base`) and the feature branch, creating and checking out `feature/<folder>` when on the base. Excludes the run state in `.git/info/exclude` and commits the documents on the feature branch. |
+| **Does** | Picks the starting point from what the folder has: `plan.md` → units; `spec.md` with test scenarios (written by `/workflow-specify`), or the old pair `prd.md` + product `spec.md` → plan stage; `prd.md`, `source.md` or a `spec.md` without scenarios (legacy, hand-written or draft) → readiness. Imports the units when there is a plan. Detects the stack and the test command. Sets the base of the pull request (the default branch, or `--base`) and the feature branch, creating and checking out `feature/<folder>` when on the base. Excludes the run state in `.git/info/exclude` and commits the documents on the feature branch. |
 | **Output** | `factory.json` (and `implementation-status.md` initialized with pending units if `plan.md` was provided); the feature branch with a `docs(<folder>): add the feature documents` commit |
 
 #### A. Readiness (agent)
 
 | | |
 |---|---|
-| **Input** | `spec.md` (or `source.md`, from which the agent first writes `spec.md`); the project code |
-| **Does** | Checks the specification against the workflow's maturity checklist: problem, users, solution, alternatives, requirements, use cases, acceptance criteria, risks, success criteria, scope. An item is missing only when writing the PRD or the plan would force a guess that belongs to the user. Can read the project and write in the feature folder; cannot run commands. |
-| **Output** | `ready`, the covered and missing items, and one question per missing decision. Ready → next stage. Not ready → `needs_human` with the questions. |
+| **Input** | `prd.md` (or `source.md`, or a legacy product `spec.md`, from which the agent first writes `prd.md`); the project code |
+| **Does** | Checks the PRD against the workflow's maturity checklist, read from `skills/workflow-intake/references/conventions.md` (its single source): problem, users, goals and metrics, solution and alternatives, journeys, business rules, validation criteria, constraints, risks, scope. An item is missing only when writing the spec or the plan would force a guess of a product decision that belongs to the user; technical items are left to the next stage. Can read the project and write in the feature folder; cannot run commands. |
+| **Output** | `ready`, the covered and missing items, and one question per missing decision. Ready → next stage (or the `readiness` gate, when the agent wrote `prd.md`). Not ready → `needs_human` with the questions. |
 
-`wfactory answer <folder> readiness "<answers>"` makes the agent record the answers in `spec.md` and assess again. `wfactory approve <folder> readiness` skips the assessment: the user vouches for the spec.
+`wfactory answer <folder> readiness "<answers>"` makes the agent record the answers in `prd.md` and assess again. `wfactory approve <folder> readiness` skips the assessment: the user vouches for the PRD (refused when there is no `prd.md` nor a legacy `spec.md`). `wfactory reset <folder> readiness` also forgets that the agent wrote the PRD, so a PRD written by hand afterwards needs no gate.
 
-#### B. PRD (agent)
+#### B. Spec (agent)
 
 | | |
 |---|---|
-| **Input** | `spec.md`, the project code, the `workflow-create-prd` skill |
-| **Does** | Follows the skill without its interview and confirmations: analyses the codebase, completes the spec with what the documents and the code answer, chooses the modules. |
-| **Output** | `codebase-analysis.md` and `prd.md` in the feature folder, committed on the feature branch. Then the `prd` gate. |
+| **Input** | `prd.md`, the project code, the `workflow-specify` skill |
+| **Does** | Follows the skill without its interview and confirmations: analyses the codebase, writes the use cases, the Given/When/Then test scenarios with their test-level tags, the contracts and NFRs, and the PRD coverage; decides the architecture (in the spec for S/M, in `architecture.md` for L/XL). A technical decision with no basis to choose becomes a question (`needs_human`). |
+| **Output** | `codebase-analysis.md`, `spec.md` and, for L/XL, `architecture.md` in the feature folder, committed on the feature branch. Then the `spec` gate. |
+
+The factory then checks the spec by id: it must have test scenarios (`- **SC-n — ...**`), and every `J-n`, `BR-n` and `VC-n` of `prd.md` must appear in it (covered, or `not covered: <reason>` in the "PRD Coverage" table). A spec that fails the check fails the stage, and the retry receives the gaps. The planner runs with the `architecture` plugin too, for the architecture decisions of L/XL features.
 
 #### C. Plan (agent)
 
 | | |
 |---|---|
-| **Input** | `prd.md`, `spec.md`, `codebase-analysis.md`, the `workflow-prd-to-plan` skill |
-| **Does** | Follows the skill without its approval gates and writes the plan in the format the importer reads. |
-| **Output** | `plan.md` (and `architecture.md` for large features), committed on the feature branch; the units imported into `factory.json`; and `implementation-status.md` initialized with pending units. Then the `plan` gate. |
+| **Input** | `spec.md`, `architecture.md` (L/XL), `codebase-analysis.md`, the `workflow-plan` skill |
+| **Does** | Follows the skill without its approval gate and writes the plan in the format the importer reads: each unit lists the spec scenarios it delivers, and every spec item is assigned to a unit. |
+| **Output** | `plan.md`, committed on the feature branch; the units imported into `factory.json`; and `implementation-status.md` initialized with pending units. Then the `plan` gate. |
 
-The factory parses the plan right away. A plan it cannot read (no `## Enabler N:` / `## Story N:` headings, unknown dependency, cycle) fails the stage, and the retry receives the parse error.
+The factory parses the plan right away. A plan it cannot read (no `## Enabler N:` / `## Story N:` headings, unknown dependency, cycle) fails the stage, and the retry receives the parse error. It then checks the coverage by id: every `SC-n` of the spec in the acceptance criteria of exactly one unit, no unit citing a scenario the spec does not have, and every `API-n`, `DATA-n`, `INT-n`, `NFR-n` mentioned in the plan. A gap fails the stage the same way. Legacy specs (no `SC-n`) are not checked. A plan already in the folder at `init` gets the same check, as warnings (`warning: coverage: ...`); `wfactory check <folder>` runs it at any time. Ids on a `(dropped: <reason>)` line and plan rows marked `not planned: <reason>` are not gaps; ids in the frontmatter (`source: jira:BR-12`), code blocks and comments are ignored.
 
 Stages B and C may only write in the feature folder. A file changed elsewhere in the project is reported as a warning in `wfactory status`.
 
@@ -575,7 +579,7 @@ Stages B and C may only write in the feature folder. A file changed elsewhere in
 
 | | |
 |---|---|
-| **Input** | The unit's block from `plan.md`; paths to the feature documents; the stack's `*-feature-development` skill; the test command; on a retry, the previous error, failing output and open review findings |
+| **Input** | The unit's block from `plan.md`, followed by the scenarios it delivers, copied from `spec.md` (with their use case heading; an id the spec lacks is flagged); paths to the feature documents; the stack's `*-feature-development` skill; the test command; on a retry, the previous error, failing output and open review findings |
 | **Does** | Implements the unit in the worktree. May edit files and run shell commands. May not commit, publish, call `gh` or use `sudo`. |
 | **Output** | Changed files; the skill's phase documents; a handoff; every message in `trace.jsonl` |
 
@@ -585,7 +589,8 @@ The handoff is the agent's final answer, in a fixed format:
 |-------|---------|
 | `status` | `done`, `blocked` or `needs_human` |
 | `files` | Source files created, modified or deleted (only these are committed) |
-| `criteria_verified` / `criteria_unmet` | The acceptance criteria ids (`S2-AC1`); the criterion text for older plans without ids |
+| `criteria_verified` / `criteria_unmet` | The acceptance criteria ids (`SC-3`, `E1-AC1`); the id or text of the inline criteria of older plans. The status and the board show unmet scenarios with their title from the spec |
+| `scenario_tests` | One entry per criterion with a test, `SC-3: <test file>::<test name>`; the reviewer starts from it |
 | `questions` | Questions for the user, when `needs_human` |
 | `notes` | What was done and anything the user should know |
 
@@ -594,7 +599,7 @@ The handoff is the agent's final answer, in a fixed format:
 | | |
 |---|---|
 | **Input** | The implementer's final answer |
-| **Does** | Validates it against the handoff schema (one repair request if invalid). `needs_human` and `blocked` end the unit with that state. `done` with any `criteria_unmet` becomes `blocked`. |
+| **Does** | Validates it against the handoff schema (one repair request if invalid). `needs_human` and `blocked` end the unit with that state. `done` with any `criteria_unmet` becomes `blocked`. Then each `[unit]`/`[integration]` scenario of the unit must be named (its `SC-n` id) in a changed file or in a `scenario_tests` file; the missing ones go back to the implementer, up to `max_test_fix_rounds` times, then the unit is `blocked`. |
 | **Output** | A valid handoff in `factory.json`; the unit continues only on a clean `done` |
 
 ##### 5. Test suite
@@ -611,7 +616,7 @@ The whole suite runs, so a failure that already existed before the unit also blo
 
 | | |
 |---|---|
-| **Input** | The unit's block, the declared files, the uncommitted changes, the stack's review skill |
+| **Input** | The unit's block and scenarios, the declared files, the implementer's scenario-to-test map, the uncommitted changes, the stack's review skill |
 | **Does** | A separate, read-only agent checks that each acceptance criterion is really implemented, then correctness, scope, tests, security and project patterns. |
 | **Output** | A verdict, a summary and findings (severity, file, line, description, suggestion); messages in `review-trace.jsonl` |
 
@@ -632,7 +637,7 @@ Incremental: it starts with the first unit done, not at the end.
 | | |
 |---|---|
 | **Input** | The branches of the units done; the test commands of the policy |
-| **Does** | After every batch of units, merges the ones just done into `factory/<feature>/integration` (created from the feature branch in its own worktree), together with the feature branch so documents committed later reach it too, and runs each test command there. The units that start later branch from it. When every unit is done, it runs the suite again only if the integration changed since the last green run (or the test commands changed), copies the final documents into it (`implementation-status.md` and the units' phase documents) and commits them, then removes the unit worktrees and branches it contains. No agent is involved. |
+| **Does** | After every batch of units, merges the ones just done into `factory/<feature>/integration` (created from the feature branch in its own worktree), together with the feature branch so documents committed later reach it too, and runs each test command there. The units that start later branch from it. When every unit is done, it runs the suite again only if the integration changed since the last green run (or the test commands changed), followed by the end-to-end suite when `e2e_command` is set (only here: partial integrations rarely make a whole journey; without it, a warning lists the spec's `[e2e]` scenarios to check by hand, and the pull request body repeats it), copies the final documents into it (`implementation-status.md` and the units' phase documents) and commits them, then removes the unit worktrees and branches it contains. No agent is involved. |
 | **Output** | The integration branch with the whole feature and its documents; test records and `artifacts/integration/test-output.log`; `implementation-status.md` updated with integration test status |
 
 Before any unit starts, `run` also checks the integration branch (the suite runs again only if it changed, or failed last time), so no agent starts on top of a broken integration. A merge conflict or a failing suite stops the run with `attention` right after the unit that caused it, before the next ones build on top: units running at the same time (`parallel`) are the ones that can conflict. Resolve the conflict, or fix the suite, in the integration worktree (the message gives the path and the command), commit there, and run again: merges that are already in are skipped, and the suite runs again because the integration changed.
@@ -668,6 +673,7 @@ Without an `origin` remote, or with `--no-pr`, the run ends at the integration b
 | `state.py` | `factory.json` read/write, lock, graph queries, status rendering |
 | `plan.py` | `plan.md` importer |
 | `stacks.py` | Stack detection and plugin lookup |
+| `coverage.py` | Ids of the PRD, spec and plan: the scenarios of a unit, and the coverage checks of the spec and plan stages |
 | `prompts.py` | Agent prompts and the pull request body |
 | `worktree.py` | Git worktrees, merges, commits, publishing |
 | `tester.py` | Test command detection and suite run |

@@ -73,12 +73,12 @@ def plugins_root() -> Path | None:
     return root if (root / "programming-skills" / ".claude-plugin").is_dir() else None
 
 
-def plugin_dirs(stack: str | list[str] | None) -> list[Path] | None:
+def plugin_dirs(stack: str | list[str] | None, extra: tuple[str, ...] = ()) -> list[Path] | None:
     """Minimal plugins for the role; None when they cannot be found (use the full context)."""
     root = plugins_root()
     if root is None:
         return None
-    names = ["programming-skills", "workflow"]
+    names = ["programming-skills", "workflow", *extra]
     for key in ([stack] if isinstance(stack, str) else stack or []):
         if STACKS[key].plugin not in names:
             names.append(STACKS[key].plugin)
