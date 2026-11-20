@@ -204,7 +204,7 @@ The tool, not the conversation, orchestrates. It checks that the PRD is mature (
 | 3 — Run | `wfactory run` in the background, repeated until it completes; gates wait for the user's approval, questions go to the user, failures wait for a decision |
 | 4 — Report | Pull request or integration branch, units, warnings |
 
-**Branches:** the documents are versioned with the code. On the default branch, `wfactory init` creates and checks out `feature/<folder>` and commits the PRD, the spec and the plan there; the units start from it, and the pull request carries documents and code into the default branch. The run state (`factory.json`, traces, logs) stays out of git through `.git/info/exclude`.
+**Branches:** the documents are versioned with the code. On the default branch, `wfactory init` creates and checks out `feature/<folder>` and commits the PRD, the spec and the plan there; the units start from it, and the pull request carries documents and code into the default branch. The run state (`factory.json` and `artifacts/`: the units' phase documents, traces, logs) stays out of git through `.git/info/exclude`; the dashboard reads it locally.
 
 **Usage limits:** when the subscription's 5-hour or weekly limit is reached, the factory pauses without losing work or spending an attempt. With the skill, Claude Code waits for the reset and continues the session, and the skill resumes the run on its own; the session must stay open. Details in [`factory/README.md`](factory/docs/operating.md#usage-limits-pause-and-resume).
 

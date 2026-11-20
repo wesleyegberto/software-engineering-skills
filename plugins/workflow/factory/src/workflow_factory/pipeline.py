@@ -275,8 +275,9 @@ def approve(folder: Path, gate: str) -> Factory:
 # Run state of the factory, relative to the feature folder: local to this machine, never versioned.
 # It goes to .git/info/exclude, not to a tracked .gitignore: the rule must hold on every branch
 # (a .gitignore of the feature branch disappears when the checkout goes back to main).
-RUN_STATE = ("factory.json", ".factory.*", "*.tmp", "implementation-status.md",
-             "artifacts/**/*.jsonl", "artifacts/**/*.log", "artifacts/answers/")
+# `artifacts/` holds the units' phase documents, traces, test logs and answers: the dashboard reads
+# them here; the pull request carries the factory.json-derived implementation-status.md instead.
+RUN_STATE = ("factory.json", ".factory.*", "*.tmp", "implementation-status.md", "artifacts/")
 
 
 def exclude_run_state(folder: Path, repo: Path) -> None:
@@ -327,16 +328,12 @@ def wrong_branch(repo: Path, factory: Factory) -> str | None:
 def feature_docs(folder: Path) -> list[Path]:
     """Markdown documents of the feature that go to the pull request with the code.
 
-    The top-level ones (PRD, spec, architecture, plan, codebase analysis, implementation status)
-    and the units' phase documents under `artifacts/`. The factory state, traces, logs and the
-    answers given to the agents stay out.
+    Only the top-level ones (source, PRD, spec, architecture, plan, codebase analysis,
+    implementation status). `artifacts/` (the units' phase documents, traces, logs and the answers
+    given to the agents) is run state and stays local: the handoffs and reviews are in factory.json
+    and the summary in implementation-status.md and the pull request body.
     """
-    docs = [p for p in folder.glob("*.md") if p.is_file() and not p.is_symlink()]
-    art = folder / "artifacts"
-    if art.is_dir():
-        docs += [p for p in art.glob("**/*.md") if p.is_file() and not p.is_symlink()
-                 and p.relative_to(art).parts[0] != "answers"]
-    return sorted(docs)
+    return sorted(p for p in folder.glob("*.md") if p.is_file() and not p.is_symlink())
 
 
 def _commit_docs(folder: Path, repo: Path, path: Path, feature: str) -> str | None:

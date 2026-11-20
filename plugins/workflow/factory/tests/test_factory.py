@@ -1430,7 +1430,7 @@ def test_integration_commits_the_feature_documents(prd_project):
     branch, rel = f.integration.branch, ".specs/features/2026-01-01-export"
     files = set(_git(repo, "ls-tree", "-r", "--name-only", branch, "--", rel).splitlines())
     assert {f"{rel}/{n}" for n in ("spec.md", "prd.md", "plan.md", "implementation-status.md")} <= files
-    assert f"{rel}/artifacts/python/s1-export-orders/implementation.md" in files
+    assert not any("/artifacts/" in n for n in files)
     assert not any(n.endswith(("factory.json", ".jsonl", ".log", ".lock", ".run")) for n in files)
     assert not any("/answers/" in n for n in files)
     assert _git(repo, "log", "-1", "--format=%s", branch) == "docs(2026-01-01-export): add the feature documents"
@@ -1495,7 +1495,7 @@ def test_feature_docs_selection(tmp_path):
     (tmp_path / "artifacts" / "answers" / "e1.md").write_text("x")
     (tmp_path / "link.md").symlink_to(tmp_path / "spec.md")
     names = [str(p.relative_to(tmp_path)) for p in pipeline.feature_docs(tmp_path)]
-    assert names == ["artifacts/java/e1/implementation.md", "spec.md"]
+    assert names == ["spec.md"]
 
 
 # --- feature branch: the documents live on it -------------------------------

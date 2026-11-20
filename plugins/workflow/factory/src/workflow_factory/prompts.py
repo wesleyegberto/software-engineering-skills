@@ -97,8 +97,8 @@ verification step.
 ## Reference files (read before implementing; paths only)
 {refs}
 {retry}
-## Pre-supplied context (workflow mode, headless)
-This run was started by the workflow factory orchestrator. Requirements, codebase analysis and
+## Pre-supplied context (workflow mode)
+This run is headless, started by the workflow factory orchestrator. Requirements, codebase analysis and
 architecture are already approved. There is no user to talk to: do not interview, do not redo
 discovery, codebase-analysis or architecture phases, and skip every approval checkpoint of the
 skill. If you truly cannot proceed without a human decision, stop and return status

@@ -98,7 +98,6 @@ At the Completion phase (Move artifacts step), move all generated files to:
   .specs/features/<date>-<feature-name>/artifacts/<stack>/<slug>/
 where <stack> is the "Artifacts folder" of the stack table and <slug> is this unit's id and title in
 kebab-case (e.g. e1-create-schema, s2-export-orders). Create the directory if needed. Do NOT move to
-docs/features/. Files to move: the phase outputs your skill actually produced
-(e.g. implementation.md, quality.md, tests.md, review.md, verification.md,
-summary.md, state.json).
+docs/features/. Move only implementation.md (files changed) and quality.md (quality result); write
+no summary.md and delete your temp dir afterwards: the other phase files are working copies.
 ```
