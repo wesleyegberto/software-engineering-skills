@@ -319,6 +319,9 @@ def test_fix_prompt(run: TestRun) -> str:
 {run.output_tail.strip()}
 ```
 
+If you need more than these lines, search the full log with `grep` (or `tail` a range of it);
+do not read the whole file: it can be large.
+
 Make the suite pass with this exact command. Fix the code, not the tests, unless a test is wrong
 for the unit's acceptance criteria. If the failure already existed before this unit and is
 unrelated to it, do not touch unrelated code: return status "blocked" and explain in notes.
