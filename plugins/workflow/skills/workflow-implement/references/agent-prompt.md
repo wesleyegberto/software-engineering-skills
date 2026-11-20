@@ -1,6 +1,6 @@
 # Agent prompt template
 
-Used by `workflow-implement` Steps 4 and 5. Replace `<date>-<feature-name>`, `<Feature Name>`, `<stack>` and `<slug>` with real values before spawning. Pass paths, never paste documents, except the unit block and its scenarios (below).
+Used by `workflow-implement` Steps 3 and 4. Replace `<date>-<feature-name>`, `<Feature Name>`, `<stack>` and `<slug>` with real values before spawning. Pass paths, never paste documents, except the unit block, its scenarios and the "Acceptance scenarios" rule of `quality.md` (below).
 
 ## Table of contents
 
@@ -64,12 +64,8 @@ start at the implementation phase.
 - Tests: follow the project's testing strategy and the "Testing rules" of the workflow-implement
   `references/quality.md`: the smallest suite that catches a real regression, behavior through the public
   interface, no mocks of internal collaborators, no tests of trivial code (getters, DTOs, mappers, wiring).
-- Acceptance scenarios: the unit's acceptance criteria are scenario ids (`SC-n`); their Given/When/Then are
-  under "Scenarios of this unit" above (copied from spec.md). Write at least one test per `[unit]` and `[integration]` scenario of the unit, at that level
-  (Given = arrange, When = act, Then/And = assert; an Examples table is one parameterized test), with the
-  scenario id in the test name or in a comment. Also implement the spec items the unit "Delivers"
-  (API-n, DATA-n, INT-n, NFR-n) exactly as specified. `[e2e]`: only if the project has an E2E
-  setup, otherwise list them as not automated. `[manual]`: no test; list them for the user.
+- Acceptance scenarios:
+  <paste the bullets of the "Acceptance scenarios" section of references/quality.md, verbatim>
 - Quality is mandatory, not optional: run the skill's testing, verification (build, lint, tests, audit)
   and review steps, and fix Critical/High findings and failed gates (at most 2 fix rounds). Never state
   that something builds, passes or was reviewed unless a command ran or the review happened.

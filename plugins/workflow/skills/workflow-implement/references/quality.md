@@ -5,6 +5,7 @@ Used by `workflow-implement` in the small-plan shortcut (Step 0) and in Steps 3,
 ## Table of contents
 
 - Testing rules
+- Acceptance scenarios
 - Reading a unit's quality result
 - Feature-level gates (Step 5)
 - Feature-level reviewer prompt
@@ -19,10 +20,20 @@ Shared by every stack and by the small-plan shortcut:
 - Pure logic: unit test, one per rule or boundary (parameterized: at most 8 rows).
 - Orchestration and CRUD: integration test per flow on the real stack (real internal collaborators, real or containerized database); fake only the process boundary (external HTTP, broker, clock).
 - Frontend: Testing Library through user-visible behavior; mock only the network boundary.
-- Acceptance scenarios drive the test level: each `[unit]` and `[integration]` scenario a unit delivers (`SC-n` in its acceptance criteria; Given/When/Then in `spec.md`) has at least one test at that level, built from its Given (arrange), When (act) and Then/And (assert); an Examples table is one parameterized test. The scenario id goes in the test name or in a comment on the test. Older plans with `S2-AC1`-style criteria work the same way.
-- E2E only for scenarios tagged `[e2e]` (usually the main happy path and flows that cross units), and only when the project has an E2E setup; otherwise they are listed as not automated. The units write the E2E tests; the feature gates (Step 5) run them once, on the whole feature. `[manual]` scenarios get no test and go to the user's checklist.
+- Acceptance scenarios drive the test level: see the next section. The units write the E2E tests; the feature gates (Step 5) run them once, on the whole feature.
 - No tests for getters, DTOs, mappers, wiring, config, styling or framework behavior.
 - Every test must name the real bug it catches; delete the ones that cannot.
+
+## Acceptance scenarios
+
+The single source of this rule: `/workflow-implement` pastes this section into each unit prompt (`agent-prompt.md`) and the workflow factory reads it from here for its implementers. Edit it here only.
+
+- The unit's acceptance criteria are scenario ids (`SC-3`) with one test-level tag each; their Given/When/Then are under "Scenarios of this unit" in the prompt, copied from `spec.md`. An enabler may instead have its own short criteria (`E1-AC1`).
+- Write at least one test per `[unit]` and `[integration]` scenario, at that level: Given = arrange (with the scenario's data), When = act, Then/And = assert. An Examples table is one parameterized test.
+- Put the scenario id in the test name or in a comment on the test (e.g. `// SC-3`).
+- Implement the spec items the unit lists under "Delivers" (`API-n`, `DATA-n`, `INT-n`, `NFR-n`) exactly as `spec.md` describes them.
+- `[e2e]`: write the test only if the project already has an E2E setup; otherwise report the scenario as not automated. `[manual]`: no test; report it for the user to check.
+- A plan without `spec.md` writes its criteria inline (`S2-AC1` with Given/When/Then, or a plain bullet): treat each as one scenario, with its id or its text.
 
 ## Reading a unit's quality result
 

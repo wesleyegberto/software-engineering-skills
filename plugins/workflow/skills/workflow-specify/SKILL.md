@@ -141,7 +141,7 @@ Estimate complexity once the architecture is known: above roughly 40 tasks of wo
 
 ## Step 6 — PRD coverage
 
-Fill the "PRD Coverage" table of `spec.md`: every `J-n`, `BR-n` and `VC-n` of the PRD with the `UC-n`/`SC-n` that cover it. Check it mechanically, not from memory, after saving the spec (Step 7): run `uv run --project <factory> wfactory check <folder>`, where `<factory>` is `../../factory` from this skill's base directory (the folder with `pyproject.toml`). It lists the PRD ids missing from the spec, duplicated scenario ids, scenarios without exactly one test-level tag, open questions and, for L/XL, a missing `architecture.md`; exit code 1 means gaps. Ids marked `(dropped: <reason>)` are not gaps. Without `uv`, Grep `\b(J|BR|VC)-[0-9]+` in the body of `prd.md` (not its frontmatter) and confirm each one is in the table. Fix any gap (add a use case or a scenario). If a PRD item is deliberately not covered, write `not covered: <reason>` and raise it in the review below. "Open Questions" must be empty before handing off; anything still open goes to the review as a question.
+Every `J-n` of the PRD is linked from a use case (`← J-n`) and every `BR-n` and `VC-n` from at least one scenario (`← VC-n`); there is no coverage table to fill. After saving the spec (Step 7), run the coverage check (`conventions.md`, "Coverage check") until it is clean. Fix any gap (add a use case or a scenario, or the back-link). If a PRD item is deliberately not covered, list it under "Not Covered" as `- <id> — not covered: <reason>` and raise it in the review below. "Open Questions" must be empty before handing off; anything still open goes to the review as a question.
 
 ## Step 7 — Save and review with the user
 

@@ -20,16 +20,31 @@ _REFS = (
 )
 
 
-ACCEPTANCE_TESTS = """Acceptance scenarios: each criterion of the unit is the id of a spec scenario (`SC-3`) with its
-test-level tag; its Given/When/Then are under "Scenarios of this unit" above, copied from spec.md
-(enablers may instead have their own short criteria `E1-AC1`). Write at least one test per `[unit]` and `[integration]` scenario, at that
-level: Given = arrange (with the scenario's data), When = act, Then/And = assert. An Examples
-table becomes one parameterized test. Put the scenario id in the test name or in a comment on the
-test (e.g. `// SC-3`). Implement the spec items the unit lists under "Delivers" (API-n, DATA-n,
-INT-n, NFR-n) exactly as spec.md describes them. `[e2e]` scenarios: write the E2E test only if the project already has an
-E2E setup; otherwise report them as not automated in notes. `[manual]` scenarios: no test; list
-them in notes for the user to check. Older plans write the scenarios inline (`S2-AC1` with
-Given/When/Then) or as plain bullets: treat each as one scenario and use its id, or its text."""
+_CONVENTIONS = "workflow/skills/workflow-intake/references/conventions.md"
+_QUALITY = "workflow/skills/workflow-implement/references/quality.md"
+
+
+def reference_section(rel: str, title: str) -> str:
+    """Body of the `## <title>` section of a workflow reference file (its single source), or a
+    pointer to it when the plugins folder cannot be found."""
+    root = stacks.plugins_root()
+    path = root / rel if root else None
+    if path and path.exists():
+        m = re.search(rf"^## {re.escape(title)}\s*\n(.*?)(?=^## |\Z)", path.read_text(), re.S | re.M)
+        if m:
+            return m.group(1).strip()
+    return (f"the \"{title}\" section of {Path(rel).name} (find it with Glob "
+            f"`**/{'/'.join(Path(rel).parts[-3:])}`)")
+
+
+def acceptance_tests(level: str = "##") -> str:
+    """The acceptance-scenario rule, read from quality.md (its single source). Its first
+    paragraph only says where the rule is used; the bullets are the rule."""
+    text = reference_section(_QUALITY, "Acceptance scenarios")
+    start = text.find("\n- ")
+    bullets = text[start + 1:] if start >= 0 else text
+    return (f"{level} Acceptance scenarios\nReport the scenarios left without a test in notes.\n"
+            + bullets.strip())
 
 
 def artifacts_dir(folder: Path, node: Node) -> Path:
@@ -109,15 +124,16 @@ skill. If you truly cannot proceed without a human decision, stop and return sta
 - Tests: follow the project's testing strategy. Test behavior through the public interface; prefer
   few meaningful tests over one test per input; do not mock internal collaborators; do not test
   trivial code (getters, DTOs, mappers, wiring).
-- {ACCEPTANCE_TESTS}
 - {scope}
 - Do not commit, push or open a pull request: the orchestrator versions the work.
 
+{acceptance_tests()}
+
 ## Artifact destination override
-At the Completion phase, move every phase output your skill produced (e.g. implementation.md,
-quality.md, summary.md, state.json) to:
+At the Completion phase, move only implementation.md and quality.md to:
   {artifacts_dir(folder, node)}
-Create the directory if needed. Do NOT move them to docs/features/.
+Create the directory if needed. Do NOT move them to docs/features/. Write no summary.md and delete
+your temp dir afterwards: the other phase files are working copies, and your handoff is the record.
 
 ## Handoff (your final answer)
 - status "done": every task is implemented, every acceptance criterion is verified and the tests pass.
@@ -193,7 +209,7 @@ following the architectural decisions of the plan.
 ## 2. Test
 {TEST_RULES[p.test_rules]}
 
-{ACCEPTANCE_TESTS}
+{acceptance_tests('###')}
 
 Run the tests you wrote. A failure that points to a bug in the implementation is fixed in the
 implementation, not by weakening the test.
@@ -352,19 +368,9 @@ confirmation, interview and approval step of the skill. Decide what the document
 answer; if a decision truly belongs to the user and cannot be derived, stop and report it instead
 of guessing. Write only inside the feature folder: do not change source code."""
 
-_CONVENTIONS = "workflow/skills/workflow-intake/references/conventions.md"
-
-
 def prd_checklist() -> str:
     """The PRD maturity checklist, read from conventions.md (its single source)."""
-    root = stacks.plugins_root()
-    path = root / _CONVENTIONS if root else None
-    if path and path.exists():
-        m = re.search(r"^## PRD maturity checklist\s*\n(.*?)(?=^## |\Z)", path.read_text(), re.S | re.M)
-        if m:
-            return m.group(1).strip()
-    return ("the \"PRD maturity checklist\" section of conventions.md (find it with Glob "
-            "`**/workflow-intake/references/conventions.md`)")
+    return reference_section(_CONVENTIONS, "PRD maturity checklist")
 
 
 def _tag(name: str) -> str:

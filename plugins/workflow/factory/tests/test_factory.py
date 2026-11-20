@@ -2289,3 +2289,30 @@ def test_in_place_publishes_the_feature_branch(project):
     assert out.code == pipeline.COMPLETE and "pr/1" in out.reason
     assert opened == [(repo.resolve(), "main", FEATURE)]
     assert _git(remote, "rev-parse", FEATURE) == _git(repo, "rev-parse", FEATURE)
+
+
+def test_import_plan_with_depends_on_only(tmp_path):
+    """Current format: every unit declares only **Depends on:**; criteria are bare scenario ids."""
+    (tmp_path / "pyproject.toml").write_text("[project]\nname='x'\n")
+    folder = tmp_path / "feat"
+    folder.mkdir()
+    (folder / "plan.md").write_text(
+        "## Enabler 1: Schema\n**Depends on:** none\n### Acceptance Criteria\n"
+        "- [ ] **E1-AC1 — migration applies** `[integration]`\n\n"
+        "## Enabler 2: Seed\n**Depends on:** Enabler 1\n### Acceptance Criteria\n- [ ] **SC-2**\n\n"
+        "## Story 1: Export\n**Depends on:** Enabler 2\n### Acceptance Criteria\n- [ ] **SC-1**\n")
+    f = plan.import_plan(folder, tmp_path)
+    assert {n.id: n.depends_on for n in f.nodes} == {"E1": [], "E2": ["E1"], "S1": ["E2"]}
+    block = plan.unit_blocks((folder / "plan.md").read_text())["S1"]
+    assert coverage.unit_scenario_ids(block) == ["SC-1"]
+
+
+def test_acceptance_rule_comes_from_quality_md(monkeypatch):
+    """The scenario->test rule has one source: workflow-implement/references/quality.md."""
+    quality = (stacks.plugins_root() / "workflow/skills/workflow-implement/references/quality.md").read_text()
+    rule = prompts.acceptance_tests()
+    assert rule.startswith("## Acceptance scenarios")
+    assert "Given = arrange" in rule and "Given = arrange" in quality
+    assert "single source" not in rule  # the intro paragraph is not part of the rule
+    monkeypatch.setattr(stacks, "plugins_root", lambda: None)
+    assert "quality.md" in prompts.acceptance_tests()  # fallback: a pointer to the file

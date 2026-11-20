@@ -15,26 +15,15 @@ Do not write the PRD, the spec or the plan, implement, fix or review code yourse
 
 ## Factory run or `/workflow-implement`
 
-| | `/workflow-implement` | `/workflow-factory-run` |
-|---|---|---|
-| Starts from | An approved `plan.md` | `prd.md`, `spec.md` or `plan.md` |
-| Who orchestrates | This conversation, with subagents | The `wfactory` tool, outside the conversation |
-| Isolation | One optional worktree for the feature | One worktree and one branch per unit (or, with `--in-place`, the checkout itself, one commit per unit on the feature branch) |
-| Tests | At the end | By the tool after every unit, and again on the merged result |
-| Review | Inside the implementing agent | Separate read-only agent, with bounded fix rounds |
-| Result | Changes in the working tree | One commit per unit, an integration branch and a pull request |
-| Works in | Any supported CLI | Claude Code only |
-
-Use one or the other for a feature, not both.
+Alternative to `/workflow-implement` (comparison in the plugin's `README.md`). Use one or the other for a feature, not both.
 
 ---
 
 ## Step 0 — Locate the feature
 
-1. **Folder argument.** Resolve the feature folder as described in `conventions.md` ("Folder argument"; find it with Glob `**/workflow-intake/references/conventions.md`).
-2. Without a folder argument: if the conversation just worked on a folder, propose it in one line. Otherwise Glob `.specs/features/*/` and list, most recent first, the folders that have a `prd.md`, `spec.md` or `plan.md` and whose plan is not `status: done` (mark those that already have a `factory.json`); ask which one to run.
-3. **External source.** If the user starts from a Jira issue, a file or pasted content, invoke `/workflow-intake` first: it creates the folder and `prd.md`. The factory does not read Jira.
-4. The folder needs at least one of `prd.md`, `source.md`, `spec.md`, `plan.md`. If it has none, offer `/workflow-explore-idea` and stop.
+1. **Folder.** Locate it as in `conventions.md` ("Folder argument"; find it with Glob `**/workflow-intake/references/conventions.md`).
+2. **External source.** If the user starts from a Jira issue, a file or pasted content, invoke `/workflow-intake` first: it creates the folder and `prd.md`. The factory does not read Jira.
+3. The folder needs at least one of `prd.md`, `source.md`, `spec.md`, `plan.md`. If it has none, offer `/workflow-explore-idea` and stop.
 
 Tell the user where the run will start: at the units (there is a `plan.md`), at the plan (there is a `spec.md` written by `/workflow-specify`), or at the readiness check of the PRD (there is a `prd.md`, a `source.md`, or a legacy `spec.md` with `status: explored`/`specified`).
 

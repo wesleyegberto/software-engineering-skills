@@ -62,13 +62,7 @@ Shortcuts:
 
 ### Size triage
 
-| Size | Signal | Path |
-|------|--------|------|
-| XS/S | bug or small adjustment, up to about 3 files, no contract/schema change | `/workflow-quick-fix` |
-| M | small feature, one layer, no new contract | lean PRD, lean spec with the architectural decisions inside it, one approval gate per step, no `architecture.md` |
-| L/XL | several layers, new contracts, migrations, integrations | full flow, `architecture.md`, separate approval gates |
-
-The skills only suggest a path; the user decides.
+XS/S → `/workflow-quick-fix`; M → lean PRD and spec, no `architecture.md`; L/XL → full flow with `architecture.md`. The rubric is in `workflow-intake/references/conventions.md` ("Size triage"); the skills only suggest a path, the user decides.
 
 ---
 
@@ -87,9 +81,7 @@ Coverage is checked at each step: the spec covers every journey, rule and valida
 
 ### Shared references
 
-`workflow-intake/references/` holds what several skills share, so it is written once: `conventions.md` (documents, ids, test-level tags, size rubric, `status` values, folder argument, legacy folders) and `prd-template.md`. `workflow-specify/references/` holds `spec-template.md`, `architecture-template.md` and the stack-specific exploration checklists (`stacks/`, one file per technology, read only for the detected stack).
-
-Frontmatter `status` is always lowercase: `prd.md` `draft` → `approved`; `spec.md` `draft` → `approved`; `plan.md` `draft` → `implementing` → `done`.
+`workflow-intake/references/` holds what several skills share, so it is written once: `conventions.md` (documents and their owners, ids, coverage check, Definition of Done, test-level tags, size rubric, `status` values, folder argument, legacy folders) and `prd-template.md`. `workflow-specify/references/` holds `spec-template.md`, `architecture-template.md` and the stack-specific exploration checklists (`stacks/`, one file per technology, read only for the detected stack).
 
 ## Principles to save tokens and time
 
@@ -280,14 +272,7 @@ docs/
 
 ### Who owns what
 
-| File | Owns | Written by | References | Read by |
-|------|------|------------|------------|---------|
-| `source.md` | Original text (immutable) | intake | — | explore-idea (agents do not read it) |
-| `prd.md` | Problem, users, goals, journeys `J-n`, business rules `BR-n`, validation criteria `VC-n`, scope | explore-idea | `source.md` | specify, plan (context only) |
-| `codebase-analysis.md` | Current code state, patterns, reuse, testing patterns, impact map | specify | `prd.md` | specify, plan, implementation agents |
-| `spec.md` | Use cases `UC-n`, scenarios `SC-n`, API, data, integrations, UI, NFRs; architectural decisions for S/M; PRD coverage | specify | `prd.md` ids | plan, implementation agents, reviewers |
-| `architecture.md` (L/XL) | Modules, components, impacts, decisions, risks | specify | `spec.md` ids | plan, implementation agents, reviewers |
-| `plan.md` | Enablers, stories, tasks, a breakdown with the scenarios and spec items each unit delivers, Definition of Done | plan | `spec.md` ids | implement, factory |
+What each file owns, who writes and who approves it: `workflow-intake/references/conventions.md` ("Flow and documents").
 
 A requirement that must reach the code lives in the spec: implementation agents do not read the PRD.
 

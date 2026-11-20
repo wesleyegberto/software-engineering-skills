@@ -38,7 +38,35 @@ Ids make each requirement traceable from the PRD to the tests. They are stable: 
 | `E<n>`, `S<n>` | `plan.md` | Enabler, story |
 | `E<n>-AC<m>` | `plan.md` | Technical criterion of an enabler that no spec scenario covers |
 
-Coverage chain, checked at each step: every `J-n`, `BR-n` and `VC-n` of the PRD is covered by the spec (`/workflow-specify`); every `SC-n`, `API-n`, `DATA-n`, `INT-n` and `NFR-n` of the spec is delivered by a unit of the plan (`/workflow-plan`); every scenario has a test or a manual check (`/workflow-implement`). The id checks of the first two links are automated by `wfactory check <folder>` (the factory shipped in this plugin, `factory/`), which `/workflow-specify`, `/workflow-plan`, `/workflow-implement` and the factory run; ids on a `(dropped: <reason>)` line and plan rows marked `not planned: <reason>` are not gaps.
+Coverage chain, checked at each step: every `J-n`, `BR-n` and `VC-n` of the PRD is covered by the spec (`/workflow-specify`); every `SC-n`, `API-n`, `DATA-n`, `INT-n` and `NFR-n` of the spec is delivered by a unit of the plan (`/workflow-plan`); every scenario has a test or a manual check (`/workflow-implement`). The first two links are checked mechanically ("Coverage check" below).
+
+## Definition of Done
+
+Applies to every enabler and story, in `/workflow-implement` and in the factory; plans do not repeat it. A unit is done when:
+
+- all its tasks are completed;
+- every acceptance scenario of the unit has a passing test at its tagged level, named or commented with the scenario id (`[manual]` ones, and `[e2e]` ones without an E2E setup, listed for the user);
+- its spec items (`**Delivers:**`) are implemented as `spec.md` describes them;
+- the code review has no unresolved Critical or High finding;
+- the build, lint and test gates did not fail, and no regression was introduced;
+- the documentation it affects is updated.
+
+## Coverage check
+
+Run by `/workflow-specify` (after saving the spec), `/workflow-plan` (after saving the plan), `/workflow-implement` (before starting) and the factory (on the documents it writes). Check by tool, not from memory:
+
+```bash
+uv run --project <factory> wfactory check <folder>
+```
+
+`<factory>` is the `factory/` folder of the workflow plugin, `../../factory` from any `workflow-*` skill's base directory (it holds `pyproject.toml`). Exit code 1 means gaps, listed one per line:
+
+- **spec:** PRD ids (`J-n`, `BR-n`, `VC-n`) absent from `spec.md`; duplicated scenario ids; scenarios without exactly one test-level tag; open questions; for L/XL, a missing `architecture.md`.
+- **plan:** each `SC-n` in no unit's acceptance criteria or in more than one; ids the plan cites that the spec lacks; `API/DATA/INT/NFR` ids in no unit's block; units without `### Acceptance Criteria`.
+
+Not gaps: ids on a `(dropped: <reason>)` line, PRD items under the spec's "Not Covered" (`- <id> — not covered: <reason>`), and spec items in the plan's "Not planned" list (`- <id> — not planned: <reason>`). Legacy folders (a spec without scenario ids) are reported as not checked.
+
+Without `uv`, check by hand: Grep the ids of the earlier document in its body (not its frontmatter) — `\b(J|BR|VC)-[0-9]+` in `prd.md` for the spec, `\b(SC|API|DATA|INT|NFR)-[0-9]+` in `spec.md` for the plan — and confirm each one in the later document.
 
 ## Test-level tags
 
@@ -96,6 +124,16 @@ Folders from earlier versions are still read:
 ## Folder argument
 
 Every skill that follows another accepts a feature folder as argument (e.g. `/workflow-plan 2026-10-27-export-orders`): exact name, unique fragment or Jira key (folders created from Jira start with the lowercase key). When given, use it and skip the search and the question. Validate that the folder exists and has the file the step needs; otherwise say so. A fragment matching several folders lists only those.
+
+**Without an argument:** if the conversation just worked on a folder with the file the step needs, propose it as the default in one line. Otherwise Glob `.specs/features/*/<file>`, keep only the folders the step can act on (table below), list them most recent first and ask which one. None: offer the previous step.
+
+| Skill | Needs | Lists |
+|-------|-------|-------|
+| `/workflow-explore-idea` | — | PRDs with `status: draft` (continue one, or start a new feature) |
+| `/workflow-specify` | `prd.md` | no `spec.md`, or a `draft` one |
+| `/workflow-plan` | `spec.md` | no `plan.md`, or a `draft` one (a folder with only `prd.md`: offer `/workflow-specify`) |
+| `/workflow-implement` | `plan.md` | plans not `done`, marking those with an in-progress `implementation-status.md` |
+| `/workflow-factory-run` | `prd.md`, `source.md`, `spec.md` or `plan.md` | plans not `done` (or no plan yet), marking those with a `factory.json` |
 
 ## Project folders (`/workflow-setup`)
 
