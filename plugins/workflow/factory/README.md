@@ -101,6 +101,22 @@ wfactory dashboard --scan ~/projects   # registers all features across projects
 - **What you can do:** One-click approvals (*Approve spec/plan/PR*), answering agent questions directly in the browser form (*✍ Answer*), and resuming runs (*▶ Resume run*) without switching back to the CLI.
 - **Try it with sample data:** Run `uv run python scripts/demo_dashboard.py --dir /tmp/wf-demo --live`, then open `WFACTORY_STATE_DIR=/tmp/wf-demo/state uv run wfactory dashboard --open`.
 
+#### Board columns
+
+Each swimlane is one feature. Its cards appear in this order: the stages (*PRD readiness*, *Spec*, *Plan*), then the plan's units (enablers and stories), then *Integration and pull request*. The column shows each card's state:
+
+| Column | Meaning | When a card lands here |
+|---|---|---|
+| **Backlog** | Dependencies not done yet | A pending unit with an unfinished dependency in `depends_on`, a stage whose previous stage is still open, or the PR card while a unit is not done. |
+| **Ready** | The next run can start it | A pending card whose dependencies are all done. |
+| **Running** | In progress | The card's status is `running`. If no process is running, the card gets the `stale` flag (probably a crash) and suggests `wfactory reset <id>`. |
+| **Waiting for you** | A question or an approval gate | The agent asked questions (`wfactory answer <id> "<answers>"`), or a gate is pending: spec or plan is ready, or the branch is ready for the PR (`wfactory approve <spec\|plan\|pr>`). |
+| **Blocked** | The criteria, test suite or review did not pass | An acceptance criterion is unmet, the test suite fails, or the review has blocking findings. |
+| **Failed** | Agent error, timeout or git failure | A technical failure, not a quality one. |
+| **Done** | Finished | The card's status is `done`. A stage whose document you provided up front lands here with the `provided` flag. |
+
+On **Blocked** and **Failed** cards, a flag says what to do next. `retry` means attempts are left and the next `wfactory run` tries again. `exhausted` means `max_attempts` was reached and the card needs `wfactory reset <id>`.
+
 ## Flow overview
 
 ```mermaid

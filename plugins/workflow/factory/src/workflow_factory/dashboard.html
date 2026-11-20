@@ -264,7 +264,7 @@ const collapsed = new Set(JSON.parse(localStorage.getItem("wf-collapsed") || "[]
 const params = new URLSearchParams(location.search);
 const F = {
   q: params.get("q") || "", project: params.get("project") || "", feature: params.get("feature") || "",
-  stack: params.get("stack") || "", active: params.get("active") === "1", lanes: params.get("lanes") !== "0",
+  stack: params.get("stack") || "", active: params.get("active") !== "0", lanes: params.get("lanes") !== "0",
 };
 $("#q").value = F.q; $("#f-active").checked = F.active; $("#f-lanes").checked = F.lanes;
 
@@ -272,7 +272,7 @@ function syncUrl() {
   const p = new URLSearchParams();
   if (F.q) p.set("q", F.q); if (F.project) p.set("project", F.project);
   if (F.feature) p.set("feature", F.feature); if (F.stack) p.set("stack", F.stack);
-  if (F.active) p.set("active", "1"); if (!F.lanes) p.set("lanes", "0");
+  if (!F.active) p.set("active", "0"); if (!F.lanes) p.set("lanes", "0");
   history.replaceState(null, "", "?" + p.toString());
 }
 function bind(id, key, prop = "value") {
