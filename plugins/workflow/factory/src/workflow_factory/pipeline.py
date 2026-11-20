@@ -7,7 +7,6 @@ it reached a gate waiting for approval, or something needs a person's attention.
 from __future__ import annotations
 
 import asyncio
-import re
 import subprocess
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -35,30 +34,17 @@ class Outcome:
 
 # --- stages ---------------------------------------------------------------
 
-_FRONTMATTER_STATUS = re.compile(r"\A---\s*\n.*?^status:\s*([A-Za-z_-]+)", re.S | re.M)
-
-
-def doc_status(path: Path) -> str | None:
-    """The frontmatter `status` of a Markdown document, lowercase; None without one."""
-    m = _FRONTMATTER_STATUS.match(path.read_text()) if path.exists() else None
-    return m.group(1).lower() if m else None
-
-
 def has_spec(folder: Path) -> bool:
-    """Whether `spec.md` can be planned from: the technical spec written by workflow-specify (it
-    has scenario ids), or the old pair of workflow 1.x.
+    """Whether `spec.md` can be planned from: only the technical spec written by workflow-specify
+    (it has scenario ids).
 
-    Before workflow 2.0, `spec.md` was the product document (status explored/specified) and came
-    before the PRD. Next to a `prd.md` it is the old pair, complete enough to plan from. Any
-    other spec.md without scenario ids (legacy and alone, hand-written, a draft) is the input of
-    the readiness stage, like a PRD: the spec stage then writes the technical spec.
+    Any other spec.md (the product document of workflow 1.x, alone or next to a `prd.md`, a
+    hand-written one, a draft) is the input of the readiness stage, like a PRD: the spec stage
+    then migrates it with workflow-specify's legacy rule and writes the technical spec. Only that
+    skill migrates old folders (conventions.md, "Legacy folders").
     """
     spec = folder / "spec.md"
-    if not spec.exists():
-        return False
-    if coverage.is_technical_spec(spec.read_text()):
-        return True
-    return (folder / "prd.md").exists() and doc_status(spec) in ("explored", "specified")
+    return spec.exists() and coverage.is_technical_spec(spec.read_text())
 
 
 def initial_stages(folder: Path) -> list[Stage]:

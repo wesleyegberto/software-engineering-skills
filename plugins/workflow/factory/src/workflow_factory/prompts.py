@@ -11,12 +11,12 @@ from .models import Factory, Handoff, Node, Review, TestRun
 from .profiles import SECURITY_CHECKLIST, TEST_RULES, StackProfile, profile
 from .stacks import STACKS
 
-# Label -> accepted names (the first that exists wins; the others are legacy).
+# Label -> file name (fixed names, conventions.md; old names are migrated by workflow-specify).
 _REFS = (
-    ("Plan", ("plan.md",)),
-    ("Spec", ("spec.md", "01-requirements.md", "exploration.md")),
-    ("Codebase analysis", ("codebase-analysis.md", "02-codebase-analysis.md")),
-    ("Architecture", ("architecture.md", "03-architecture.md")),
+    ("Plan", "plan.md"),
+    ("Spec", "spec.md"),
+    ("Codebase analysis", "codebase-analysis.md"),
+    ("Architecture", "architecture.md"),
 )
 
 
@@ -52,12 +52,7 @@ def artifacts_dir(folder: Path, node: Node) -> Path:
 
 
 def _references(folder: Path) -> list[str]:
-    refs = []
-    for label, names in _REFS:
-        found = next((folder / n for n in names if (folder / n).exists()), None)
-        if found:
-            refs.append(f"- {label}: {found}")
-    return refs
+    return [f"- {label}: {folder / name}" for label, name in _REFS if (folder / name).exists()]
 
 
 def unit_scenarios(folder: Path, block: str) -> str:

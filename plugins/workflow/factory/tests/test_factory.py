@@ -870,9 +870,9 @@ def test_legacy_product_spec_starts_at_readiness(tmp_path):
     (tmp_path / "spec.md").write_text("---\nstatus: specified\n---\n# Spec\n")
     assert [(s.name, s.status.value) for s in pipeline.initial_stages(tmp_path)] == [
         ("readiness", "pending"), ("spec", "pending"), ("plan", "pending")]
-    (tmp_path / "prd.md").write_text("# PRD\n")  # the old pair: plan from both
+    (tmp_path / "prd.md").write_text("# PRD\n")  # the old pair: migrated by the spec stage
     assert [(s.name, s.provided) for s in pipeline.initial_stages(tmp_path)] == [
-        ("readiness", True), ("spec", True), ("plan", False)]
+        ("readiness", False), ("spec", False), ("plan", False)]
     (tmp_path / "prd.md").unlink()
     (tmp_path / "spec.md").write_text("---\ntitle: x\nstatus: draft\n---\n# Spec\n")
     assert not pipeline.initial_stages(tmp_path)[1].provided  # a draft with no scenarios

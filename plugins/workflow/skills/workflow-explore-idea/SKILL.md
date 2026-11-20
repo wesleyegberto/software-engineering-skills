@@ -15,11 +15,10 @@ Shared rules (documents, ids, sizes, statuses, folder argument) are in `conventi
 
 ## Step 0 — Source, size and folder
 
-1. **Folder argument.** If the request names a feature folder, resolve it as in `conventions.md` ("Folder argument"). If it already has a `prd.md`, continue from it (complete the open items) instead of starting over. A legacy `spec.md` with `status: explored`/`specified` and no `prd.md` is the old product document: read it as the starting PRD.
-2. **Existing material** (no folder argument). If the conversation just worked on a folder, propose it as the default in one line. Otherwise Glob `.specs/features/*/prd.md` and keep those with `status: draft`; if any, list them most recent first and ask whether to continue one or start a new feature.
-3. **Source.** If the user mentioned a Jira issue, a file or pasted content, or wants to start from one, invoke `/workflow-intake` first. It pre-fills `prd.md` and returns the list of partial/missing items; interview only about those. If there is no external source, continue.
-4. **Size triage.** Classify the work using the size rubric in `conventions.md` and tell the user in one line. For XS/S offer `/workflow-quick-fix`; the user decides.
-5. **Folder.** Reuse the folder from the argument, from intake or from the chosen PRD. Otherwise use `.specs/features/<YYYY-MM-DD>-<kebab-case-idea-name>/`.
+1. **Folder.** Locate it as in `conventions.md` ("Folder argument"). If it already has a `prd.md`, continue from it (complete the open items) instead of starting over. A legacy folder (`conventions.md`, "Legacy folders") is migrated by `/workflow-specify`: offer it instead.
+2. **Source.** If the user mentioned a Jira issue, a file or pasted content, or wants to start from one, invoke `/workflow-intake` first. It pre-fills `prd.md` and returns the list of partial/missing items; interview only about those. If there is no external source, continue.
+3. **Size triage.** Classify the work using the size rubric in `conventions.md` and tell the user in one line. For XS/S offer `/workflow-quick-fix`; the user decides.
+4. **New folder.** Reuse the folder from the argument, from intake or from the chosen PRD. Otherwise use `.specs/features/<YYYY-MM-DD>-<kebab-case-idea-name>/`.
 
 ## Step 1 — Look at the context first
 

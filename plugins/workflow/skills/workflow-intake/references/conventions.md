@@ -111,15 +111,16 @@ Use `AskUserQuestion`; group **independent** questions in one call (up to 4). As
 | `spec.md` | `draft` (specify) → `approved` (plan, when the user starts planning from it) |
 | `plan.md` | `draft` (plan) → `implementing` (implement, when the user starts it) → `done` (implement, at the final report) |
 
-Status is also used to keep lists short: specifying lists only PRDs without a spec (or with a `draft` spec); planning lists only specs without a plan (or with a `draft` plan); implementation lists only plans that are not `done`. Resuming an interrupted implementation is driven by `implementation-status.md`.
+Resuming an interrupted implementation is driven by `implementation-status.md` (factory: `factory.json`).
 
 ## Legacy folders
 
-Folders from earlier versions are still read:
+Only `/workflow-specify` (and the factory's spec stage, which follows it) reads folders from earlier versions, and it migrates them before writing the new `spec.md` (Step 0, "Legacy folder"):
 
-- `spec.md` with `status: explored` or `specified` and no `prd.md` was the product document: `/workflow-specify` renames it to `prd.md` (keeping its content, adding ids) before writing the new `spec.md`.
-- `spec.md` (`explored`/`specified`) together with a `prd.md` (`draft`/`approved`): the old pair. `/workflow-plan` plans from both.
-- `exploration.md`, `01-requirements.md`, `02-codebase-analysis.md`, `03-architecture.md`: read when the new names are absent; new files are written with the new names.
+- **Product document:** a `spec.md` with `status: explored` or `specified` (alone, or next to a `prd.md`: the old pair), or an `exploration.md` / `01-requirements.md`. It becomes or is merged into `prd.md`.
+- **Old names:** `02-codebase-analysis.md` and `03-architecture.md` are renamed to `codebase-analysis.md` and `architecture.md`.
+
+Every other skill expects the current format. On a legacy folder (one of the files above, or a `spec.md` with no `SC-n` scenarios) it says so and offers `/workflow-specify`; it does not read the old files itself. A `plan.md` with no `spec.md` at all is not legacy: it is a hand-written plan with its criteria inline (see `quality.md`, "Acceptance scenarios").
 
 ## Folder argument
 

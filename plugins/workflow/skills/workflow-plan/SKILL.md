@@ -12,19 +12,18 @@ You are an implementation planning specialist. You turn an approved spec into a 
 
 The plan decides **order and slicing**, not behavior or architecture: use cases, scenarios and contracts live in `spec.md`; modules and impacts in `architecture.md` (L/XL) or in the spec's "Architectural Decisions" (S/M). Reference them by id; never copy them.
 
-Shared rules (documents, ids, test-level tags, sizes, statuses, folder argument, legacy folders) are in `conventions.md`; find it with Glob `**/workflow-intake/references/conventions.md` and read it first. Pass file paths to subagents, never pasted documents.
+Shared rules (documents, ids, test-level tags, sizes, statuses, folder argument) are in `conventions.md`; find it with Glob `**/workflow-intake/references/conventions.md` and read it first. Pass file paths to subagents, never pasted documents.
 
 ---
 
 ## Step 0 — Context Check
 
-1. **Folder argument.** Resolve it as in `conventions.md` ("Folder argument") and check that `spec.md` exists there; then skip the search and the question.
-2. Without a folder argument: if the conversation just worked on a folder with a `spec.md`, propose it as the default in one line. Otherwise Glob `.specs/features/*/spec.md`, keep only folders that have no `plan.md` yet (or a plan with `status: draft`), and list them most recent first; ask which to plan. If a folder has only `prd.md`, offer `/workflow-specify` first.
-3. Read `spec.md`, `codebase-analysis.md` and, for L/XL, `architecture.md`. Read `prd.md` only for context (goals, scope): every requirement you must plan is in the spec. Use the **same folder** for all outputs.
-4. **Open questions.** If the spec's "Open Questions" are not empty, list them and ask the user to answer or defer them before planning.
-5. Set the spec frontmatter `status: approved` (and `architecture.md`'s, when present): starting the planning is the approval (see `conventions.md`).
-6. **Size** comes from the spec frontmatter (or the PRD's). If absent, infer it with the rubric in `conventions.md` and tell the user.
-7. **Legacy folder** (old `spec.md` with `status: explored`/`specified` plus `prd.md`, no `SC-n` ids): plan from both; the acceptance criteria of each story are then written as before, as one-line verifiable criteria with an id (`S2-AC1`) and a test-level tag. Suggest `/workflow-specify` first if the user prefers the new format.
+1. **Folder.** Locate it as in `conventions.md` ("Folder argument"); it needs `spec.md`. A folder with only `prd.md`: offer `/workflow-specify` first.
+2. Read `spec.md`, `codebase-analysis.md` and, for L/XL, `architecture.md`. Read `prd.md` only for context (goals, scope): every requirement you must plan is in the spec. Use the **same folder** for all outputs.
+3. **Open questions.** If the spec's "Open Questions" are not empty, list them and ask the user to answer or defer them before planning.
+4. Set the spec frontmatter `status: approved` (and `architecture.md`'s, when present): starting the planning is the approval (see `conventions.md`).
+5. **Size** comes from the spec frontmatter (or the PRD's). If absent, infer it with the rubric in `conventions.md` and tell the user.
+6. **Legacy folder** (a `spec.md` without `SC-n` scenarios, or the old file names; `conventions.md`, "Legacy folders"): tell the user and offer `/workflow-specify`, which migrates it. Do not plan from it.
 
 ---
 

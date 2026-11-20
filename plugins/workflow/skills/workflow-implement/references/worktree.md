@@ -25,5 +25,5 @@ Ask:
 > 3. Keep the branch for later"
 
 - **Option 1:** `ExitWorktree action: "keep"`, then `git merge --ff-only feature/<date>-<feature-slug>` on the original branch, then `git branch -d feature/<date>-<feature-slug>`. If the fast-forward is not possible, stop and tell the user.
-- **Option 2:** `git push -u origin feature/<date>-<feature-slug>`, then `gh pr create` with the Final Report as the body. `ExitWorktree action: "keep"`. Pushing is visible to others: this option is the user's confirmation.
+- **Option 2:** `git push -u origin feature/<date>-<feature-slug>`, then `gh pr create` with `implementation-status.md` as the body (unit tables, verification, review summary and final report). `ExitWorktree action: "keep"`. Pushing is visible to others: this option is the user's confirmation.
 - **Option 3:** `ExitWorktree action: "keep"`; tell the user the branch and the worktree path.

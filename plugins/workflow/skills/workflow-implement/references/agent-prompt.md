@@ -32,7 +32,7 @@ Copy from `spec.md`, verbatim, every scenario the unit lists under "Acceptance C
 
 - An id the spec does not have: do not spawn; fix the plan or the spec with the user first.
 - Enabler criteria `E<n>-AC<m>` are already in the unit block; nothing to copy.
-- Legacy plans (Given/When/Then inside the plan, `S2-AC1`): nothing to copy; omit the section.
+- A plan without `spec.md` (criteria written inline in the plan): nothing to copy; omit the section.
 
 ## Prompt body
 
@@ -48,10 +48,10 @@ Implement this <enabler | user story> as part of the <Feature Name> feature.
 ## Reference files (read before implementing; paths only)
 - Plan: .specs/features/<date>-<feature-name>/plan.md
 - Spec: .specs/features/<date>-<feature-name>/spec.md (use cases, the Given/When/Then of every SC-n scenario,
-  contracts, NFRs; legacy folders: 01-requirements.md or exploration.md)
-- Codebase analysis: .specs/features/<date>-<feature-name>/codebase-analysis.md (legacy: 02-codebase-analysis.md)
-- Architecture: .specs/features/<date>-<feature-name>/architecture.md (size L/XL only; legacy: 03-architecture.md;
-  otherwise the decisions are in spec.md, section "Architectural Decisions", or in plan.md for older plans)
+  contracts, NFRs)
+- Codebase analysis: .specs/features/<date>-<feature-name>/codebase-analysis.md
+- Architecture: .specs/features/<date>-<feature-name>/architecture.md (size L/XL only; otherwise the decisions
+  are in spec.md, section "Architectural Decisions")
 
 ## Pre-supplied context (workflow mode)
 This run was started by /workflow-implement. Requirements, codebase analysis and architecture are

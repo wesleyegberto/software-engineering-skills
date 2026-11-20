@@ -9,7 +9,7 @@ Used by `workflow-implement` in the small-plan shortcut (Step 0) and in Steps 3,
 - Reading a unit's quality result
 - Feature-level gates (Step 5)
 - Feature-level reviewer prompt
-- Acceptance matrix
+- Acceptance matrix (in review.md)
 
 ## Testing rules
 
@@ -48,7 +48,7 @@ Extract into `implementation-status.md`:
 
 Then compare the unit's "Scenario tests" lines with its acceptance criteria in `plan.md`: a `[unit]` or `[integration]` scenario with no line, or with a failing test, is unmet. Confirm it in the code, not in the report: Grep each such `SC-n` id in the files the unit changed (`git status --porcelain -uall`, or the unit's file list) and in the test files of its "Scenario tests" lines; an id found nowhere has no test. Send the unit back once with the missing ids (same agent, if it is still running; otherwise a targeted fix agent with the scenarios), then mark it ⚠️ Partial if they are still missing. This is an objective floor, done before any reviewer looks at the code; the reviewer still checks that each test asserts its scenario. Keep the lines: the feature reviewer starts from them.
 
-A unit is ✅ Done only when its tests pass, its gates did not fail, every `[unit]`/`[integration]` scenario has a passing test, and no Critical or High finding is unresolved. Otherwise mark it ⚠️ Partial and list the pending items in the Notes of the Final Report.
+A unit is ✅ Done only when it meets the Definition of Done of `conventions.md`; what you check here is that its tests pass, its gates did not fail, every `[unit]`/`[integration]` scenario has a passing test, and no Critical or High finding is unresolved. Otherwise mark it ⚠️ Partial and list the pending items under "Known issues / follow-up" of the Final Report.
 
 ## Feature-level gates (Step 5)
 
@@ -91,12 +91,11 @@ Agent:
     1. Acceptance scenarios: for every SC-n of spec.md (and every E<n>-AC<m> of plan.md), decide
        Met / Partially met / Not met / Not verifiable, with the test that proves it (test name) or, for
        [manual] and non-automated [e2e] scenarios, the code that delivers it (file:line). A [unit] or
-       [integration] scenario without a test is at most Partially met. Older plans have no SC-n: their
-       criteria are the `S<n>-AC<m>` (or plain bullets) of each unit in plan.md, with the Given/When/Then
-       written there; judge those the same way, by their id or text.
-    1b. PRD coverage: every VC-n and BR-n of prd.md is proven by at least one Met scenario (the "PRD
-       Coverage" table of spec.md links them). One left with no Met scenario is a High finding,
-       unless the table marks it `not covered: <reason>` (then list it in the assessment).
+       [integration] scenario without a test is at most Partially met. A plan without spec.md has
+       its criteria inline in plan.md (`S<n>-AC<m>` or plain bullets): judge those the same way.
+    1b. PRD coverage: every VC-n and BR-n of prd.md is proven by at least one Met scenario (the
+       scenarios of spec.md link them with `← VC-n` / `← BR-n`). One left with no Met scenario is a
+       High finding, unless spec.md lists it under "Not Covered" (then list it in the assessment).
     2. Spec items: every API-n, DATA-n, INT-n and NFR-n of spec.md is implemented as specified (the
        "Breakdown" table of plan.md says which unit owns it). An item no unit delivered is a High
        finding ("dropped requirement").
@@ -114,28 +113,25 @@ Agent:
 
     ## Output
     Findings with severity (Critical, High, Medium, Low), file:line, and a specific fix. Then the
-    acceptance matrix (below) and an overall assessment: Approved / Approved with minor fixes /
-    Requires changes. Do not edit any file.
+    acceptance matrix, in this format:
+
+    | Scenario | Unit | Level | Proves | Status | Evidence |
+    |----------|------|-------|--------|--------|----------|
+    | SC-1 | S1 | integration | VC-1 | ✅ Met / ⚠️ Partial / ❌ Not met / ❔ Not verifiable | <test name, or file:line for manual/e2e> |
+
+    (A plan without spec.md: one row per inline criterion, "Proves" empty.) End with an overall
+    assessment: Approved / Approved with minor fixes / Requires changes. Do not edit any file.
 ```
 
 Save the answer to `.specs/features/<date>-<feature-name>/review.md`.
 
 ## Acceptance matrix
 
-Append to `implementation-status.md` under "Feature Review":
+The matrix lives only in `review.md` (the reviewer's output). `implementation-status.md` gets a two-line summary under "Feature Review", pointing to it:
 
 ```markdown
 ## Feature Review
-**Assessment:** Approved | Approved with minor fixes | Requires changes
-**Findings:** C Critical | H High | M Medium | L Low   (details in review.md)
-
-| Scenario | Unit | Level | Proves | Status | Evidence |
-|----------|------|-------|--------|--------|----------|
-| SC-1 | S1 | integration | VC-1 | ✅ Met / ⚠️ Partial / ❌ Not met / ❔ Not verifiable | <test name, or file:line for manual/e2e> |
-
-(Older plans: one row per `S<n>-AC<m>` criterion, "Proves" empty.)
-
-**Manual checks for the user:** <the `[manual]` scenarios and the `[e2e]` ones without an automated test, with their Given/When/Then, or "None">
+**Assessment:** Approved | Approved with minor fixes | Requires changes — C Critical, H High, M Medium, L Low; X / Y scenarios met. Matrix and findings: [review.md](review.md)
 ```
 
-Tick the matching acceptance-criteria checkboxes in `plan.md` only for rows that are ✅ Met and whose tests pass. Leave the rest unticked. The plan's "Definition of Done" is global: tick it only when every unit is done.
+Tick the matching acceptance-criteria checkboxes in `plan.md` only for rows that are ✅ Met and whose tests pass. Leave the rest unticked.

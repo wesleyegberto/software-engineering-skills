@@ -31,10 +31,8 @@ Artifacts are grouped **by stack**, then **by unit** (`<slug>` = `e1-<slug>`, `s
 ├── plan.md                    ← workflow-plan
 ├── implementation-status.md   ← this skill (source of truth for per-unit status)
 ├── review.md                  ← this skill (feature-level review, Step 5)
-└── artifacts/<stack>/<slug>/  ← implementation, quality (tests, review, verification), summary, state.json
+└── artifacts/<stack>/<slug>/  ← implementation.md (files changed) and quality.md (quality result) per unit
 ```
-
-Legacy folders may contain `exploration.md`, `01-requirements.md`, `02-codebase-analysis.md`, `03-architecture.md`; read them when the new names are absent.
 
 ---
 
@@ -129,7 +127,7 @@ Units already ran their own tests and review. This step checks the feature as a 
 1. **Tests.** Run the full suite with the test command of **each** detected stack (Step 1 table; fullstack: backend and frontend) and report the result. If `spec.md` has `[e2e]` scenarios, also run the E2E suite once (`references/quality.md`, "End-to-end suite").
 2. **Gates.** Run the feature-level gates for each stack (build/type-check, lint, security audit; table in `references/quality.md`). Record command and real result; "not configured" is not a pass.
 3. **Failures.** For each failed test or gate, map it to its story (use the scenario ids in the test names and the plan's "Breakdown" table) and ask whether to auto-fix or let the user review. Auto-fix: spawn a targeted agent with the failing output and the story context. Re-run steps 1 and 2 after each fix.
-4. **Review.** Once tests and gates pass, spawn the feature-level reviewer (prompt in `references/quality.md`), save `review.md` and append the "Feature Review" acceptance matrix to `implementation-status.md`.
+4. **Review.** Once tests and gates pass, spawn the feature-level reviewer (prompt in `references/quality.md`), save it to `review.md` (findings and acceptance matrix) and add the two-line "Feature Review" summary to `implementation-status.md` (`references/quality.md`, "Acceptance matrix").
 5. **Findings.** Critical and High findings, and "Not met" criteria, are fixed like failures in step 3; re-run steps 1 and 2 and re-review only the changed files. Medium and Low go to "Known issues / follow-up".
 6. **Bound.** At most **2 fix rounds in total** across steps 3 and 5. If something is still failing or unresolved, report it and stop; do not loop.
 7. Record results in the "Feature Verification" section of `implementation-status.md` (commands, pass/fail, counts, coverage if reported, audit findings).
@@ -161,22 +159,11 @@ Then set the Artifacts column of every row in `implementation-status.md` to `.sp
 ```markdown
 ## Final Report
 
-**Completed:** <YYYY-MM-DD HH:mm>
-**Stories implemented:** X / Y
-**Enablers implemented:** X / Y
-**Tests:** ✅ All passing | ❌ N failing
-**Gates:** build ✅/❌/n.a. | lint ✅/❌/n.a. | audit N findings/n.a.
-**Feature review:** Approved | Approved with minor fixes | Requires changes (C Critical, H High unresolved)
-**Acceptance criteria:** X met / Y total scenarios (`SC-n`); PRD validation criteria: X / Y `VC-n` proven by met scenarios
+<!-- Units, tests, gates and the review are already in the tables and sections above: not repeated here. -->
+**Completed:** <YYYY-MM-DD HH:mm> · **PRD validation criteria:** X / Y `VC-n` proven by met scenarios
 
 ### Manual checks for the user
-- <`[manual]` scenarios and `[e2e]` scenarios without an automated test, with their Given/When/Then; or "None">
-
-### Artifacts
-`.specs/features/<date>-<feature-name>/artifacts/`, grouped by stack (`java/`, `node/`, `react/`, ...).
-
-### What was built
-- <one bullet per story/enabler>
+- <id and title of each `[manual]` scenario and each `[e2e]` one without an automated test (steps in spec.md); or "None">
 
 ### Known issues / follow-up
 - <unresolved review findings (Medium/Low, and any Critical/High left after 2 fix rounds), unmet criteria,

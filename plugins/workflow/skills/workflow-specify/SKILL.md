@@ -15,16 +15,17 @@ Shared rules (documents, ids, test-level tags, sizes, statuses, folder argument,
 
 ## Step 0 — Context
 
-1. **Folder argument.** Resolve it as in `conventions.md` ("Folder argument") and check that it has `prd.md`; then skip the search.
-2. **Without a folder argument:** if the conversation just worked on a folder with a `prd.md`, propose it as the default in one line. Otherwise Glob `.specs/features/*/prd.md`, keep the folders with no `spec.md` (or a `spec.md` with `status: draft`), list them most recent first and ask which to specify. If none, offer `/workflow-explore-idea`.
-3. **Legacy folder** (`spec.md` with `status: explored`/`specified`: the product document of earlier versions). Tell the user, then:
-   - no `prd.md`: rename `spec.md` to `prd.md` (`git mv` when tracked), add the PRD frontmatter and ids (`J-n`, `BR-n`, `VC-n`) to what is already there, and move technical content (API, data, NFRs) under "Technical Notes";
-   - with a `prd.md` (the old pair, or a PRD the factory derived from it): merge into `prd.md` whatever product content of the old `spec.md` it lacks, technical content under "Technical Notes"; the old `spec.md` is then replaced by the new spec in Step 7.
+1. **Folder.** Locate it as in `conventions.md` ("Folder argument"); it needs `prd.md` or a legacy product document (item 2). None: offer `/workflow-explore-idea`.
+2. **Legacy folder** (`conventions.md`, "Legacy folders"; this skill is the only one that migrates them). Tell the user, then (`git mv` when tracked):
+   - `02-codebase-analysis.md` / `03-architecture.md`: rename to `codebase-analysis.md` / `architecture.md`;
+   - `exploration.md` or `01-requirements.md` and no `prd.md`: treat it as the old product `spec.md` below;
+   - product `spec.md` (`status: explored`/`specified`) and no `prd.md`: rename it to `prd.md`, add the PRD frontmatter and ids (`J-n`, `BR-n`, `VC-n`) to what is already there, and move technical content (API, data, NFRs) under "Technical Notes";
+   - product `spec.md` with a `prd.md` (the old pair, or a PRD the factory derived from it): merge into `prd.md` whatever product content of the old `spec.md` it lacks, technical content under "Technical Notes"; the old `spec.md` is then replaced by the new spec in Step 7.
    Then continue.
-4. Read `prd.md`. If its "Open Questions" are not empty, list them and ask the user to answer or defer them (one `AskUserQuestion` call); record the answers in the PRD before going on.
-5. Set the PRD frontmatter `status: approved` (starting the specification is the approval; see `conventions.md`).
-6. **Size** comes from the PRD frontmatter. If absent, classify it with the rubric in `conventions.md` and tell the user. For XS/S offer `/workflow-quick-fix`.
-7. If `spec.md` already exists with `status: draft`, continue it: keep its ids and complete what is missing.
+3. Read `prd.md`. If its "Open Questions" are not empty, list them and ask the user to answer or defer them (one `AskUserQuestion` call); record the answers in the PRD before going on.
+4. Set the PRD frontmatter `status: approved` (starting the specification is the approval; see `conventions.md`).
+5. **Size** comes from the PRD frontmatter. If absent, classify it with the rubric in `conventions.md` and tell the user. For XS/S offer `/workflow-quick-fix`.
+6. If `spec.md` already exists with `status: draft`, continue it: keep its ids and complete what is missing.
 
 ## Step 1 — Codebase analysis
 

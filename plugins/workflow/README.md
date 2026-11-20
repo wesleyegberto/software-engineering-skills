@@ -276,7 +276,7 @@ What each file owns, who writes and who approves it: `workflow-intake/references
 
 A requirement that must reach the code lives in the spec: implementation agents do not read the PRD.
 
-A `spec.md` with `status: explored`/`specified` comes from an earlier version, when it was the product document: `/workflow-specify` turns it into `prd.md` before writing the new spec. Legacy folders with `exploration.md`, `01-requirements.md`, `02-codebase-analysis.md` and `03-architecture.md` are still read; new files are written with the new names.
+Folders from earlier versions (a product `spec.md` with `status: explored`/`specified`, `exploration.md`, `01-requirements.md`, `02-codebase-analysis.md`, `03-architecture.md`) are migrated by `/workflow-specify` only; the other skills offer it instead of reading them (`conventions.md`, "Legacy folders").
 
 ---
 

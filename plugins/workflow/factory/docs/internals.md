@@ -65,7 +65,7 @@ The Markdown documents are committed (see [Branches and documents](#branches-and
 | | |
 |---|---|
 | **Input** | The feature folder and the project root |
-| **Does** | Picks the starting point from what the folder has: `plan.md` → units; `spec.md` with test scenarios (written by `/workflow-specify`), or the old pair `prd.md` + product `spec.md` → plan stage; `prd.md`, `source.md` or a `spec.md` without scenarios (legacy, hand-written or draft) → readiness. Imports the units when there is a plan. Detects the stack and the test command. Sets the base of the pull request (the default branch, or `--base`) and the feature branch, creating and checking out `feature/<folder>` when on the base. Excludes the run state in `.git/info/exclude` and commits the documents on the feature branch. |
+| **Does** | Picks the starting point from what the folder has: `plan.md` → units; `spec.md` with test scenarios (written by `/workflow-specify`) → plan stage; `prd.md`, `source.md` or a `spec.md` without scenarios (legacy, alone or next to a `prd.md`, hand-written or draft) → readiness, and the spec stage migrates it with `/workflow-specify`'s legacy rule. Imports the units when there is a plan. Detects the stack and the test command. Sets the base of the pull request (the default branch, or `--base`) and the feature branch, creating and checking out `feature/<folder>` when on the base. Excludes the run state in `.git/info/exclude` and commits the documents on the feature branch. |
 | **Output** | `factory.json` (and `implementation-status.md` initialized with pending units if `plan.md` was provided); the feature branch with a `docs(<folder>): add the feature documents` commit |
 
 ### A. Readiness (agent)
@@ -136,7 +136,7 @@ The handoff is the agent's final answer, in a fixed format:
 |-------|---------|
 | `status` | `done`, `blocked` or `needs_human` |
 | `files` | Source files created, modified or deleted (only these are committed) |
-| `criteria_verified` / `criteria_unmet` | The acceptance criteria ids (`SC-3`, `E1-AC1`); the id or text of the inline criteria of older plans. The status and the board show unmet scenarios with their title from the spec |
+| `criteria_verified` / `criteria_unmet` | The acceptance criteria ids (`SC-3`, `E1-AC1`); the id or text of the inline criteria of a plan without `spec.md`. The status and the board show unmet scenarios with their title from the spec |
 | `scenario_tests` | One entry per criterion with a test, `SC-3: <test file>::<test name>`; the reviewer starts from it |
 | `questions` | Questions for the user, when `needs_human` |
 | `notes` | What was done and anything the user should know |
