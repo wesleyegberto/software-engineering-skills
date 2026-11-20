@@ -46,7 +46,7 @@ Identify infrastructure or architectural work that must exist before stories (sc
 
 ```
 ## Enabler N: <Title>
-**Blocks:** <Story N, Story M, ...>
+**Depends on:** <Enabler M — or "none">
 **Delivers:** <spec ids, e.g. DATA-1, NFR-3 — or "none">
 
 ### What it does
@@ -74,11 +74,6 @@ Decompose the spec's use cases into thin vertical slices that cut through all la
 **Description:** As a <actor>, I want <feature>, so that <benefit>
 **Delivers:** <API-n, DATA-n, INT-n, NFR-n ids this story implements — or "none">
 **Depends on:** <Enabler N, Story M — or "none">
-**Blocks:** <Story M — or "none">
-
-### Layers impacted
-| Layer | What changes | Why |
-|-------|--------------|-----|
 
 ### Security
 - <authn/authz rule (who may do this, ownership checks), input validation, sensitive data in the response, rate limit, audit log; "none" only if the story has no endpoint, data access or user input>
@@ -87,14 +82,15 @@ Decompose the spec's use cases into thin vertical slices that cut through all la
 1. [ ] **[Layer]** <task — what and why>
 
 ### Acceptance Criteria
-- [ ] **SC-1** `[integration]` — <title of the scenario in spec.md>
-- [ ] **SC-2** `[integration]` — <title>
-- [ ] **SC-4** `[unit]` — <title>
+- [ ] **SC-1**
+- [ ] **SC-2**
+- [ ] **SC-4**
 ```
 
 Rules for the acceptance criteria of a story:
 
-- They are the **ids of the spec scenarios** the story delivers, each with its tag and title, one per line. Do **not** copy the Given/When/Then steps: the implementer and the reviewer read them in `spec.md`.
+- They are the **ids of the spec scenarios** the story delivers, one per line, and nothing else: the title, the test-level tag and the Given/When/Then stay in `spec.md` (the implementer receives them copied from there), so the plan cannot drift from it.
+- Dependencies go one way only: each unit lists what it depends on (`**Depends on:**`); there is no `Blocks` line.
 - Every `SC-n` of the spec is delivered by exactly one unit. A scenario that needs two stories means the slicing is wrong: re-slice, or split the scenario in the spec (ask the user).
 - A story with more than about 7 scenarios is too big: split it.
 - If planning shows a behavior with no scenario in the spec, do not invent it here: add the scenario to `spec.md` (next free `SC-n`, under its use case) and tell the user in the review.
@@ -127,30 +123,12 @@ title: Plan — <Feature Name>
 date: <YYYY-MM-DD>
 status: draft
 size: <XS | S | M | L | XL>
-source: <from the PRD frontmatter>
-prd: prd.md
-spec: spec.md
-codebase_analysis: codebase-analysis.md
-architecture: architecture.md   # only for L/XL; omit otherwise
 ---
 
 # Plan: <Feature Name>
 
-Use cases, scenarios and contracts: [spec.md](spec.md). Architecture: [architecture.md](architecture.md) (L/XL) or the spec's "Architectural Decisions".
-
----
-
-## Definition of Done
-
-Applies to every enabler and story (not repeated per unit):
-
-- [ ] All tasks completed
-- [ ] Every acceptance scenario of the unit has a passing test at its tagged level, named or commented with the scenario id (`[manual]` ones listed for the user)
-- [ ] Code review approved
-- [ ] Documentation updated
-- [ ] No regressions introduced
-
----
+<!-- The documents it builds on have fixed names in the same folder (conventions.md), and the
+Definition of Done is global (conventions.md): neither is repeated here. -->
 
 ## Breakdown
 

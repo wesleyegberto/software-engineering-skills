@@ -149,7 +149,7 @@ Save `spec.md` with `status: draft` (and `architecture.md` for L/XL).
 
 ### Size S/M — one gate
 
-Present together: a short summary of the codebase analysis (reuse, impact), the use cases and the number of scenarios per tag, the architectural decisions, the PRD coverage (and any gap), and the top technical risks with a mitigation each. Ask once via `AskUserQuestion`: **Approve** / **Request changes** (say what) / **Pause**.
+Present together: a short summary of the codebase analysis (reuse, impact), the use cases and the number of scenarios per tag, the architectural decisions, the result of the coverage check (gaps and "Not Covered" items), and the top technical risks with a mitigation each. Ask once via `AskUserQuestion`: **Approve** / **Request changes** (say what) / **Pause**.
 
 ### Size L/XL — two gates
 

@@ -9,7 +9,6 @@ Architecture decisions only: modules, architectural components and impacts. Endp
 title: Architecture — <Name>
 date: <YYYY-MM-DD>
 status: draft             # approved together with spec.md
-spec: spec.md
 ---
 
 # Architecture: <Name>

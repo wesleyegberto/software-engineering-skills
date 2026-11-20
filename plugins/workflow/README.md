@@ -155,7 +155,7 @@ PRD maturity checklist: problem, target users, goals and success metrics, soluti
 | 3 — User stories | INVEST, P0/P1/P2, Fibonacci estimate; acceptance criteria are the ids of the spec scenarios the story delivers (no copied steps); each scenario in exactly one unit |
 | 4 — Spec coverage | Every `SC-n`, `API-n`, `DATA-n`, `INT-n`, `NFR-n` assigned to a unit; cross-cutting requirements get an explicit owner |
 | 5 — Review | One gate: breakdown, coverage, scenarios per tag, delivery risks |
-| 6 — Save | `plan.md` with a global Definition of Done |
+| 6 — Save | `plan.md` (the Definition of Done is global, in `conventions.md`) |
 | 7 — Handoff | Waits for the user |
 
 **Output:** `plan.md`

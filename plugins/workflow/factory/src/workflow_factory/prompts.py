@@ -424,7 +424,8 @@ How to apply the skill here:
 
 The plan stage and the implementers rely on the spec's ids: every use case `UC-n`, every scenario
 `SC-n` with Given / When / Then and exactly one test-level tag, every contract `API-n`, `DATA-n`,
-`INT-n`, `NFR-n`, and a "PRD Coverage" table where every `J-n`, `BR-n` and `VC-n` is covered.
+`INT-n`, `NFR-n`, and every `J-n` linked from a use case and every `BR-n` and `VC-n` from a
+scenario (`← VC-n`); a PRD item deliberately left out goes to "Not Covered" with its reason.
 {retry}
 {_HEADLESS}
 
@@ -451,13 +452,12 @@ How to apply the skill here:
 
 The plan is read by a tool, so the format of the units is strict:
 - each unit is a level-2 heading, exactly `## Enabler N: <title>` or `## Story N: <title>`;
-- each story has a line `**Depends on:** <Enabler N, Story M | none>` and each enabler a line
-  `**Blocks:** <Story N, ...>`;
+- each unit has a line `**Depends on:** <Enabler N, Story M | none>` (no `Blocks` line);
 - no dependency cycles, and every referenced unit exists;
 - every unit has `### Tasks` and `### Acceptance Criteria`; each criterion is a checkbox line with
-  the id of a spec scenario (for example `- [ ] **SC-3**`, then its tag `[integration]` and title)
-  or, for an enabler with no scenario, its own id `E<n>-AC<m>`, title and tag. Do not copy the
-  Given / When / Then steps: they stay in `spec.md`;
+  the id of a spec scenario and nothing else (`- [ ] **SC-3**`: its title, tag and Given / When /
+  Then stay in `spec.md`) or, for an enabler with no scenario, its own id `E<n>-AC<m>`, title and
+  tag;
 - every `SC-n` of `spec.md` is in one unit's acceptance criteria and every `API-n`, `DATA-n`,
   `INT-n` and `NFR-n` in one unit's `**Delivers:**` line; a "Breakdown" table (one row per unit:
   #, type, title, depends on, scenarios, delivers) summarizes them and is the plan's only

@@ -67,17 +67,16 @@ You can use the factory without the `workflow-*` skills by creating the feature 
    - **`plan.md` (Direct execution):** Contains structured units using headings:
      ```markdown
      ## Enabler 1: Database Migration
-     **Blocks:** Story 1
      ### Acceptance Criteria
      - [ ] **E1-AC1 — Migration applies cleanly** `[integration]`
 
      ## Story 1: Export Orders to CSV
      **Depends on:** Enabler 1
      ### Acceptance Criteria
-     - [ ] **SC-1** `[integration]` — Downloads the orders as CSV
-     - [ ] **SC-2** `[unit]` — Rejects an inverted date range
+     - [ ] **SC-1**
+     - [ ] **SC-2**
      ```
-     A criterion is the id of a scenario of `spec.md` (its Given/When/Then live there), or, for an enabler with no scenario, its own one-line criterion with an id and a test-level tag (`[unit]`, `[integration]`, `[e2e]`, `[manual]`). The implementer writes a test per `[unit]`/`[integration]` scenario with its id; the reviewer checks each id against its test. Without a `spec.md`, write the criteria inline (`S1-AC1` with Given/When/Then) or as plain `- [ ] <criterion>` bullets: older plans still work.
+     A criterion is the id of a scenario of `spec.md` (its title, tag and Given/When/Then live there), or, for an enabler with no scenario, its own one-line criterion with an id and a test-level tag (`[unit]`, `[integration]`, `[e2e]`, `[manual]`). The implementer writes a test per `[unit]`/`[integration]` scenario with its id; the reviewer checks each id against its test. Without a `spec.md`, write the criteria inline (`S1-AC1` with Given/When/Then) or as plain `- [ ] <criterion>` bullets: older plans still work.
      > The factory starts directly at stage **D. Units** and implements immediately.
 3. **Initialize and run:**
    ```bash

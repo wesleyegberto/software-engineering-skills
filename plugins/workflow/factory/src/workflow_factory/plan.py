@@ -61,7 +61,7 @@ def import_plan(folder: Path, repo: Path) -> Factory:
         )
         for target in _ids(_field(block, "Blocks")):
             blocked_by.setdefault(target, []).append(ident)
-    # "Blocks" on one side becomes "Depends on" on the other (enablers only declare Blocks).
+    # "Blocks" (older plans) on one side becomes "Depends on" on the other.
     for target, sources in blocked_by.items():
         if target in nodes:
             for src in sources:

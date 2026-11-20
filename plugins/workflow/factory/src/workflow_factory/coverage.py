@@ -174,8 +174,9 @@ def check_spec(folder: Path) -> list[str]:
     missing = [i for i in _live_ids(prd_text, _PRD_IDS)
                if not re.search(rf"\b{re.escape(i)}\b", text)]
     if missing:
-        problems.append("PRD items absent from spec.md (add them to the \"PRD Coverage\" table, "
-                        "covered or `not covered: <reason>`): " + ", ".join(missing))
+        problems.append("PRD items absent from spec.md (link them from a use case or scenario, "
+                        "`← <id>`, or list them under \"Not Covered\" as "
+                        "`- <id> — not covered: <reason>`): " + ", ".join(missing))
     questions = _open_questions(spec_text)
     if questions:
         problems.append(f"{len(questions)} open question(s) in spec.md: decide them, or ask the "

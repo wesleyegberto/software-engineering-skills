@@ -188,7 +188,7 @@ def test_prompts_tie_tests_and_review_to_scenario_ids(tmp_path):
     plan_prompt = prompts.stage_prompt("plan", tmp_path)
     assert "\"Breakdown\" table" in plan_prompt and "not planned: <reason>" in plan_prompt
     spec = prompts.stage_prompt("spec", tmp_path)
-    assert "workflow:workflow-specify" in spec and "PRD Coverage" in spec
+    assert "workflow:workflow-specify" in spec and "Not Covered" in spec
     assert "prd-template.md" in prompts.stage_prompt("readiness", tmp_path)
 
 
@@ -1922,9 +1922,9 @@ def test_spec_check_wants_scenarios_and_every_prd_item(tmp_path):
     assert "has no test scenarios" in coverage.check_spec(tmp_path)[0]
     (tmp_path / "spec.md").write_text(SPEC)
     assert coverage.check_spec(tmp_path) == [
-        'PRD items absent from spec.md (add them to the "PRD Coverage" table, covered or '
-        '`not covered: <reason>`): BR-1']
-    (tmp_path / "spec.md").write_text(SPEC + "\n| BR-1 | not covered: later |\n")
+        'PRD items absent from spec.md (link them from a use case or scenario, `← <id>`, or list '
+        'them under "Not Covered" as `- <id> — not covered: <reason>`): BR-1']
+    (tmp_path / "spec.md").write_text(SPEC + "\n## Not Covered\n- BR-1 — not covered: later\n")
     assert coverage.check_spec(tmp_path) == []
 
 

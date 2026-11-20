@@ -86,7 +86,7 @@ The Markdown documents are committed (see [Branches and documents](#branches-and
 | **Does** | Follows the skill without its interview and confirmations: analyses the codebase, writes the use cases, the Given/When/Then test scenarios with their test-level tags, the contracts and NFRs, and the PRD coverage; decides the architecture (in the spec for S/M, in `architecture.md` for L/XL). A technical decision with no basis to choose becomes a question (`needs_human`). |
 | **Output** | `codebase-analysis.md`, `spec.md` and, for L/XL, `architecture.md` in the feature folder, committed on the feature branch. Then the `spec` gate. |
 
-The factory then checks the spec by id: it must have test scenarios (`- **SC-n — ...**`), and every `J-n`, `BR-n` and `VC-n` of `prd.md` must appear in it (covered, or `not covered: <reason>` in the "PRD Coverage" table). A spec that fails the check fails the stage, and the retry receives the gaps. The planner runs with the `architecture` plugin too, for the architecture decisions of L/XL features.
+The factory then checks the spec by id: it must have test scenarios (`- **SC-n — ...**`), and every `J-n`, `BR-n` and `VC-n` of `prd.md` must appear in it (linked with `← <id>` from a use case or scenario, or `not covered: <reason>` under "Not Covered"). A spec that fails the check fails the stage, and the retry receives the gaps. The planner runs with the `architecture` plugin too, for the architecture decisions of L/XL features.
 
 ### C. Plan (agent)
 

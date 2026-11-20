@@ -2,7 +2,7 @@
 
 Used by `/workflow-specify` (writes it) and read by `/workflow-plan`, `/workflow-implement` and the factory. Find this file with Glob `**/workflow-specify/references/spec-template.md`.
 
-The spec is the system's behavior: **how** the system responds, observable from outside, plus the test scenarios that prove it. It links to the PRD by id (`J-n`, `BR-n`, `VC-n`) and never copies its text. Leave out sections that do not apply instead of writing "N/A". Ids and test-level tags are explained in `conventions.md`. A removed scenario or item keeps its id with `(dropped: <reason>)` on its line: the coverage checks then skip it.
+The spec is the system's behavior: **how** the system responds, observable from outside, plus the test scenarios that prove it. It links to the PRD by id (`J-n`, `BR-n`, `VC-n`) and never copies its text. Leave out sections that do not apply instead of writing "N/A". Ids and test-level tags are explained in `conventions.md`. A removed scenario or item keeps its id with `(dropped: <reason>)` on its line: the coverage checks then skip it. PRD coverage is the back-links themselves (`← J-n` on each use case, `← VC-n` / `← BR-n` on the scenarios): there is no coverage table; `wfactory check` verifies them.
 
 ```markdown
 ---
@@ -10,9 +10,6 @@ title: <Name>
 date: <YYYY-MM-DD>
 status: draft             # draft -> approved (see conventions.md)
 size: <S | M | L | XL>
-prd: prd.md
-codebase_analysis: codebase-analysis.md
-architecture: architecture.md   # only for L/XL; omit otherwise
 ---
 
 # Spec: <Name>
@@ -65,12 +62,9 @@ architecture: architecture.md   # only for L/XL; omit otherwise
 <!-- Size S/M only: the modules and components to create or modify, their responsibilities, and the
 impacts on existing modules, in a few bullets. Size L/XL: one line linking to architecture.md. -->
 
-## PRD Coverage
-| PRD id | Covered by |
-|--------|------------|
-| J-1 | UC-1 |
-| VC-1 | SC-1 |
-| BR-1 | SC-3 |
+## Not Covered
+<!-- only PRD items deliberately left out of this delivery; omit the section otherwise -->
+- VC-4 — not covered: <reason>
 
 ## Open Questions
 - <only questions still open; must be empty before /workflow-plan>
