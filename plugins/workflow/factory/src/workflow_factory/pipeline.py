@@ -7,6 +7,7 @@ it reached a gate waiting for approval, or something needs a person's attention.
 from __future__ import annotations
 
 import asyncio
+import re
 import subprocess
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -16,10 +17,10 @@ from typing import Any
 
 from . import coverage, engine, plan, prompts, stacks, state, tester, worktree
 from .engine import RunFn, UnitError
-from .models import Factory, Handoff, Node, NodeStatus, Readiness, Stage
+from .models import Factory, Handoff, Node, NodeStatus, Readiness, Stage, VerifyResult
 from .runner import AgentError, build_options, run_agent
 
-APPROVABLE = ("readiness", "spec", "plan", "pr")
+APPROVABLE = ("readiness", "spec", "plan", "verify", "pr")
 # (worktree, base, branch, title, body) -> PR URL
 GhFn = Callable[[Path, str | None, str, str, str], str]
 
@@ -215,6 +216,14 @@ def run_stage(folder: Path, name: str, *, repo: Path | None = None, run: RunFn =
     return st
 
 
+def reset_verification(folder: Path) -> None:
+    """Back to pending: the next `wfactory run` verifies the integration again."""
+    with state.transaction(folder.resolve()) as factory:
+        v = factory.verification
+        v.status, v.attempts, v.error, v.result, v.head = NodeStatus.PENDING, 0, None, None, None
+        factory.approvals = [a for a in factory.approvals if a != "verify"]
+
+
 def reset_stage(folder: Path, name: str) -> Stage:
     with state.transaction(folder.resolve()) as factory:
         st = _stage(factory, name)
@@ -246,6 +255,11 @@ def approve(folder: Path, gate: str) -> Factory:
         elif gate in ("spec", "plan"):
             if _stage(factory, gate).status is not NodeStatus.DONE:
                 raise UnitError(f"{gate} is not ready for approval yet")
+            if gate not in factory.approvals:
+                factory.approvals.append(gate)
+        elif gate == "verify":
+            if factory.verification.status is not NodeStatus.DONE:
+                raise UnitError("the verification has not finished; there is nothing to conclude")
             if gate not in factory.approvals:
                 factory.approvals.append(gate)
         else:
@@ -685,6 +699,158 @@ def clean(folder: Path, *, repo: Path | None = None, apply: bool = False,
     return items
 
 
+# --- verification of the integrated feature ---------------------------------
+
+def set_plan_status(folder: Path, status: str) -> bool:
+    """Sets `status:` in the frontmatter of plan.md; False when there is no plan or no field."""
+    path = folder / "plan.md"
+    if not path.exists():
+        return False
+    text = path.read_text()
+    new = re.sub(r"(?m)^(status:[ \t]*)\S+[ \t]*$", lambda m: f"{m.group(1)}{status}", text, count=1)
+    if new == text:
+        return False
+    path.write_text(new)
+    return True
+
+
+def verify_base(factory: Factory) -> str | None:
+    """What the feature diff is taken from: the branch the units started from (it carries the
+    documents and any earlier work of the branch), or the base branch when the work is on the
+    feature branch itself (in place)."""
+    if factory.policy.in_place:
+        return factory.base_branch or None
+    return factory.feature_branch or factory.base_branch or None
+
+
+def render_verify_report(factory: Factory) -> str:
+    v = factory.verification
+    r = v.result
+    if r is None:
+        return ""
+    names = {"approved": "Approved", "approved_with_minor_fixes": "Approved with minor fixes",
+             "requires_changes": "Requires changes"}
+    lines = [f"# Verification — {factory.feature}", "",
+             f"**Assessment:** {names[r.assessment]} — verdict `{r.verdict}`  ",
+             f"**Verified:** `{v.base}...{(v.head or '')[:12]}`", "", r.summary, ""]
+    if r.findings:
+        lines += ["## Findings", ""]
+        for f in r.findings:
+            where = f"{f.file}:{f.line}" if f.file and f.line else f.file
+            lines.append(f"- **{f.severity}** `{where}` {f.description}"
+                         + (f" — _{f.suggestion}_" if f.suggestion else ""))
+        lines.append("")
+    if r.matrix:
+        label = {"met": "✅ Met", "partial": "⚠️ Partial", "not_met": "❌ Not met",
+                 "not_verifiable": "❔ Not verifiable"}
+        lines += ["## Acceptance matrix", "",
+                  "| Scenario | Unit | Level | Proves | Status | Evidence |",
+                  "|----------|------|-------|--------|--------|----------|"]
+        lines += [f"| {m.scenario} | {m.unit} | {m.level} | {m.proves} | {label[m.status]} | "
+                  f"{m.evidence} |" for m in r.matrix]
+        lines.append("")
+    if r.pending_for_person:
+        lines += ["## Pending for a person", ""] + [f"- {p}" for p in r.pending_for_person] + [""]
+    return "\n".join(lines)
+
+
+def _verify_cwd(factory: Factory, repo: Path) -> Path | None:
+    integ = factory.integration
+    if integ.cleaned or not integ.worktree:
+        return None
+    path = Path(integ.worktree)
+    return path if path.exists() else None
+
+
+def verify_feature(folder: Path, repo: Path, run: RunFn = run_agent) -> Outcome | None:
+    """Verifies the integrated feature against the PRD and the spec (report only).
+
+    Runs once per integration commit, in a clean agent session. The plan is `verifying` while it
+    runs and afterwards, until the user concludes it. Returns an outcome only when the run must
+    stop (usage limit, failure); None when the verification is on record.
+    """
+    factory = state.load(folder)
+    cwd = _verify_cwd(factory, repo)
+    base = verify_base(factory)
+    if not factory.policy.verify or cwd is None or base is None or not worktree.toplevel(cwd):
+        return None
+    head = worktree.head(cwd)
+    v = factory.verification
+    if v.status is NodeStatus.DONE and v.head == head:
+        return None  # already verified this integration
+    if v.status is not NodeStatus.DONE and v.attempts >= factory.policy.max_attempts:
+        return Outcome(ATTENTION, f"the verification failed and has no attempts left: {v.error} "
+                                  "(`wfactory reset <folder> verify` to try again)")
+    with state.transaction(folder) as f:
+        f.verification.status, f.verification.error = NodeStatus.RUNNING, None
+        f.verification.attempts += 1
+        f.approvals = [a for a in f.approvals if a != "verify"]  # a new verification, a new decision
+        policy = f.policy.model_copy(deep=True)
+    set_plan_status(folder, "verifying")
+    art = folder / "artifacts" / "_verify"  # run state: ignored by git, like the unit artifacts
+    art.mkdir(parents=True, exist_ok=True)
+    trace = art / "trace.jsonl"
+    tests = factory.integration.tests
+    suite = ("it passed" if tests and tests[-1].passed else "no suite was configured")
+    result: VerifyResult | None = None
+    cost, error = 0.0, None
+    try:
+        options = build_options(role="reviewer", cwd=cwd, policy=policy,
+                                stack=stacks.detect(repo), add_dirs=[folder],
+                                schema=VerifyResult)
+        res = asyncio.run(run(prompts.verify_prompt(folder, factory, base, head, suite), options,
+                              trace_path=trace, timeout_s=policy.timeout_s_per_unit,
+                              schema=VerifyResult))
+        cost, result = res.cost_usd, res.output
+    except AgentError as exc:
+        if exc.rate_limited:
+            with state.transaction(folder) as f:
+                f.verification.status = NodeStatus.PENDING
+                f.verification.attempts -= 1
+                f.verification.cost_usd += exc.cost_usd
+            return Outcome(RATE_LIMIT, f"verify: {exc}. Run `wfactory run` again after that")
+        cost, error = exc.cost_usd, f"verify: {exc}"
+    except BaseException as exc:  # includes Ctrl+C: never leave it stuck in running
+        with state.transaction(folder) as f:
+            f.verification.status = NodeStatus.FAILED
+            f.verification.error = f"{type(exc).__name__}: {exc}"
+        raise
+    with state.transaction(folder) as f:
+        v = f.verification
+        v.cost_usd += cost
+        v.trace, v.base, v.head, v.error = str(trace), base, head, error
+        if result is None:
+            v.status = NodeStatus.FAILED
+        else:
+            v.status, v.result = NodeStatus.DONE, result
+            v.report = str(art / "verify.md")
+    factory = state.load(folder)
+    if result is None:
+        return Outcome(ATTENTION, error or "the verification failed")
+    (art / "verify.md").write_text(render_verify_report(factory))
+    return None
+
+
+def _verify_outcome(factory: Factory) -> Outcome | None:
+    """The `verify` gate: report the result and wait for the decision to conclude."""
+    v = factory.verification
+    if v.status is not NodeStatus.DONE or v.result is None:
+        return None
+    r = v.result
+    counts: dict[str, int] = {}
+    for f in r.findings:
+        counts[f.severity] = counts.get(f.severity, 0) + 1
+    found = ", ".join(f"{n} {k}" for k, n in counts.items()) or "no findings"
+    not_met = sum(1 for m in r.matrix if m.status in ("not_met", "partial"))
+    text = (f"verification {r.assessment.replace('_', ' ')} ({found}; {not_met} scenario(s) not fully "
+            f"met; {len(r.pending_for_person)} pending for a person). Report: {v.report}")
+    gates = factory.policy.active_gates()
+    if "verify" in gates and "verify" not in factory.approvals:
+        return Outcome(GATE, f"gate verify: {text}. Conclude with `wfactory approve <folder> "
+                             "verify` and `wfactory run` again, or fix what it found first")
+    return None
+
+
 # --- scheduler ------------------------------------------------------------
 
 def _run_units(folder: Path, repo: Path, run: RunFn, ids: list[str]) -> tuple[str | None, bool]:
@@ -800,6 +966,15 @@ def advance(folder: Path, *, repo: Path | None = None, run: RunFn = run_agent,
         factory = state.load(folder)
         if factory.integration.status is not NodeStatus.DONE:
             return Outcome(ATTENTION, f"integration failed: {factory.integration.error}")
+
+    # 3b. Verification of the integrated feature against the PRD and the spec
+    stop = verify_feature(folder, repo, run)
+    if stop:
+        return stop
+    factory = state.load(folder)
+    stop = _verify_outcome(factory)
+    if stop:
+        return stop
 
     # 4. PR
     integ = factory.integration

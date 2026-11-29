@@ -10,7 +10,7 @@ from claude_agent_sdk import ResultMessage
 from workflow_factory import (board, coverage, engine, pipeline, plan, profiles, prompts, stacks,
                               state, tester, worktree)
 from workflow_factory.cli import main
-from workflow_factory.models import GateResult
+from workflow_factory.models import GateResult, VerifyResult
 from workflow_factory.models import (Factory, Finding, Handoff, Node, NodeStatus, Policy,
                                     Readiness, Review, Stage)
 from workflow_factory.runner import PROFILES, AgentError, AgentResult, build_options, run_agent
@@ -75,7 +75,9 @@ def project(tmp_path: Path) -> tuple[Path, Path]:
     _git(repo, "config", "user.name", "t")
     _git(repo, "add", "pyproject.toml")
     _git(repo, "commit", "-q", "-m", "init")
-    assert main(["init", str(folder), "--no-tests"]) == 0  # suite: see "test step"
+    assert main(["init", "--no-verify", str(folder), "--no-tests"]) == 0  # suite: see "test step"
+    with state.transaction(folder) as f:
+        f.policy.verify = False  # the feature verification has its own tests (see "verify")
     return repo, folder
 
 
@@ -90,6 +92,11 @@ def _agent(handoff, calls: list | None = None, touch=None, reviews=()):
     verdicts = list(reviews) or [APPROVED]
 
     async def run(prompt, options, *, trace_path, timeout_s, schema):
+        if schema is VerifyResult:  # feature verification, once the units are integrated
+            if calls is not None:
+                calls.append((prompt, options, "verifier"))
+            return AgentResult(VerifyResult(verdict="approved", summary="ok"), cost_usd=0.1,
+                               session_id="verifier-sess", num_turns=1)
         role = "reviewer" if schema is Review else "implementer"
         if calls is not None:
             calls.append((prompt, options, role))
@@ -184,7 +191,9 @@ def test_prompts_tie_tests_and_review_to_scenario_ids(tmp_path):
         assert "scenario id in the test name" in text
         assert "acceptance criteria ids (`SC-3`, `E1-AC1`)" in text
     review = prompts.review_prompt(tmp_path, f, node, block, Handoff(status="done"))
-    assert "identifiable by the" in review and "high finding" in review
+    assert "workflow:workflow-verify" in review and "mode `unit`" in review
+    skill = (Path(prompts.__file__).resolve().parents[3] / "skills" / "workflow-verify" / "SKILL.md").read_text()
+    assert "identifiable by the" in skill and "**high** finding" in skill
     plan_prompt = prompts.stage_prompt("plan", tmp_path)
     assert "\"Breakdown\" table" in plan_prompt and "not planned: <reason>" in plan_prompt
     spec = prompts.stage_prompt("spec", tmp_path)
@@ -390,7 +399,7 @@ def test_done_with_unmet_criteria_becomes_blocked(project):
 
 def test_no_worktree_policy_runs_in_repo(project):
     repo, folder = project
-    assert main(["init", str(folder), "--force", "--no-worktree"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--force", "--no-worktree"]) == 0
     calls: list = []
     node = engine.run_unit(folder, "E1", run=_agent(Handoff(status="done"), calls))
     assert Path(calls[0][1].cwd) == repo.resolve() and node.worktree is None
@@ -398,7 +407,7 @@ def test_no_worktree_policy_runs_in_repo(project):
 
 def test_cli_errors_and_status(project, capsys):
     _, folder = project
-    assert main(["init", str(folder)]) == 2  # already exists
+    assert main(["init", "--no-verify", str(folder)]) == 2  # already exists
     assert main(["run-unit", str(folder), "S1"]) == 2
     assert main(["status", str(folder / "missing")]) == 2
     assert main(["status", str(folder)]) == 0
@@ -650,12 +659,12 @@ def test_detect_test_command(tmp_path):
 
 def test_init_sets_test_commands(project, capsys):
     _, folder = project
-    assert main(["init", str(folder), "--force"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--force"]) == 0
     assert state.load(folder).policy.test_commands == {"python": "python -m pytest"}
     assert "python: `python -m pytest`" in capsys.readouterr().out
-    assert main(["init", str(folder), "--force", "--test-command", "make test"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--force", "--test-command", "make test"]) == 0
     assert state.load(folder).policy.test_commands == {"*": "make test"}
-    assert main(["init", str(folder), "--force", "--no-tests"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--force", "--no-tests"]) == 0
     assert state.load(folder).policy.test_commands == {}
     assert "off (no command configured)" in capsys.readouterr().out
 
@@ -843,7 +852,7 @@ def _pipeline_agent(script: dict, unit=None, calls: list | None = None):
 
 def test_init_picks_the_stages_from_what_the_folder_has(prd_project, capsys):
     _, folder = prd_project
-    assert main(["init", str(folder), "--no-tests"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests"]) == 0
     f = state.load(folder)
     assert [(s.name, s.status.value, s.provided) for s in f.stages] == [
         ("readiness", "pending", False), ("spec", "pending", False), ("plan", "pending", False)]
@@ -851,19 +860,19 @@ def test_init_picks_the_stages_from_what_the_folder_has(prd_project, capsys):
     assert "Stages: readiness" in capsys.readouterr().out
     assert main(["next", str(folder)]) == 1 and "stage: readiness (pending)" in capsys.readouterr().out
     (folder / "spec.md").write_text("# Spec")  # no scenarios: not a spec to plan from
-    assert main(["init", str(folder), "--no-tests", "--force"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests", "--force"]) == 0
     assert [(s.name, s.provided) for s in state.load(folder).stages] == [
         ("readiness", False), ("spec", False), ("plan", False)]
     (folder / "spec.md").write_text(SPEC)
-    assert main(["init", str(folder), "--no-tests", "--force"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests", "--force"]) == 0
     assert [(s.name, s.provided) for s in state.load(folder).stages] == [
         ("readiness", True), ("spec", True), ("plan", False)]
     (folder / "plan.md").write_text(PLAN)
-    assert main(["init", str(folder), "--no-tests", "--force"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests", "--force"]) == 0
     assert state.load(folder).stages == [] and len(state.load(folder).nodes) == 3
     for name in ("spec.md", "prd.md", "plan.md", "factory.json"):
         (folder / name).unlink()
-    assert main(["init", str(folder)]) == 2
+    assert main(["init", "--no-verify", str(folder)]) == 2
 
 
 def test_legacy_product_spec_starts_at_readiness(tmp_path):
@@ -884,7 +893,7 @@ def test_legacy_product_spec_starts_at_readiness(tmp_path):
 
 def test_prd_is_an_alias_of_the_spec_stage(prd_project):
     _, folder = prd_project
-    assert main(["init", str(folder), "--no-tests"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests"]) == 0
     agent = _pipeline_agent(_stages(folder))
     assert pipeline.advance(folder, run=agent).code == pipeline.GATE
     pipeline.approve(folder, "prd")  # name of the gate before workflow 2.0
@@ -893,7 +902,7 @@ def test_prd_is_an_alias_of_the_spec_stage(prd_project):
 
 def test_full_autonomy_goes_from_prd_to_integrated_branch(prd_project):
     repo, folder = prd_project
-    assert main(["init", str(folder), "--autonomy", "full", "--test-command", "test -f e1.txt"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--autonomy", "full", "--test-command", "test -f e1.txt"]) == 0
     calls: list = []
     out = pipeline.advance(folder, run=_pipeline_agent(_stages(folder), calls=calls))
     assert out.code == pipeline.COMPLETE and "no `origin` remote" in out.reason
@@ -916,7 +925,7 @@ def test_gates_stop_the_run_until_approved_and_pr_is_opened(prd_project, tmp_pat
     bare = tmp_path / "origin.git"
     _git(tmp_path, "init", "-q", "--bare", str(bare))
     _git(repo, "remote", "add", "origin", str(bare))
-    assert main(["init", str(folder), "--no-tests"]) == 0  # default autonomy: gated
+    assert main(["init", "--no-verify", str(folder), "--no-tests"]) == 0  # default autonomy: gated
     calls: list = []
     agent = _pipeline_agent(_stages(folder), calls=calls)
     opened: list = []
@@ -959,7 +968,7 @@ def test_pr_failure_is_reported_and_retried(prd_project, tmp_path):
     bare = tmp_path / "origin.git"
     _git(tmp_path, "init", "-q", "--bare", str(bare))
     _git(repo, "remote", "add", "origin", str(bare))
-    assert main(["init", str(folder), "--no-tests", "--autonomy", "full"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests", "--autonomy", "full"]) == 0
     agent = _pipeline_agent(_stages(folder))
 
     def broken(*args):
@@ -976,7 +985,7 @@ def test_pr_failure_is_reported_and_retried(prd_project, tmp_path):
 def test_no_pr_policy_ends_at_the_integration_branch(prd_project, tmp_path):
     repo, folder = prd_project
     _git(repo, "remote", "add", "origin", str(tmp_path / "nowhere.git"))
-    assert main(["init", str(folder), "--no-tests", "--autonomy", "full", "--no-pr"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests", "--autonomy", "full", "--no-pr"]) == 0
     out = pipeline.advance(folder, run=_pipeline_agent(_stages(folder)),
                            gh=lambda *a: pytest.fail("gh must not be called"))
     assert out.code == pipeline.COMPLETE and "PR turned off" in out.reason
@@ -984,7 +993,7 @@ def test_no_pr_policy_ends_at_the_integration_branch(prd_project, tmp_path):
 
 def test_immature_prd_asks_and_resumes_with_the_answers(prd_project):
     _, folder = prd_project
-    assert main(["init", str(folder), "--no-tests", "--autonomy", "full"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests", "--autonomy", "full"]) == 0
     asks = Readiness(ready=False, missing=["scope"], questions=["Which formats?"])
     calls: list = []
     agent = _pipeline_agent(_stages(folder, readiness=[asks, READY]), calls=calls)
@@ -1001,7 +1010,7 @@ def test_immature_prd_asks_and_resumes_with_the_answers(prd_project):
 
 def test_user_can_vouch_for_the_prd(prd_project):
     _, folder = prd_project
-    assert main(["init", str(folder), "--no-tests"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests"]) == 0
     assert main(["approve", str(folder), "readiness"]) == 0
     st = state.load(folder).stage("readiness")
     assert st.status is NodeStatus.DONE and st.provided
@@ -1010,7 +1019,7 @@ def test_user_can_vouch_for_the_prd(prd_project):
 
 def test_unparsable_plan_is_retried_with_the_error_then_gives_up(prd_project):
     _, folder = prd_project
-    assert main(["init", str(folder), "--no-tests", "--autonomy", "full"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests", "--autonomy", "full"]) == 0
     calls: list = []
     bad = _writes(folder, "plan.md", "# Plan\nno units here\n")
     agent = _pipeline_agent(_stages(folder, plan=[bad, _writes(folder, "plan.md", STAGE_PLAN)]), calls=calls)
@@ -1019,7 +1028,7 @@ def test_unparsable_plan_is_retried_with_the_error_then_gives_up(prd_project):
     assert len(plans) == 2 and "not in the expected format" in plans[1][1]
     (folder / "plan.md").unlink()
     (folder / "spec.md").unlink()
-    assert main(["init", str(folder), "--no-tests", "--autonomy", "full", "--force"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests", "--autonomy", "full", "--force"]) == 0
     out = pipeline.advance(folder, run=_pipeline_agent(_stages(folder, plan=[bad])))
     assert out.code == pipeline.ATTENTION and "has no attempts left" in out.reason
     assert state.load(folder).stage("plan").attempts == 2
@@ -1029,7 +1038,7 @@ def test_unparsable_plan_is_retried_with_the_error_then_gives_up(prd_project):
 
 def test_stage_missing_document_fails_and_outside_changes_are_flagged(prd_project):
     repo, folder = prd_project
-    assert main(["init", str(folder), "--no-tests", "--autonomy", "full"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests", "--autonomy", "full"]) == 0
     forgot = Handoff(status="done")  # says done without writing spec.md
     sneaky = _writes(folder, "spec.md", SPEC, extra=repo / "hack.py")
     agent = _pipeline_agent(_stages(folder, spec=[forgot, sneaky]))
@@ -1043,12 +1052,12 @@ def test_run_retries_blocked_units_and_stops_on_questions(project):
     flaky = _agent([Handoff(status="blocked", notes="flaky"), Handoff(status="done")])
     out = pipeline.advance(folder, run=flaky)
     assert out.code == pipeline.COMPLETE and state.load(folder).node("E1").attempts == 2
-    assert main(["init", str(folder), "--no-tests", "--force"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests", "--force"]) == 0
     out = pipeline.advance(folder, run=_agent(Handoff(status="needs_human", questions=["?"])))
     assert out.code == pipeline.ATTENTION
     assert "E1 (needs_human)" in out.reason and "waiting: S1, S2" in out.reason
     assert state.load(folder).integration.status is NodeStatus.PENDING
-    assert main(["init", str(folder), "--no-tests", "--force"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests", "--force"]) == 0
     out = pipeline.advance(folder, run=_agent(Handoff(status="blocked", notes="never")))
     assert out.code == pipeline.ATTENTION and "E1 (blocked)" in out.reason
     assert state.load(folder).node("E1").attempts == 2  # honours max_attempts
@@ -1056,7 +1065,7 @@ def test_run_retries_blocked_units_and_stops_on_questions(project):
 
 def _parallel_project(folder: Path, *extra: str) -> None:
     (folder / "plan.md").write_text(FLAT_PLAN)
-    assert main(["init", str(folder), "--no-tests", "--force", *extra]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests", "--force", *extra]) == 0
 
 
 def test_independent_units_run_at_the_same_time(project):
@@ -1082,7 +1091,7 @@ def test_independent_units_run_at_the_same_time(project):
 
 def test_supervised_stops_after_each_unit(project):
     _, folder = project
-    assert main(["init", str(folder), "--no-tests", "--force", "--autonomy", "supervised"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests", "--force", "--autonomy", "supervised"]) == 0
     agent = _agent(Handoff(status="done"))
     done = lambda: [n.id for n in state.load(folder).nodes if n.status is NodeStatus.DONE]  # noqa: E731
     out = pipeline.advance(folder, run=agent)
@@ -1146,19 +1155,19 @@ def test_model_per_role_defaults_and_overrides(project, tmp_path, capsys):
     assert build_options(role="reviewer", cwd=tmp_path, policy=custom).model == "haiku"
     assert build_options(role="implementer", cwd=tmp_path, policy=custom).model is None
     assert build_options(role="analyst", cwd=tmp_path, policy=custom).model == "sonnet"
-    assert main(["init", str(folder), "--force", "--no-tests", "--model", "all=haiku",
+    assert main(["init", "--no-verify", str(folder), "--force", "--no-tests", "--model", "all=haiku",
                  "--model", "planner=opus"]) == 0
     assert state.load(folder).policy.models == {
         "analyst": "haiku", "planner": "opus", "implementer": "haiku", "reviewer": "haiku"}
     assert "Models: analyst haiku, planner opus, implementer haiku, reviewer haiku" in capsys.readouterr().out
-    assert main(["init", str(folder), "--force", "--model", "tester=haiku"]) == 2
-    assert main(["init", str(folder), "--force", "--model", "reviewer"]) == 2
+    assert main(["init", "--no-verify", str(folder), "--force", "--model", "tester=haiku"]) == 2
+    assert main(["init", "--no-verify", str(folder), "--force", "--model", "reviewer"]) == 2
 
 
 def test_gate_presets_and_legacy_alias():
-    assert Policy().active_gates() == {"readiness", "spec", "plan", "pr"}
+    assert Policy().active_gates() == {"readiness", "spec", "plan", "verify", "pr"}
     assert Policy(autonomy="full").active_gates() == set()
-    assert Policy(autonomy="supervised").active_gates() == {"readiness", "spec", "plan", "unit", "pr"}
+    assert Policy(autonomy="supervised").active_gates() == {"readiness", "spec", "plan", "unit", "verify", "pr"}
     assert Policy(autonomy="full", gates=["prd", "plan", "merge"]).active_gates() == {"spec", "plan", "pr"}
     assert Factory.model_validate({"feature": "old", "policy": {"gates": ["prd", "plan", "merge"]},
                                   "nodes": []}).stages == []
@@ -1276,7 +1285,7 @@ def test_every_stack_has_a_profile_and_its_references_exist():
 
 def test_internal_implementer_prompt_carries_the_stack_profile(project):
     _, folder = project
-    assert main(["init", str(folder), "--force", "--implementer", "internal",
+    assert main(["init", "--no-verify", str(folder), "--force", "--implementer", "internal",
                  "--test-command", "true"]) == 0
     calls: list = []
     node = engine.run_unit(folder, "E1", run=_agent(Handoff(status="done"), calls))
@@ -1399,7 +1408,7 @@ def test_run_stops_on_the_rate_limit_and_resumes(project, monkeypatch, capsys):
 
 def test_rate_limit_in_a_stage_keeps_its_attempts(prd_project):
     _, spec_folder = prd_project
-    assert main(["init", str(spec_folder), "--no-tests", "--autonomy", "full"]) == 0
+    assert main(["init", "--no-verify", str(spec_folder), "--no-tests", "--autonomy", "full"]) == 0
     out = pipeline.advance(spec_folder, run=_pipeline_agent(_stages(spec_folder, readiness=[LIMIT])))
     assert out.code == pipeline.RATE_LIMIT
     st = state.load(spec_folder).stage("readiness")
@@ -1412,7 +1421,7 @@ def test_rate_limit_in_a_stage_keeps_its_attempts(prd_project):
 
 def _integrated(prd_project, extra_init: tuple[str, ...] = ()) -> tuple[Path, Path, Factory]:
     repo, folder = prd_project
-    assert main(["init", str(folder), "--autonomy", "full", "--test-command", "test -f e1.txt",
+    assert main(["init", "--no-verify", str(folder), "--autonomy", "full", "--test-command", "test -f e1.txt",
                  *extra_init]) == 0
     art = folder / "artifacts" / "python" / "s1-export-orders"
     art.mkdir(parents=True, exist_ok=True)
@@ -1472,7 +1481,7 @@ def test_ignored_specs_are_not_forced_into_the_branch(prd_project):
 
 def test_commit_docs_policy_turns_it_off(prd_project):
     repo, folder = prd_project
-    assert main(["init", str(folder), "--autonomy", "full", "--test-command", "test -f e1.txt"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--autonomy", "full", "--test-command", "test -f e1.txt"]) == 0
     with state.transaction(folder) as f:
         f.policy.commit_docs = False
     pipeline.advance(folder, run=_pipeline_agent(_stages(folder)))
@@ -1510,7 +1519,7 @@ def _tree(repo: Path, ref: str) -> set[str]:
 
 def test_init_on_the_default_branch_creates_the_feature_branch_and_commits_the_docs(prd_project, capsys):
     repo, folder = prd_project
-    assert main(["init", str(folder), "--no-tests"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests"]) == 0
     assert "created branch `feature/2026-01-01-export`" in capsys.readouterr().out
     f = state.load(folder)
     assert (f.base_branch, f.feature_branch) == ("main", FEATURE)
@@ -1526,7 +1535,7 @@ def test_init_on_the_default_branch_creates_the_feature_branch_and_commits_the_d
 def test_init_on_another_branch_uses_it_as_the_feature_branch(prd_project):
     repo, folder = prd_project
     _git(repo, "switch", "-q", "-c", "my-work")
-    assert main(["init", str(folder), "--no-tests"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests"]) == 0
     f = state.load(folder)
     assert (f.base_branch, f.feature_branch) == ("main", "my-work")
     assert worktree.current_branch(repo) == "my-work" and not worktree.branch_exists(repo, FEATURE)
@@ -1536,7 +1545,7 @@ def test_init_on_another_branch_uses_it_as_the_feature_branch(prd_project):
 def test_init_base_option_and_remote_default(prd_project, tmp_path):
     repo, folder = prd_project
     _git(repo, "switch", "-q", "-c", "develop")
-    assert main(["init", str(folder), "--no-tests", "--base", "develop"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests", "--base", "develop"]) == 0
     assert state.load(folder).base_branch == "develop" and worktree.current_branch(repo) == FEATURE
     bare = tmp_path / "origin.git"
     _git(tmp_path, "init", "-q", "--bare", "-b", "trunk", str(bare))
@@ -1548,24 +1557,24 @@ def test_init_base_option_and_remote_default(prd_project, tmp_path):
 def test_init_refuses_an_existing_feature_branch_and_a_detached_head(prd_project):
     repo, folder = prd_project
     _git(repo, "branch", FEATURE)
-    assert main(["init", str(folder), "--no-tests"]) == 2
+    assert main(["init", "--no-verify", str(folder), "--no-tests"]) == 2
     assert worktree.current_branch(repo) == "main" and not (folder / state.STATE_FILE).exists()
     _git(repo, "branch", "-D", FEATURE)
     _git(repo, "switch", "-q", "--detach")
-    assert main(["init", str(folder), "--no-tests"]) == 2
+    assert main(["init", "--no-verify", str(folder), "--no-tests"]) == 2
 
 
 def test_init_warns_about_changes_carried_to_the_feature_branch(prd_project, capsys):
     repo, folder = prd_project
     (repo / "pyproject.toml").write_text("[project]\nname='changed'\n")
-    assert main(["init", str(folder), "--no-tests"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests"]) == 0
     assert "pyproject.toml" in capsys.readouterr().err
     assert "pyproject.toml" not in _git(repo, "show", "--name-only", "--format=", FEATURE)  # not committed
 
 
 def test_no_worktree_mode_creates_no_branch(prd_project):
     repo, folder = prd_project
-    assert main(["init", str(folder), "--no-tests", "--no-worktree"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests", "--no-worktree"]) == 0
     f = state.load(folder)
     assert f.feature_branch is None and worktree.current_branch(repo) == "main"
     assert not worktree.branch_exists(repo, FEATURE) and not (folder / ".gitignore").exists()
@@ -1573,7 +1582,7 @@ def test_no_worktree_mode_creates_no_branch(prd_project):
 
 def test_stages_commit_their_documents_and_units_start_with_them(prd_project):
     repo, folder = prd_project
-    assert main(["init", str(folder), "--autonomy", "full", "--test-command", "test -f e1.txt"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--autonomy", "full", "--test-command", "test -f e1.txt"]) == 0
     seen: list[set[str]] = []
 
     async def unit(prompt, options, *, trace_path, timeout_s, schema):
@@ -1594,7 +1603,7 @@ def test_stages_commit_their_documents_and_units_start_with_them(prd_project):
 
 def test_run_stops_when_the_checkout_left_the_feature_branch(prd_project):
     repo, folder = prd_project
-    assert main(["init", str(folder), "--no-tests", "--autonomy", "full"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests", "--autonomy", "full"]) == 0
     _git(repo, "switch", "-q", "main")
     calls: list = []
     out = pipeline.advance(folder, run=_pipeline_agent(_stages(folder), calls=calls))
@@ -1605,7 +1614,7 @@ def test_run_stops_when_the_checkout_left_the_feature_branch(prd_project):
 def test_merging_the_pull_request_into_main_does_not_collide(prd_project):
     """The original bug: untracked copies of the documents on main blocked `git pull`."""
     repo, folder = prd_project
-    assert main(["init", str(folder), "--autonomy", "full", "--test-command", "test -f e1.txt"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--autonomy", "full", "--test-command", "test -f e1.txt"]) == 0
     out = pipeline.advance(folder, run=_pipeline_agent(_stages(folder)))
     assert out.code == pipeline.COMPLETE, out.reason
     integ = state.load(folder).integration.branch
@@ -1619,7 +1628,7 @@ def test_merging_the_pull_request_into_main_does_not_collide(prd_project):
 
 def test_run_state_is_excluded_locally_on_every_branch(prd_project):
     repo, folder = prd_project
-    assert main(["init", str(folder), "--no-tests"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests"]) == 0
     exclude = repo / ".git" / "info" / "exclude"
     text = exclude.read_text()
     assert f"/{REL}/factory.json" in text and f"/{REL}/implementation-status.md" in text
@@ -1637,7 +1646,7 @@ def test_run_state_is_excluded_locally_on_every_branch(prd_project):
 
 def test_the_status_report_goes_only_with_the_integration(prd_project):
     repo, folder = prd_project
-    assert main(["init", str(folder), "--autonomy", "full", "--test-command", "test -f e1.txt"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--autonomy", "full", "--test-command", "test -f e1.txt"]) == 0
     assert pipeline.advance(folder, run=_pipeline_agent(_stages(folder))).code == pipeline.COMPLETE
     f = state.load(folder)
     assert f"{REL}/implementation-status.md" not in _tree(repo, FEATURE)
@@ -1945,7 +1954,7 @@ def test_plan_check_assigns_each_scenario_to_one_unit(tmp_path):
 def test_spec_and_plan_stages_are_retried_until_they_cover_the_documents(prd_project):
     _, folder = prd_project
     (folder / "prd.md").write_text("# PRD\n### J-1: Export\n- **VC-1:** csv ← J-1\n- **VC-2:** zip ← J-1\n")
-    assert main(["init", str(folder), "--no-tests", "--autonomy", "full"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests", "--autonomy", "full"]) == 0
     calls: list = []
     full = SPEC + "\n| VC-2 | not covered: next release |\n"
     gap = _writes(folder, "plan.md", STAGE_PLAN.replace("- [ ] **SC-3** `[e2e]` — list", "- [ ] list"))
@@ -1962,7 +1971,7 @@ def test_spec_and_plan_stages_are_retried_until_they_cover_the_documents(prd_pro
 def test_a_prd_written_by_the_agent_waits_for_approval(prd_project):
     _, folder = prd_project
     (folder / "prd.md").rename(folder / "source.md")
-    assert main(["init", str(folder), "--no-tests"]) == 0  # gated
+    assert main(["init", "--no-verify", str(folder), "--no-tests"]) == 0  # gated
 
     def drafts():
         (folder / "prd.md").write_text("# PRD\n")
@@ -1980,7 +1989,7 @@ def test_a_prd_written_by_the_agent_waits_for_approval(prd_project):
 
 def test_a_prd_given_by_the_user_needs_no_approval(prd_project):
     _, folder = prd_project
-    assert main(["init", str(folder), "--no-tests"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests"]) == 0
     out = pipeline.advance(folder, run=_pipeline_agent(_stages(folder)))
     assert "gate spec" in out.reason and not state.load(folder).stage("readiness").drafted
 
@@ -2094,7 +2103,7 @@ def test_init_warns_when_a_given_plan_misses_spec_scenarios(prd_project, capsys)
     _, folder = prd_project
     (folder / "spec.md").write_text(SPEC)
     (folder / "plan.md").write_text(PLAN)  # criteria with no scenario ids
-    assert main(["init", str(folder), "--no-tests"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests"]) == 0
     err = capsys.readouterr().err
     assert "warning: coverage: plan: spec scenarios in no unit's acceptance criteria: SC-1, SC-2, SC-3" in err
 
@@ -2130,7 +2139,7 @@ def test_a_unit_without_tests_naming_its_scenarios_is_sent_back(project):
 def test_approve_readiness_needs_a_prd(prd_project):
     _, folder = prd_project
     (folder / "prd.md").rename(folder / "source.md")
-    assert main(["init", str(folder), "--no-tests"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests"]) == 0
     with pytest.raises(engine.UnitError, match="no prd.md to vouch for"):
         pipeline.approve(folder, "readiness")
     (folder / "prd.md").write_text("# PRD\n")
@@ -2141,7 +2150,7 @@ def test_approve_readiness_needs_a_prd(prd_project):
 def test_reset_readiness_forgets_that_the_agent_drafted_the_prd(prd_project):
     _, folder = prd_project
     (folder / "prd.md").rename(folder / "source.md")
-    assert main(["init", str(folder), "--no-tests"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests"]) == 0
 
     def drafts():
         (folder / "prd.md").write_text("# PRD\n")
@@ -2158,7 +2167,7 @@ def test_reset_readiness_forgets_that_the_agent_drafted_the_prd(prd_project):
 
 def _in_place(project) -> tuple[Path, Path]:
     repo, folder = project
-    assert main(["init", str(folder), "--force", "--in-place", "--no-tests"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--force", "--in-place", "--no-tests"]) == 0
     return repo, folder
 
 
@@ -2171,12 +2180,12 @@ def test_in_place_init_keeps_the_feature_branch_and_turns_worktrees_off(project)
 
 def test_in_place_init_rejects_no_worktree_and_a_repo_without_commits(project, tmp_path):
     _, folder = project
-    assert main(["init", str(folder), "--force", "--in-place", "--no-worktree"]) == 2
+    assert main(["init", "--no-verify", str(folder), "--force", "--in-place", "--no-worktree"]) == 2
     bare = tmp_path / "bare" / ".specs" / "features" / "x"
     bare.mkdir(parents=True)
     (bare / "plan.md").write_text(PLAN)
     _git(tmp_path / "bare", "init", "-q")
-    assert main(["init", str(bare), "--in-place", "--no-tests"]) == 2
+    assert main(["init", "--no-verify", str(bare), "--in-place", "--no-tests"]) == 2
 
 
 def test_in_place_runs_every_unit_in_the_checkout_and_commits_each_on_the_feature_branch(project):
@@ -2316,3 +2325,118 @@ def test_acceptance_rule_comes_from_quality_md(monkeypatch):
     assert "single source" not in rule  # the intro paragraph is not part of the rule
     monkeypatch.setattr(stacks, "plugins_root", lambda: None)
     assert "quality.md" in prompts.acceptance_tests()  # fallback: a pointer to the file
+
+
+# --- verify: the integrated feature against the PRD and the spec -------------
+
+def _verifying_agent(calls: list, result: VerifyResult | None = None, error: BaseException | None = None):
+    """Units are done and approved; the verifier answers `result` (or raises `error`)."""
+    base = _agent(Handoff(status="done"), touch=["e1.txt", "s1.txt", "s2.txt"])
+
+    async def run(prompt, options, *, trace_path, timeout_s, schema):
+        if schema is VerifyResult:
+            calls.append((prompt, options, "verifier"))
+            if error:
+                raise error
+            return AgentResult(result or VerifyResult(verdict="approved", summary="ok"),
+                               cost_usd=0.3, session_id="v", num_turns=1)
+        return await base(prompt, options, trace_path=trace_path, timeout_s=timeout_s, schema=schema)
+    return run
+
+
+def _enable_verify(folder: Path, **policy) -> None:
+    with state.transaction(folder) as f:
+        f.policy.verify = True
+        for k, v in policy.items():
+            setattr(f.policy, k, v)
+
+
+def test_verify_runs_after_the_integration_and_waits_for_the_decision(project):
+    repo, folder = project
+    _enable_verify(folder)
+    calls: list = []
+    result = VerifyResult(
+        verdict="changes_requested", assessment="requires_changes", summary="VC-2 not proven",
+        findings=[Finding(severity="high", file="a.py", line=3, description="VC-2 has no scenario")],
+        pending_for_person=["SC-9 [manual]"])
+    agent = _verifying_agent(calls, result)
+    out = pipeline.advance(folder, run=agent)
+    assert out.code == pipeline.GATE and "gate verify" in out.reason
+    assert "1 high" in out.reason and "1 pending for a person" in out.reason
+    f = state.load(folder)
+    assert f.verification.status is NodeStatus.DONE and f.verification.result.findings
+    assert re.search(r"(?m)^status: verifying$", (folder / "plan.md").read_text())
+    report = Path(f.verification.report).read_text()
+    assert "Requires changes" in report and "VC-2 has no scenario" in report and "SC-9" in report
+    # the verifier read-only, in a clean session, on the integration worktree, from the feature branch
+    prompt, options, _ = calls[0]
+    assert "workflow:workflow-verify" in prompt and "mode `feature`" in prompt
+    assert f"git diff {f.feature_branch}...{worktree.head(Path(f.integration.worktree))}" in prompt
+    assert Path(options.cwd) == Path(f.integration.worktree)
+    assert "Verification:" in state.render_status(f) and "[high] a.py:3" in state.render_status(f)
+    # nothing runs again until the user decides
+    assert pipeline.advance(folder, run=agent).code == pipeline.GATE and len(calls) == 1
+    pipeline.approve(folder, "verify")
+    assert pipeline.advance(folder, run=agent).code == pipeline.COMPLETE and len(calls) == 1
+
+
+def test_verify_without_the_gate_still_records_and_completes(project):
+    repo, folder = project
+    _enable_verify(folder, autonomy="full")
+    calls: list = []
+    assert pipeline.advance(folder, run=_verifying_agent(calls)).code == pipeline.COMPLETE
+    f = state.load(folder)
+    assert len(calls) == 1 and f.verification.status is NodeStatus.DONE
+    assert re.search(r"(?m)^status: verifying$", (folder / "plan.md").read_text())
+
+
+def test_verify_is_repeated_when_the_integration_changes(project):
+    repo, folder = project
+    _enable_verify(folder, autonomy="full")
+    calls: list = []
+    agent = _verifying_agent(calls)
+    pipeline.advance(folder, run=agent)
+    path = Path(state.load(folder).integration.worktree)
+    (path / "fix.txt").write_text("x")
+    _git(path, "add", "fix.txt")
+    _git(path, "commit", "-q", "-m", "fix after the verification")
+    pipeline.advance(folder, run=agent)
+    assert len(calls) == 2
+
+
+def test_verify_can_be_turned_off(project):
+    repo, folder = project
+    calls: list = []
+    pipeline.advance(folder, run=_verifying_agent(calls))
+    assert not calls and state.load(folder).verification.status is NodeStatus.PENDING
+
+
+def test_verify_failure_is_retried_and_reset(project):
+    repo, folder = project
+    _enable_verify(folder, autonomy="full", max_attempts=1)
+    calls: list = []
+    agent = _verifying_agent(calls, error=AgentError("boom"))
+    out = pipeline.advance(folder, run=agent)
+    assert out.code == pipeline.ATTENTION and "boom" in out.reason
+    assert state.load(folder).verification.status is NodeStatus.FAILED
+    out = pipeline.advance(folder, run=agent)
+    assert out.code == pipeline.ATTENTION and "no attempts left" in out.reason and len(calls) == 1
+    pipeline.reset_verification(folder)
+    assert state.load(folder).verification.status is NodeStatus.PENDING
+    assert pipeline.advance(folder, run=_verifying_agent(calls)).code == pipeline.COMPLETE
+
+
+def test_verify_stops_on_the_usage_limit_without_counting_the_attempt(project):
+    repo, folder = project
+    _enable_verify(folder, autonomy="full")
+    limit = AgentError("limit", rate_limited=True, resets_at=None)
+    out = pipeline.advance(folder, run=_verifying_agent([], error=limit))
+    assert out.code == pipeline.RATE_LIMIT
+    v = state.load(folder).verification
+    assert v.status is NodeStatus.PENDING and v.attempts == 0
+
+
+def test_approving_verify_needs_a_finished_verification(project):
+    repo, folder = project
+    with pytest.raises(engine.UnitError, match="verification has not finished"):
+        pipeline.approve(folder, "verify")

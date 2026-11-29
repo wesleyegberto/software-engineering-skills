@@ -60,7 +60,8 @@ PROFILES = {
     "reviewer": Profile(tools=("Read", "Glob", "Grep", "Bash", "Skill"),
                         allowed_tools=("Read", "Glob", "Grep", "Skill", "Bash(git diff:*)",
                                        "Bash(git status:*)", "Bash(git log:*)",
-                                       "Bash(git show:*)")),
+                                       "Bash(git show:*)", "Bash(git ls-files:*)",
+                                       "Bash(ls:*)", "Bash(wc:*)")),
     # Stages before the plan: write documents in the feature folder, no free shell.
     "analyst": Profile(tools=("Read", "Glob", "Grep", "Edit", "Write", "Skill"),
                        allowed_tools=("Read", "Glob", "Grep", "Edit", "Write", "Skill"),

@@ -8,7 +8,7 @@ Used by `workflow-implement` in the small-plan shortcut (Step 0) and in Steps 3,
 - Acceptance scenarios
 - Reading a unit's quality result
 - Feature-level gates (Step 5)
-- Feature-level reviewer prompt
+- Feature-level verification
 - Acceptance matrix (in review.md)
 
 ## Testing rules
@@ -66,61 +66,26 @@ Run each gate yourself, on the whole tree, for every detected stack (fullstack: 
 
 Failed build, type-check, lint, tests or E2E suite are blockers. Audit findings are reported, never auto-upgraded.
 
-## Feature-level reviewer prompt
+## Feature-level verification
 
-Spawn once, after the tests and gates pass (or after the last fix round). Read-only: the reviewer reports, it does not edit.
+Spawn once, after the tests and gates pass (or after the last fix round). Read-only: the verifier reports, it does not edit. The checks (scenarios, PRD coverage, spec items, integration between units, architecture, scope, tests, security) and the output format (findings, acceptance matrix, assessment) live in the skill `workflow:workflow-verify`, mode `feature`; do not copy them here.
 
 ```
 Agent:
   subagent_type: programming-skills:code-reviewer
-  description: "Feature review: <Feature Name>"
+  description: "Feature verification: <Feature Name>"
   prompt: |
-    Review the whole <Feature Name> feature as one change, not story by story. Each unit was already
-    reviewed on its own; look for what only shows up across units.
+    Use the Skill tool to load `workflow:workflow-verify` and follow its mode `feature`.
 
-    ## Read first
-    - .specs/features/<date>-<feature-name>/prd.md (validation criteria VC-n, business rules BR-n)
-    - .specs/features/<date>-<feature-name>/spec.md (use cases, scenarios SC-n, contracts, NFRs, PRD coverage)
-    - .specs/features/<date>-<feature-name>/architecture.md (size L/XL only: modules, components, impacts)
-    - .specs/features/<date>-<feature-name>/plan.md (units, the scenarios and spec items each delivers, "Breakdown")
-    - .specs/features/<date>-<feature-name>/implementation-status.md (units, files per unit, and the
-      "Scenario tests" each unit reported: start from them)
-    - The diff of the feature: `git diff <base>...HEAD`, or `git status` + `git diff` when uncommitted.
-
-    ## Check
-    1. Acceptance scenarios: for every SC-n of spec.md (and every E<n>-AC<m> of plan.md), decide
-       Met / Partially met / Not met / Not verifiable, with the test that proves it (test name) or, for
-       [manual] and non-automated [e2e] scenarios, the code that delivers it (file:line). A [unit] or
-       [integration] scenario without a test is at most Partially met. A plan without spec.md has
-       its criteria inline in plan.md (`S<n>-AC<m>` or plain bullets): judge those the same way.
-    1b. PRD coverage: every VC-n and BR-n of prd.md is proven by at least one Met scenario (the
-       scenarios of spec.md link them with `← VC-n` / `← BR-n`). One left with no Met scenario is a
-       High finding, unless spec.md lists it under "Not Covered" (then list it in the assessment).
-    2. Spec items: every API-n, DATA-n, INT-n and NFR-n of spec.md is implemented as specified (the
-       "Breakdown" table of plan.md says which unit owns it). An item no unit delivered is a High
-       finding ("dropped requirement").
-    3. Integration between units: contracts between stories (API shapes, events, types, migrations
-       order) agree on both sides; no unit relies on something another unit changed incompatibly.
-    4. Duplication and inconsistency across units: same logic implemented twice, divergent naming or
-       error handling.
-    5. Architecture conformance: the decisions of architecture.md (L/XL) or of the spec's "Architectural
-       Decisions" (S/M) are respected; unapproved deviations flagged.
-    6. Scope: nothing implemented beyond the spec and the plan.
-    7. Tests: critical flows covered once at the right level; flag missing coverage of a core flow and
-       redundant or trivial tests (mock-heavy tests, getters, mappers).
-    8. Security and data safety across the whole change (authz on every new entry point, input
-       validation, secrets, migrations that cannot be rolled back).
-
-    ## Output
-    Findings with severity (Critical, High, Medium, Low), file:line, and a specific fix. Then the
-    acceptance matrix, in this format:
-
-    | Scenario | Unit | Level | Proves | Status | Evidence |
-    |----------|------|-------|--------|--------|----------|
-    | SC-1 | S1 | integration | VC-1 | ✅ Met / ⚠️ Partial / ❌ Not met / ❔ Not verifiable | <test name, or file:line for manual/e2e> |
-
-    (A plan without spec.md: one row per inline criterion, "Proves" empty.) End with an overall
-    assessment: Approved / Approved with minor fixes / Requires changes. Do not edit any file.
+    - Feature folder: .specs/features/<date>-<feature-name>/ (prd.md, spec.md, plan.md, architecture.md for L/XL)
+    - Diff to verify: `git diff <base>...HEAD` (the base branch the work started from), or `git status` +
+      `git diff` when uncommitted
+    - Also read implementation-status.md: the units, the files per unit and the "Scenario tests" each
+      unit reported (start from them, but check them in the code)
+    - Test suite: <result of Step 5, item 1>
+    - Output: write the findings, the acceptance matrix and the assessment to
+      .specs/features/<date>-<feature-name>/review.md, then summarize in at most five lines.
+    Do not edit any other file.
 ```
 
 Save the answer to `.specs/features/<date>-<feature-name>/review.md`.

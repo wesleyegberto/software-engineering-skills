@@ -152,6 +152,15 @@ PRD maturity checklist: problem, target users, goals and success metrics, soluti
 
 **Output:** `plan.md`
 
+### `/workflow-verify`
+
+**Goal:** independent, read-only check of a delivery against the PRD and the spec, in a clean context (a subagent or a headless review session). Not run by hand in the usual flow: the other skills call it.
+
+| Mode | Called by | Checks |
+|------|-----------|--------|
+| `unit` | the factory, after each unit | the unit's acceptance criteria, scope, tests that name their scenario, plus a code review with the stack's review skill |
+| `feature` | `/workflow-implement` (Step 5) and the factory (after the integration, plan `verifying`) | every scenario, validation criterion, business rule and contract of the PRD and the spec, the contracts between units, what no unit delivered; produces findings, an acceptance matrix and an assessment |
+
 ### `/workflow-implement`
 
 **Goal:** execute the approved plan with specialized agents per stack.

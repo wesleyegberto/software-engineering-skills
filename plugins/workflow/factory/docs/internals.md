@@ -164,7 +164,7 @@ The whole suite runs, so a failure that already existed before the unit also blo
 | | |
 |---|---|
 | **Input** | The unit's block and scenarios, the declared files, the implementer's scenario-to-test map, the uncommitted changes, the stack's review skill |
-| **Does** | A separate, read-only agent checks that each acceptance criterion is really implemented, then correctness, scope, tests, security and project patterns. |
+| **Does** | A separate, read-only agent in a clean session loads the skill `workflow:workflow-verify` (mode `unit`): each acceptance criterion is really implemented, scope, tests that name their scenario; then it loads the stack's review skill for the code review (bugs, security, patterns). |
 | **Output** | A verdict, a summary and findings (severity, file, line, description, suggestion); messages in `review-trace.jsonl` |
 
 Critical and high findings block the approval, even under an `approved` verdict. The implementer fixes them in its own session, the suite runs again, and the work is reviewed again, up to `max_review_rounds` times.
@@ -194,6 +194,18 @@ Before any unit starts, `run` also checks the integration branch (the suite runs
 Turn it off with `"incremental_integration": false`: then the integration runs once, after every unit, and units start from the feature branch.
 
 In place there is nothing to merge: the units are already in sequence on the feature branch. When every unit is done, the suite and the end-to-end suite run in the checkout (again only if something changed since the last green run), and the final documents are committed on the feature branch. A failure names the checkout: fix it there, commit, and run again. With `--no-worktree` the integration is skipped: no final suite, no end-to-end suite.
+
+### E2. Verification
+
+Runs once the integration is done and its suite is green, unless `verify` is off (`--no-verify`).
+
+| | |
+|---|---|
+| **Input** | The integration branch (in place: the feature branch), the feature documents (PRD, spec, plan, architecture) |
+| **Does** | Sets the plan to `verifying`, then a separate, read-only agent in a clean session loads the skill `workflow:workflow-verify` (mode `feature`) and checks the whole change, `git diff <feature branch>...<integration head>` (in place: from the base branch), against the PRD and the spec: every scenario, validation criterion, business rule and contract, the contracts between units and anything the units dropped. |
+| **Output** | A verdict, findings, an acceptance matrix and the scenarios left for a person; the report in `artifacts/_verify/verify.md` and messages in `artifacts/_verify/trace.jsonl` |
+
+Report only: the factory never fixes what the verification finds. With the `verify` gate (the default), `run` stops with the assessment; read the report, then fix it (reset a unit, or commit a fix in the integration worktree: the next `run` verifies the new integration commit again) or conclude with `wfactory approve <folder> verify`. Without the gate (`--autonomy full`) the run goes on to the pull request and the result stays in `wfactory status`. The plan stays `verifying` until whoever concludes the run sets it to `done`. `wfactory reset <folder> verify` discards the result and verifies again.
 
 ### F. Pull request
 

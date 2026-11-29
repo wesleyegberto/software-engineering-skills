@@ -275,22 +275,15 @@ Tests the implementer mapped to each acceptance criterion:
 {mapped}
 
 ## How
-Use the Skill tool to load `{skill}` and apply its criteria. You are read-only: do not edit files,
+Use the Skill tool to load `workflow:workflow-verify` and follow its mode `unit`: it holds the
+checks (acceptance criteria, scope, tests) and the code review step. For that code review step,
+load `{skill}` and apply its criteria to the same diff. You are read-only: do not edit files,
 do not run the tests, do not fix anything. This run is headless: do not ask questions.
 
-Check, in this order:
-1. Every acceptance criterion of the unit (by id, e.g. `SC-3`; its Given/When/Then are under
-   "Scenarios of this unit" above) is really implemented, not just claimed: the code produces the outcome of its Then/And steps for
-   the data of its Given. The spec items the unit "Delivers" (API-n, DATA-n, INT-n, NFR-n) match
-   spec.md.
-2. Correctness: bugs, unhandled edge cases, broken existing behavior.
-3. Scope: nothing outside this unit was implemented or changed.
-4. Tests: every `[unit]` and `[integration]` scenario has a test at that level, identifiable by the
-   scenario id, that asserts its Then/And steps through the public interface. Start from the
-   implementer's map below and check each entry against the code. A scenario with no
-   test, or a test that does not assert its outcome, is a high finding. `[e2e]` and `[manual]`
-   scenarios need no test here.
-5. Security and the project's existing patterns.
+Where the skill asks for inputs, they are above: the diff is `git diff HEAD` plus the untracked
+files (list them with `git status --porcelain -uall` and open them with the Read tool; do not use
+`cd`, `git -C`, `cat` or shell loops: only simple git commands and ls are allowed), the unit
+block and its scenarios, and the implementer's map of tests.
 {focus}
 ## Reference files
 {refs}
@@ -303,6 +296,39 @@ Check, in this order:
   description of the defect and of how it shows up, and a suggestion. Report only real defects you
   verified in the code; do not list style preferences or praise.
 - summary: two or three sentences.
+"""
+
+
+def verify_prompt(folder: Path, factory: Factory, base: str, head: str, suite: str) -> str:
+    """Feature verification: the integrated work against the PRD and the spec (read-only)."""
+    refs = "\n".join(_references(folder)) or "- (none)"
+    return f"""Verify the whole {factory.feature} feature against its PRD and spec, now that every unit is integrated.
+
+## What to verify
+The integrated work, as one change: `git diff {base}...{head}` (the commits of this feature only;
+the base is the branch the units started from). Use `git diff --stat` first and read the files
+through the Read tool. Each unit was already reviewed alone: look for what only shows up across
+units, and for what the PRD and the spec ask that no unit delivered.
+
+The orchestrator already ran the test suite on this integration and {suite}.
+
+## How
+Use the Skill tool to load `workflow:workflow-verify` and follow its mode `feature`. You are
+read-only: do not edit files, do not run the tests, do not fix anything. This run is headless: do
+not ask questions. Only simple git commands and ls are allowed in the shell (no `cd`, `git -C`,
+`cat` or loops); use Read, Glob and Grep for the rest.
+
+## Reference files
+{refs}
+
+## Output (your final answer)
+- verdict, findings and summary, as in the skill ("changes_requested" when there is a critical or
+  high finding, including a dropped requirement or a PRD criterion no scenario proves).
+- assessment: approved | approved_with_minor_fixes | requires_changes.
+- matrix: one row per scenario (`SC-n`, and `E<n>-AC<m>` of the plan), with unit, level, what it
+  proves, status (met | partial | not_met | not_verifiable) and the evidence.
+- pending_for_person: the scenarios that only a person can check (`[manual]`, `[e2e]` not run);
+  they never count as not_met.
 """
 
 

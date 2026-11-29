@@ -78,7 +78,8 @@ def runnable(factory: Factory) -> list[Node]:
 
 
 # Document to review at each stage gate.
-GATE_DOCS = {"readiness": "prd.md", "spec": "spec.md (and architecture.md, if any)", "plan": "plan.md"}
+GATE_DOCS = {"readiness": "prd.md", "spec": "spec.md (and architecture.md, if any)", "plan": "plan.md",
+             "verify": "artifacts/_verify/verify.md"}
 
 
 def pending_gate(factory: Factory) -> str | None:
@@ -175,6 +176,24 @@ def _integration_lines(factory: Factory) -> list[str]:
     return lines
 
 
+def _verification_lines(factory: Factory) -> list[str]:
+    v = factory.verification
+    if v.status is NodeStatus.PENDING:
+        return []
+    line = f"Verification: {_ICON[v.status]} {v.status.value}"
+    if v.result:
+        line += f" — {v.result.assessment.replace('_', ' ')}; report: {v.report}"
+    lines = [line]
+    if v.error:
+        lines.append(f"  error: {v.error}")
+    if v.result:
+        lines += [f"  [{f.severity}] {f.file}{':' + str(f.line) if f.line else ''} {f.description}"
+                  for f in v.result.findings if f.severity in ("critical", "high")]
+        lines += [f"  pending for a person: {p}" for p in v.result.pending_for_person]
+    lines += [f"  warning: {w}" for w in v.warnings]
+    return lines
+
+
 def render_status(factory: Factory, folder: Path | None = None) -> str:
     """Status table; with the feature folder, unmet scenarios also show their title."""
     from . import coverage  # coverage -> plan -> stacks: import late, state is imported everywhere
@@ -210,6 +229,7 @@ def render_status(factory: Factory, folder: Path | None = None) -> str:
     gates = sorted(factory.policy.active_gates())
     lines.append("Gates: " + (", ".join(gates) if gates else "none (full autonomy)"))
     lines += _integration_lines(factory)
+    lines += _verification_lines(factory)
     for n in factory.nodes:
         detail: list[str] = []
         if n.error:

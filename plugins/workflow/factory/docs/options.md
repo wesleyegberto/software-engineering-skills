@@ -20,7 +20,8 @@ A gate is a point where `run` stops and waits for a person.
 | `spec` | After the factory wrote `spec.md` (and `architecture.md`), before planning | `wfactory approve <folder> spec` |
 | `plan` | After the factory wrote `plan.md`, before any code | `wfactory approve <folder> plan` |
 | `unit` | After each unit (or each parallel batch) | Running `wfactory run` again |
-| `pr` | After integration, before anything leaves the machine | `wfactory approve <folder> pr` |
+| `verify` | After the integration, once the whole feature was verified against the PRD and the spec (report only; the plan is `verifying` meanwhile). Read the report, fix what it found or conclude | `wfactory approve <folder> verify` |
+| `pr` | After integration and verification, before anything leaves the machine | `wfactory approve <folder> pr` |
 
 The gates apply only to documents the factory wrote. A `prd.md`, `spec.md` or `plan.md` that was already in the folder at `init` is treated as approved.
 
@@ -29,8 +30,8 @@ The gates apply only to documents the factory wrote. A `prd.md`, `spec.md` or `p
 | Autonomy | Gates |
 |----------|-------|
 | `full` | none |
-| `gated` (default) | `readiness`, `spec`, `plan`, `pr` |
-| `supervised` | `readiness`, `spec`, `plan`, `unit`, `pr` |
+| `gated` (default) | `readiness`, `spec`, `plan`, `verify`, `pr` |
+| `supervised` | `readiness`, `spec`, `plan`, `unit`, `verify`, `pr` |
 
 For another combination, set `policy.gates` in `factory.json` (for example `["plan", "pr"]`); it overrides the preset.
 
@@ -73,6 +74,7 @@ The orchestrator runs the tests itself, after every unit and again on the integr
 
 - **Unit suite:** `init` detects one command per stack. `--test-command "<cmd>"` replaces it for every stack; `--no-tests` turns the step off (then only the handoff check and the review check a unit). Per stack: `policy.test_commands`, e.g. `{"python": "uv run pytest -q", "node": "npm test"}` (`"*"` applies to every stack).
 - **End-to-end suite:** `--e2e-command "<cmd>"` runs once, on the final integration, for the spec's `[e2e]` scenarios. Without it they stay manual checks, listed as a warning and in the pull request body.
+- **Nothing is discovered automatically.** The default test command is the unit suite only. Integration suites the runner skips by default (for example Maven `*IT` classes, which need `-Dtest='*IT'` or `verify`), smoke suites and end-to-end suites run only if their commands are in `--test-command`/`policy.test_commands` (every unit) or `--e2e-command` (final integration). The `/workflow-factory-run` skill inspects the project and proposes them at `init`; chain several commands with `&&` or a script. Changing them after units are done needs `init --force`, which discards progress.
 - **Fix rounds:** a failing suite goes back to the implementer up to `max_test_fix_rounds` times; each suite run has `test_timeout_s`.
 
 Detected test commands: `./mvnw test`, `mvn test`, `./gradlew test` or `gradle test` (Java); `npm test`, `pnpm test` or `yarn test` when `package.json` has a `test` script (Node.js, Next.js, React); `uv run pytest` or `python -m pytest` (Python).
@@ -170,6 +172,7 @@ The cost shown by `wfactory status` is the nominal API price reported by Claude 
 | `max_test_fix_rounds` | 2 | Fix rounds after a failing suite | — |
 | `test_timeout_s` | 900 | Time limit per suite run, in seconds | — |
 | `max_review_rounds` | 2 | Fix rounds after a review that requests changes; `0` turns the review off | — |
+| `verify` | `true` | Verify the integrated feature against the PRD and the spec (skill `workflow-verify`, mode `feature`), report only | `--no-verify` |
 
 ### Agent and limit fields
 

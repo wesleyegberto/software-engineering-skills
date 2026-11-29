@@ -38,8 +38,8 @@ INHERIT = "inherit"  # uses the user's Claude Code default model
 
 _PRESETS = {
     Autonomy.FULL: set(),
-    Autonomy.GATED: {"readiness", "spec", "plan", "pr"},
-    Autonomy.SUPERVISED: {"readiness", "spec", "plan", "unit", "pr"},
+    Autonomy.GATED: {"readiness", "spec", "plan", "verify", "pr"},
+    Autonomy.SUPERVISED: {"readiness", "spec", "plan", "unit", "verify", "pr"},
 }
 
 # Names from earlier versions -> current ones. Before workflow 2.0 the stage after
@@ -67,6 +67,9 @@ class Policy(BaseModel):
     # role -> model; overrides DEFAULT_MODELS. "inherit" uses the Claude Code default.
     models: dict[str, str] = Field(default_factory=dict)
     max_review_rounds: int = Field(2, ge=0)  # fix rounds after a review; 0 turns the review off
+    # verify the whole feature (PRD and spec) once the units are integrated, report only: the
+    # plan is `verifying` meanwhile and the `verify` gate waits for the decision to conclude
+    verify: bool = True
     # stack -> test command run by the orchestrator ("*" applies to all); empty turns it off
     test_commands: dict[str, str] = Field(default_factory=dict)
     # end-to-end suite, run once on the integration branch after the test commands (the spec's
@@ -90,7 +93,7 @@ class Policy(BaseModel):
     # worktree with uncommitted changes to tracked files is kept)
     delete_unit_branches: bool = True
     # Points where `wfactory run` stops and waits for approval: readiness (only when the stage
-    # wrote prd.md itself, from source.md or a legacy spec), spec, plan, unit, pr.
+    # wrote prd.md itself, from source.md or a legacy spec), spec, plan, unit, verify, pr.
     # An explicit `gates` wins; None derives from `autonomy`.
     autonomy: Autonomy = Autonomy.GATED
     gates: list[str] | None = None
@@ -157,6 +160,25 @@ class Review(BaseModel):
         if self.verdict == "changes_requested":
             return self.findings or [Finding(severity="high", description=self.summary or "changes requested")]
         return [f for f in self.findings if f.severity in ("critical", "high")]
+
+
+class MatrixRow(BaseModel):
+    """One scenario of the acceptance matrix of the feature verification."""
+
+    scenario: str
+    unit: str = ""
+    level: str = ""
+    proves: str = ""
+    status: Literal["met", "partial", "not_met", "not_verifiable"]
+    evidence: str = ""
+
+
+class VerifyResult(Review):
+    """Output contract of the feature verification (`workflow:workflow-verify`, mode feature)."""
+
+    assessment: Literal["approved", "approved_with_minor_fixes", "requires_changes"] = "approved"
+    matrix: list[MatrixRow] = Field(default_factory=list)
+    pending_for_person: list[str] = Field(default_factory=list)  # not verifiable by code
 
 
 class TestRun(BaseModel):
@@ -255,6 +277,21 @@ class Integration(BaseModel):
     warnings: list[str] = Field(default_factory=list)
 
 
+class Verification(BaseModel):
+    """Verification of the integrated feature against the PRD and the spec (report only)."""
+
+    status: NodeStatus = NodeStatus.PENDING
+    head: str | None = None  # integration commit that was verified
+    base: str | None = None  # what the diff was taken from
+    result: VerifyResult | None = None
+    report: str | None = None  # verify.md in the feature folder
+    attempts: int = 0
+    cost_usd: float = 0.0
+    error: str | None = None
+    trace: str | None = None
+    warnings: list[str] = Field(default_factory=list)
+
+
 class Factory(BaseModel):
     schema_version: int = SCHEMA_VERSION
     feature: str
@@ -266,6 +303,7 @@ class Factory(BaseModel):
     stages: list[Stage] = Field(default_factory=list)  # empty: the plan was provided
     nodes: list[Node] = Field(default_factory=list)
     integration: Integration = Field(default_factory=Integration)
+    verification: Verification = Field(default_factory=Verification)
     approvals: list[str] = Field(default_factory=list)  # approved gates
 
     @field_validator("approvals", mode="before")

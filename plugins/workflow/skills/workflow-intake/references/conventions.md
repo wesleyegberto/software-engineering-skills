@@ -109,7 +109,7 @@ Use `AskUserQuestion`; group **independent** questions in one call (up to 4). As
 |------|--------------------------|
 | `prd.md` | `draft` (explore-idea) → `approved` (specify, when the user starts specifying from it) |
 | `spec.md` | `draft` (specify) → `approved` (plan, when the user starts planning from it) |
-| `plan.md` | `draft` (plan) → `implementing` (implement, when the user starts it) → `done` (implement, at the final report) |
+| `plan.md` | `draft` (plan) → `implementing` (implement, when the user starts it) → `verifying` (factory, while the integrated feature is verified against the PRD and the spec, until the user concludes) → `done` (implement, or factory-run, at the final report) |
 
 Resuming an interrupted implementation is driven by `implementation-status.md` (factory: `factory.json`).
 

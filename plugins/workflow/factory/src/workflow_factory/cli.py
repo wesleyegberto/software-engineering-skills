@@ -126,6 +126,7 @@ def _init(a: argparse.Namespace) -> int:
     policy.autonomy = Autonomy(a.autonomy)
     policy.parallel = a.parallel
     policy.open_pr = not a.no_pr
+    policy.verify = not a.no_verify
     policy.implementer = a.implementer
     for item in a.model or []:
         role, sep, model = item.partition("=")
@@ -291,7 +292,7 @@ def main(argv: list[str] | None = None) -> int:
             sp.add_argument("target", help=target)
         return sp
 
-    unit_or_stage = "unit (E1, S1, ...) or stage (readiness, spec, plan)"
+    unit_or_stage = "unit (E1, S1, ...), stage (readiness, spec, plan) or verify"
     i = cmd("init", "create factory.json from plan.md, spec.md, prd.md or source.md")
     i.add_argument("--repo", type=Path, help="project root (default: git root of the folder)")
     i.add_argument("--force", action="store_true", help="recreate an existing factory.json")
@@ -308,6 +309,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="skill: follow the stack's *-feature-development skill; internal: follow the "
                         "stack profile kept by the factory (see `wfactory stacks`)")
     i.add_argument("--no-pr", action="store_true", help="do not push the branch or open a PR")
+    i.add_argument("--no-verify", action="store_true",
+                   help="do not verify the integrated feature against the PRD and the spec")
     i.add_argument("--no-worktree", action="store_true", help="run the units in the repository itself, "
                                                              "with no branches, no commits and no integration")
     i.add_argument("--in-place", action="store_true",
@@ -324,7 +327,7 @@ def main(argv: list[str] | None = None) -> int:
     cmd("status", "show the factory state")
     cmd("next", "list the units ready to run (dependencies done)")
     cmd("check", "check by id that spec.md covers prd.md and plan.md covers spec.md (exit 1 on gaps)")
-    cmd("approve", "approve a gate", target="gate: readiness, spec, plan, pr (readiness waiting for answers: vouch for the PRD)")
+    cmd("approve", "approve a gate", target="gate: readiness, spec, plan, verify, pr (readiness waiting for answers: vouch for the PRD)")
     cmd("run-unit", "run a single unit", target="unit (E1, S1, ...)")
     ans = cmd("answer", "answer a unit or stage in needs_human and resume it",
               target=unit_or_stage)
@@ -392,7 +395,9 @@ def main(argv: list[str] | None = None) -> int:
             if a.then_run:
                 return _report(a.folder, outcome)
         elif a.cmd == "reset":
-            if stage:
+            if a.target.lower() == "verify":
+                pipeline.reset_verification(a.folder)
+            elif stage:
                 pipeline.reset_stage(a.folder, a.target.lower())
             else:
                 engine.reset_unit(a.folder, a.target)
