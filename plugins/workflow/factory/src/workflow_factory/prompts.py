@@ -21,6 +21,7 @@ _REFS = (
 
 
 _CONVENTIONS = "workflow/skills/workflow-intake/references/conventions.md"
+_CONVENTIONS_REL = _CONVENTIONS
 _QUALITY = "workflow/skills/workflow-implement/references/quality.md"
 
 
@@ -53,6 +54,24 @@ def artifacts_dir(folder: Path, node: Node) -> Path:
 
 def _references(folder: Path) -> list[str]:
     return [f"- {label}: {folder / name}" for label, name in _REFS if (folder / name).exists()]
+
+
+def _verify_references(folder: Path) -> list[str]:
+    """What the feature verification reads: the PRD (its validation criteria and business rules
+    are what it checks coverage against) and the usual references."""
+    prd = folder / "prd.md"
+    return ([f"- PRD: {prd}"] if prd.exists() else []) + _references(folder)
+
+
+def _conventions_line() -> str:
+    """The conventions file of the workflow, by absolute path (a reviewer's working directory is
+    the project, where a Glob would not find the plugin); a pointer when it cannot be found."""
+    root = stacks.plugins_root()
+    path = root / _CONVENTIONS_REL if root else None
+    if path and path.exists():
+        return f"Conventions of the workflow (read first): {path}"
+    return ("Conventions of the workflow: find conventions.md with Glob "
+            "`**/workflow-intake/references/conventions.md` (go on without it if not found).")
 
 
 def unit_scenarios(folder: Path, block: str) -> str:
@@ -287,28 +306,26 @@ block and its scenarios, and the implementer's map of tests.
 {focus}
 ## Reference files
 {refs}
+- {_conventions_line()}
 
-## Review output (your final answer)
-- verdict "approved": no critical or high finding. Medium and low findings may be listed without
-  blocking the approval.
-- verdict "changes_requested": at least one critical or high finding.
-- findings: one per problem, with severity (critical | high | medium | low), file, line, a
-  description of the defect and of how it shows up, and a suggestion. Report only real defects you
-  verified in the code; do not list style preferences or praise.
-- summary: two or three sentences.
+## Output (your final answer)
+The skill's verdict and findings, in the answer schema; summary: two or three sentences.
 """
 
 
 def verify_prompt(folder: Path, factory: Factory, base: str, head: str, suite: str) -> str:
     """Feature verification: the integrated work against the PRD and the spec (read-only)."""
-    refs = "\n".join(_references(folder)) or "- (none)"
+    refs = "\n".join(_verify_references(folder)) or "- (none)"
+    skills = {STACKS[n.stack].review_skill for n in factory.nodes if n.stack in STACKS}
+    review = ", ".join(f"`{s}`" for s in sorted(skills)) or "`programming-skills:code-review-expert`"
     return f"""Verify the whole {factory.feature} feature against its PRD and spec, now that every unit is integrated.
 
 ## What to verify
 The integrated work, as one change: `git diff {base}...{head}` (the commits of this feature only;
 the base is the branch the units started from). Use `git diff --stat` first and read the files
 through the Read tool. Each unit was already reviewed alone: look for what only shows up across
-units, and for what the PRD and the spec ask that no unit delivered.
+units, and for what the PRD and the spec ask that no unit delivered. Do the skill's complete
+code review of the whole diff as well (check 10), with {review}.
 
 The orchestrator already ran the test suite on this integration and {suite}.
 
@@ -320,15 +337,13 @@ not ask questions. Only simple git commands and ls are allowed in the shell (no 
 
 ## Reference files
 {refs}
+- {_conventions_line()}
 
 ## Output (your final answer)
-- verdict, findings and summary, as in the skill ("changes_requested" when there is a critical or
-  high finding, including a dropped requirement or a PRD criterion no scenario proves).
-- assessment: approved | approved_with_minor_fixes | requires_changes.
-- matrix: one row per scenario (`SC-n`, and `E<n>-AC<m>` of the plan), with unit, level, what it
-  proves, status (met | partial | not_met | not_verifiable) and the evidence.
-- pending_for_person: the scenarios that only a person can check (`[manual]`, `[e2e]` not run);
-  they never count as not_met.
+The skill's verdict, findings, assessment, matrix and pending list, in the answer schema. Enum
+values: assessment approved | approved_with_minor_fixes | requires_changes; matrix status met |
+partial | not_met | not_verifiable. `[manual]` and `[e2e]` scenarios nobody ran go in
+pending_for_person and never count as not_met.
 """
 
 

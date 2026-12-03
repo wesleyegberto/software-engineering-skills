@@ -59,6 +59,11 @@ already approved. Do not re-interview the user and do not redo your discovery, c
 architecture phases (nor their checkpoints): treat the files above as the outputs of those phases and
 start at the implementation phase.
 
+## External review (factory mode)
+Once every unit is done, a separate, independent agent reviews the whole feature (code and spec).
+So skip your skill's own code review step (no reviewer subagent, no review file). Still write the
+tests, run them yourself and run the verification step: the handoff must carry real results.
+
 ## Rules
 - Follow the existing code patterns of this project.
 - Tests: follow the project's testing strategy and the "Testing rules" of the workflow-implement
@@ -66,9 +71,10 @@ start at the implementation phase.
   interface, no mocks of internal collaborators, no tests of trivial code (getters, DTOs, mappers, wiring).
 - Acceptance scenarios:
   <paste the bullets of the "Acceptance scenarios" section of references/quality.md, verbatim>
-- Quality is mandatory, not optional: run the skill's testing, verification (build, lint, tests, audit)
-  and review steps, and fix Critical/High findings and failed gates (at most 2 fix rounds). Never state
-  that something builds, passes or was reviewed unless a command ran or the review happened.
+- Quality is mandatory, not optional: run the skill's testing and verification (build, lint, tests, audit)
+  steps, and fix failed tests and gates (at most 2 fix rounds). The code review is not yours: it happens
+  once, on the whole feature, after every unit. Never state that something builds or passes unless a
+  command ran.
 - You run unattended: do not ask the user questions, do not commit, push or open a PR. The orchestrator
   owns approval and delivery.
 - <Rules line of the unit type>
@@ -82,7 +88,7 @@ start at the implementation phase.
   Lint: PASS | FAIL | not configured
   Tests: <passed>/<total>   Coverage (new code): <%|n/a>
   Security audit: <N findings | not run>
-  Review: <C> Critical, <H> High, <M> Medium. Assessment: Approved | Approved with minor fixes | Requires changes
+  Review: left to the feature-level review
   Fix rounds used: 0-2   Unresolved items: <list or "None">
   Scenario tests:
   - SC-3 [integration]: <test file>::<test name> — PASS | FAIL

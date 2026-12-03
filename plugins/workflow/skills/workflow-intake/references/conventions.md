@@ -47,7 +47,7 @@ Applies to every enabler and story, in `/workflow-implement` and in the factory;
 - all its tasks are completed;
 - every acceptance scenario of the unit has a passing test at its tagged level, named or commented with the scenario id (`[manual]` ones, and `[e2e]` ones without an E2E setup, listed for the user);
 - its spec items (`**Delivers:**`) are implemented as `spec.md` describes them;
-- the code review has no unresolved Critical or High finding;
+- the code review has no unresolved Critical or High finding (in the factory, per unit; in `/workflow-implement`, once on the whole feature, after every unit);
 - the build, lint and test gates did not fail, and no regression was introduced;
 - the documentation it affects is updated.
 

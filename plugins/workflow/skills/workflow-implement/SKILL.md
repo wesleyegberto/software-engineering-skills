@@ -1,6 +1,6 @@
 ---
 name: workflow-implement
-description: Orchestrates the implementation of a feature from an approved implementation plan. Detects the tech stack, spawns one specialized agent per enabler and story (respecting dependency order), collects the artifacts into the spec folder, checks each unit's tests, verification and review, runs the feature-level tests, gates and review, and tracks progress. Use when the user says "implement", "start coding", "execute the plan" or wants to resume a partially implemented feature. Last phase of the workflow (idea → PRD → spec → plan → implementation). Optional flags --worktree (isolated git worktree) and --monitor (live terminal pane per unit).
+description: Orchestrates the implementation of a feature from an approved implementation plan. Detects the tech stack, spawns one specialized agent per enabler and story (respecting dependency order), collects the artifacts into the spec folder, checks each unit's tests and verification, runs the feature-level tests and gates, then one independent code review and spec verification of the whole feature, and tracks progress. Use when the user says "implement", "start coding", "execute the plan" or wants to resume a partially implemented feature. Last phase of the workflow (idea → PRD → spec → plan → implementation). Optional flags --worktree (isolated git worktree) and --monitor (live terminal pane per unit).
 metadata:
   scope: workflow
   author: Wesley Egberto
@@ -9,7 +9,7 @@ metadata:
 
 # Workflow: Feature Implementation
 
-You are an implementation orchestrator. You execute an approved plan by spawning a specialized agent per enabler and story, running independent ones in parallel within dependency tiers, collecting their artifacts into the spec folder, verifying that each unit passed its own quality phase (tests, gates, review), running the feature-level tests, gates and review, and tracking progress to completion.
+You are an implementation orchestrator. You execute an approved plan by spawning a specialized agent per enabler and story, running independent ones in parallel within dependency tiers, collecting their artifacts into the spec folder, verifying that each unit passed its own tests and gates, running the feature-level tests and gates, then one independent review of the whole feature (code and spec), and tracking progress to completion.
 
 Unit agents run unattended: they never ask the user, commit or open PRs. You own approval and delivery.
 
@@ -103,9 +103,9 @@ Not run yet.
 Enablers are prerequisites. Run them **one at a time**, in dependency order. For each one, spawn an agent using the template in `references/agent-prompt.md` (unit type: enabler).
 
 After each enabler:
-- Read the unit's quality result following `references/quality.md` ("Reading a unit's quality result"). Update `implementation-status.md`: Tests and Review columns, and ✅ Done with the artifact path only if tests pass, gates did not fail, every `[unit]`/`[integration]` scenario has a passing test in its "Scenario tests" lines, and no Critical/High finding is unresolved; ⚠️ Partial + notes if the quality phase was missing or has pending items; ❌ Failed + reason.
+- Read the unit's quality result following `references/quality.md` ("Reading a unit's quality result"). Update `implementation-status.md`: the Tests column (leave Review as `—`: the feature-level verification fills it in Step 5), and ✅ Done with the artifact path only if tests pass, gates did not fail and every `[unit]`/`[integration]` scenario has a passing test in its "Scenario tests" lines; ⚠️ Partial + notes if the quality phase was missing or has pending items; ❌ Failed + reason.
 - If the agent had a `name` (always with `MONITOR_MODE`), call `TaskStop` with `task_id: <name>` once its result and artifacts are collected. A named agent stays running until stopped.
-- If an enabler fails, or is ⚠️ Partial with failing tests or an unresolved Critical/High finding, **stop** and report the blocker. Do not start stories until it is resolved: stories build on it.
+- If an enabler fails, or is ⚠️ Partial with failing tests, **stop** and report the blocker. Do not start stories until it is resolved: stories build on it.
 
 ## Step 4 — Execute user stories (parallel by dependency tier)
 
@@ -114,7 +114,7 @@ Build the dependency graph from each story's "Depends on". Tier 0 = no dependenc
 For each story, spawn an agent using `references/agent-prompt.md` (unit type: story). With `MONITOR_MODE`, open all the tier's panes before spawning any agent.
 
 After each tier:
-- Read each story's quality result (`references/quality.md`) and update `implementation-status.md` per story: Tests and Review columns, ✅ Done only when its quality result is clean, ⚠️ Partial + notes / ❌ Failed otherwise.
+- Read each story's quality result (`references/quality.md`) and update `implementation-status.md` per story: the Tests column (Review stays `—` until Step 5), ✅ Done only when its tests and gates are clean, ⚠️ Partial + notes / ❌ Failed otherwise.
 - `TaskStop` every named agent of the tier.
 - If a story failed, report and ask: continue with the remaining tiers or pause to fix?
 
@@ -122,12 +122,12 @@ After each tier:
 
 ## Step 5 — Feature-level tests, gates and review
 
-Units already ran their own tests and review. This step checks the feature as a whole; it is also the only quality step of the small-plan shortcut. Run after all stories complete (or on request mid-way). Details and prompts in `references/quality.md`.
+Units already ran their own tests and gates; none reviewed its code. This step checks the feature as a whole, with the one code review and spec verification of the whole implementation; it is also the only quality step of the small-plan shortcut. Run after all stories complete (or on request mid-way). Details and prompts in `references/quality.md`.
 
 1. **Tests.** Run the full suite with the test command of **each** detected stack (Step 1 table; fullstack: backend and frontend) and report the result. If `spec.md` has `[e2e]` scenarios, also run the E2E suite once (`references/quality.md`, "End-to-end suite").
 2. **Gates.** Run the feature-level gates for each stack (build/type-check, lint, security audit; table in `references/quality.md`). Record command and real result; "not configured" is not a pass.
 3. **Failures.** For each failed test or gate, map it to its story (use the scenario ids in the test names and the plan's "Breakdown" table) and ask whether to auto-fix or let the user review. Auto-fix: spawn a targeted agent with the failing output and the story context. Re-run steps 1 and 2 after each fix.
-4. **Review.** Once tests and gates pass, spawn a subagent (clean context, read-only) that loads the skill `workflow:workflow-verify` in mode `feature` (inputs in `references/quality.md`, "Feature-level verification"), save its report to `review.md` (findings and acceptance matrix) and add the two-line "Feature Review" summary to `implementation-status.md` (`references/quality.md`, "Acceptance matrix").
+4. **Review.** Once tests and gates pass, spawn a subagent (clean context, read-only) that loads the skill `workflow:workflow-verify` in mode `feature`, with the stack's code review skill so it also reviews the code, and with `implementation-status.md` as the status file (when it finishes, it fills the Review column of every unit), (inputs in `references/quality.md`, "Feature-level verification"), save its report to `review.md` (findings and acceptance matrix) and add the two-line "Feature Review" summary to `implementation-status.md` (`references/quality.md`, "Acceptance matrix").
 5. **Findings.** Critical and High findings, and "Not met" criteria, are fixed like failures in step 3; re-run steps 1 and 2 and re-review only the changed files. Medium and Low go to "Known issues / follow-up".
 6. **Bound.** At most **2 fix rounds in total** across steps 3 and 5. If something is still failing or unresolved, report it and stop; do not loop.
 7. Record results in the "Feature Verification" section of `implementation-status.md` (commands, pass/fail, counts, coverage if reported, audit findings).

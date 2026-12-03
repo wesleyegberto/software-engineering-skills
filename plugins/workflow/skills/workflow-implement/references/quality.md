@@ -1,6 +1,6 @@
 # Quality: tests, verification and review
 
-Used by `workflow-implement` in the small-plan shortcut (Step 0) and in Steps 3, 4 and 5. Each unit agent already runs tests, verification and review for its own unit; this file defines what the orchestrator checks on top of that.
+Used by `workflow-implement` in the small-plan shortcut (Step 0) and in Steps 3, 4 and 5. Each unit agent already runs tests and verification for its own unit; this file defines what the orchestrator checks on top of that. The code review and the check against the PRD and the spec happen once, on the whole feature, after every unit is done ("Feature-level verification").
 
 ## Table of contents
 
@@ -44,11 +44,11 @@ Extract into `implementation-status.md`:
 | Column | Value |
 |--------|-------|
 | Tests | `✅ n/n` (passed/total), `❌ n failing`, or `—` if not run |
-| Review | `✅ Approved`, `⚠️ Minor fixes`, `❌ Changes required`, or `—` if not run |
+| Review | `—` here: the feature-level verification fills it once every unit is done (see "Feature-level verification") |
 
-Then compare the unit's "Scenario tests" lines with its acceptance criteria in `plan.md`: a `[unit]` or `[integration]` scenario with no line, or with a failing test, is unmet. Confirm it in the code, not in the report: Grep each such `SC-n` id in the files the unit changed (`git status --porcelain -uall`, or the unit's file list) and in the test files of its "Scenario tests" lines; an id found nowhere has no test. Send the unit back once with the missing ids (same agent, if it is still running; otherwise a targeted fix agent with the scenarios), then mark it ⚠️ Partial if they are still missing. This is an objective floor, done before any reviewer looks at the code; the reviewer still checks that each test asserts its scenario. Keep the lines: the feature reviewer starts from them.
+Then compare the unit's "Scenario tests" lines with its acceptance criteria in `plan.md`: a `[unit]` or `[integration]` scenario with no line, or with a failing test, is unmet. Confirm it in the code, not in the report: Grep each such `SC-n` id in the files the unit changed (`git status --porcelain -uall`, or the unit's file list) and in the test files of its "Scenario tests" lines; an id found nowhere has no test. Send the unit back once with the missing ids (same agent, if it is still running; otherwise a targeted fix agent with the scenarios), then mark it ⚠️ Partial if they are still missing. This is an objective floor, done before any reviewer looks at the code; the feature reviewer still checks that each test asserts its scenario. Keep the lines: the feature reviewer starts from them.
 
-A unit is ✅ Done only when it meets the Definition of Done of `conventions.md`; what you check here is that its tests pass, its gates did not fail, every `[unit]`/`[integration]` scenario has a passing test, and no Critical or High finding is unresolved. Otherwise mark it ⚠️ Partial and list the pending items under "Known issues / follow-up" of the Final Report.
+A unit is ✅ Done only when it meets the Definition of Done of `conventions.md`; what you check here is that its tests pass, its gates did not fail and every `[unit]`/`[integration]` scenario has a passing test. The code review item of that definition is met by the feature-level verification, not per unit. Otherwise mark it ⚠️ Partial and list the pending items under "Known issues / follow-up" of the Final Report.
 
 ## Feature-level gates (Step 5)
 
@@ -68,7 +68,7 @@ Failed build, type-check, lint, tests or E2E suite are blockers. Audit findings 
 
 ## Feature-level verification
 
-Spawn once, after the tests and gates pass (or after the last fix round). Read-only: the verifier reports, it does not edit. The checks (scenarios, PRD coverage, spec items, integration between units, architecture, scope, tests, security) and the output format (findings, acceptance matrix, assessment) live in the skill `workflow:workflow-verify`, mode `feature`; do not copy them here.
+Spawn once, after the tests and gates pass (or after the last fix round). Read-only: the verifier reports, it does not edit. This is the only code review of the feature: the units skip theirs. The checks (scenarios, PRD coverage, spec items, integration between units, architecture, scope, tests, security, code review) and the output format (findings, acceptance matrix, assessment) live in the skill `workflow:workflow-verify`, mode `feature`; do not copy them here. The code review skill is the stack's: `java:java-code-review` for Java, `programming-skills:code-review-expert` for the other stacks (fullstack: list one skill per stack and the files it covers; the verifier applies each to its own files).
 
 ```
 Agent:
@@ -78,14 +78,20 @@ Agent:
     Use the Skill tool to load `workflow:workflow-verify` and follow its mode `feature`.
 
     - Feature folder: .specs/features/<date>-<feature-name>/ (prd.md, spec.md, plan.md, architecture.md for L/XL)
-    - Diff to verify: `git diff <base>...HEAD` (the base branch the work started from), or `git status` +
-      `git diff` when uncommitted
+    - Diff to verify: `git diff <base>...HEAD` (the base branch the work started from), or, when
+      uncommitted, `git diff HEAD` plus the untracked files (`git status --porcelain -uall`; read them
+      with the Read tool)
+    - Conventions: <absolute path of workflow-intake/references/conventions.md>
     - Also read implementation-status.md: the units, the files per unit and the "Scenario tests" each
       unit reported (start from them, but check them in the code)
-    - Test suite: <result of Step 5, item 1>
+    - Test suite: <result of Step 5, item 1; always a pass here: the verification runs only after tests and gates pass>
+    - Code review skill: <review skill of the stack, see above; fullstack: `stack → skill → files` per stack>
+    - Status file: .specs/features/<date>-<feature-name>/implementation-status.md (fill its Review column
+      when the report is done; touch nothing else in it)
     - Output: write the findings, the acceptance matrix and the assessment to
       .specs/features/<date>-<feature-name>/review.md, then summarize in at most five lines.
-    Do not edit any other file.
+    - Re-review (only after a fix round): changed files <list>; previous report review.md
+    Edit only review.md and the Review column of the status file; no other file, no code.
 ```
 
 Save the answer to `.specs/features/<date>-<feature-name>/review.md`.

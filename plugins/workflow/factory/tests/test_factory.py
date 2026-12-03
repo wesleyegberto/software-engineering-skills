@@ -2440,3 +2440,13 @@ def test_approving_verify_needs_a_finished_verification(project):
     repo, folder = project
     with pytest.raises(engine.UnitError, match="verification has not finished"):
         pipeline.approve(folder, "verify")
+
+
+def test_verify_prompt_passes_the_prd_the_conventions_and_the_code_review_skill(tmp_path):
+    (tmp_path / "plan.md").write_text(SCENARIO_PLAN)
+    (tmp_path / "prd.md").write_text("# PRD\n")
+    f = plan.import_plan(tmp_path, tmp_path)
+    text = prompts.verify_prompt(tmp_path, f, "main", "abc123", "it passed")
+    assert f"PRD: {tmp_path / 'prd.md'}" in text
+    assert "conventions.md" in text and "check 10" in text
+    assert "mode `feature`" in text
