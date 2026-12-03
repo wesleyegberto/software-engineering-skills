@@ -26,7 +26,8 @@ STACKS = {
         Stack("node", "Node.js / NestJS", "node:node-feature-development", "node", "backend", "npm test"),
         Stack("nextjs", "Next.js", "frontend:nextjs-feature-development", "frontend", "frontend", "npm test"),
         Stack("react", "React (SPA)", "frontend:react-feature-development", "frontend", "frontend", "npm test"),
-        Stack("python", "Python", "python:python-feature-development", "python", "backend", "pytest"),
+        Stack("python", "Python", "python:python-feature-development", "python", "backend", "pytest",
+              review_skill="python:python-code-review"),
     )
 }
 

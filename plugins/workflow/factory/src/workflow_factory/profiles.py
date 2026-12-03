@@ -227,6 +227,7 @@ PROFILES = {
             "N+1 queries from ORM lazy loading, missing pagination",
         ),
         review_skills=(
+            ("python:python-code-review", "criteria, severity levels and report format"),
             ("python:python-anti-patterns", "common Python pitfalls"),
             ("python:python-error-handling", "exception design"),
             ("python:python-performance-optimization", "performance checks"),

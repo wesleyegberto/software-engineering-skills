@@ -737,7 +737,8 @@ def render_verify_report(factory: Factory) -> str:
         lines += ["## Findings", ""]
         for f in r.findings:
             where = f"{f.file}:{f.line}" if f.file and f.line else f.file
-            lines.append(f"- **{f.severity}** `{where}` {f.description}"
+            owner = f" ({f.unit})" if f.unit else ""
+            lines.append(f"- **{f.severity}**{owner} `{where}` {f.description}"
                          + (f" — _{f.suggestion}_" if f.suggestion else ""))
         lines.append("")
     if r.matrix:

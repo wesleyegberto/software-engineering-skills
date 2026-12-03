@@ -192,7 +192,7 @@ def test_prompts_tie_tests_and_review_to_scenario_ids(tmp_path):
         assert "acceptance criteria ids (`SC-3`, `E1-AC1`)" in text
     review = prompts.review_prompt(tmp_path, f, node, block, Handoff(status="done"))
     assert "workflow:workflow-verify" in review and "mode `unit`" in review
-    skill = (Path(prompts.__file__).resolve().parents[3] / "skills" / "workflow-verify" / "SKILL.md").read_text()
+    skill = (Path(prompts.__file__).resolve().parents[3] / "skills" / "workflow-verify" / "references" / "unit.md").read_text()
     assert "identifiable by the" in skill and "**high** finding" in skill
     plan_prompt = prompts.stage_prompt("plan", tmp_path)
     assert "\"Breakdown\" table" in plan_prompt and "not planned: <reason>" in plan_prompt
@@ -2446,7 +2446,31 @@ def test_verify_prompt_passes_the_prd_the_conventions_and_the_code_review_skill(
     (tmp_path / "plan.md").write_text(SCENARIO_PLAN)
     (tmp_path / "prd.md").write_text("# PRD\n")
     f = plan.import_plan(tmp_path, tmp_path)
+    f.nodes[0].handoff = Handoff(status="done", scenario_tests=["SC-1: tests/test_x.py::test_sc1"])
     text = prompts.verify_prompt(tmp_path, f, "main", "abc123", "it passed")
     assert f"PRD: {tmp_path / 'prd.md'}" in text
-    assert "conventions.md" in text and "check 10" in text
-    assert "mode `feature`" in text
+    assert "conventions.md" in text and "Code review skill:" in text
+    assert "mode `feature`" in text and "git diff main...abc123" in text
+    assert "- S1: SC-1: tests/test_x.py::test_sc1" in text
+
+
+def test_review_criteria_points_to_the_criteria_file_when_it_exists():
+    expert = prompts.review_criteria("programming-skills:code-review-expert")
+    assert "code-review-expert/references/criteria.md" in expert
+    assert "java-code-review/references/criteria.md" in prompts.review_criteria("java:java-code-review")
+    assert "python-code-review/references/criteria.md" in prompts.review_criteria("python:python-code-review")
+    assert prompts.review_criteria("nope:missing-skill") == "`nope:missing-skill`"
+
+
+def test_verify_prompt_lists_one_review_skill_per_stack_in_fullstack(tmp_path):
+    (tmp_path / "plan.md").write_text(SCENARIO_PLAN)
+    f = plan.import_plan(tmp_path, tmp_path)
+    back = f.nodes[0]
+    back.stack, back.handoff = "java", Handoff(status="done", files=["src/A.java"])
+    front = back.model_copy(update={"id": "S9", "stack": "react",
+                                    "handoff": Handoff(status="done", files=["src/a.tsx"])})
+    f.nodes.append(front)
+    text = prompts.verify_prompt(tmp_path, f, "main", "abc", "it passed")
+    assert "- java → `" in text and "java-code-review/references/criteria.md" in text
+    assert "→ src/A.java" in text
+    assert "- react → " in text and "code-review-expert" in text and "→ src/a.tsx" in text

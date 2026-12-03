@@ -69,9 +69,9 @@ def _conventions_line() -> str:
     root = stacks.plugins_root()
     path = root / _CONVENTIONS_REL if root else None
     if path and path.exists():
-        return f"Conventions of the workflow (read first): {path}"
-    return ("Conventions of the workflow: find conventions.md with Glob "
-            "`**/workflow-intake/references/conventions.md` (go on without it if not found).")
+        return f"Conventions of the workflow (read only if an id or status is unclear): {path}"
+    return ("Conventions of the workflow (only if an id or status is unclear): find conventions.md "
+            "with Glob `**/workflow-intake/references/conventions.md`; go on without it if not found.")
 
 
 def unit_scenarios(folder: Path, block: str) -> str:
@@ -271,9 +271,24 @@ def answer_prompt(answers: str) -> str:
 Continue the unit from where you stopped, under the same rules, and finish with the handoff."""
 
 
+_DEFAULT_REVIEW_SKILL = "programming-skills:code-review-expert"
+
+
+def review_criteria(skill: str) -> str:
+    """What the verifier applies in its code review step: the absolute path of the skill's
+    criteria-only file (`references/criteria.md`) when it exists, which spares loading the whole
+    review skill; otherwise the skill name."""
+    root = stacks.plugins_root()
+    plugin, _, name = skill.partition(":")
+    path = root / plugin / "skills" / name / "references" / "criteria.md" if root and name else None
+    if path and path.exists():
+        return f"`{path}` (criteria of `{skill}`)"
+    return f"`{skill}`"
+
+
 def review_prompt(folder: Path, factory: Factory, node: Node, block: str, handoff: Handoff) -> str:
     stack = STACKS.get(node.stack or "")
-    skill = stack.review_skill if stack else "programming-skills:code-review-expert"
+    skill = review_criteria(stack.review_skill if stack else _DEFAULT_REVIEW_SKILL)
     p = profile(node.stack)
     focus = (f"\nFor this stack, also check:\n{_bullets(p.review_focus)}\n" if p.review_focus else "")
     if p.security:
@@ -294,10 +309,9 @@ Tests the implementer mapped to each acceptance criterion:
 {mapped}
 
 ## How
-Use the Skill tool to load `workflow:workflow-verify` and follow its mode `unit`: it holds the
-checks (acceptance criteria, scope, tests) and the code review step. For that code review step,
-load `{skill}` and apply its criteria to the same diff. You are read-only: do not edit files,
-do not run the tests, do not fix anything. This run is headless: do not ask questions.
+Use the Skill tool to load `workflow:workflow-verify` and follow its mode `unit`. Code review
+skill: {skill}. You are read-only: do not edit files, do not run the tests, do not fix anything.
+This run is headless: do not ask questions.
 
 Where the skill asks for inputs, they are above: the diff is `git diff HEAD` plus the untracked
 files (list them with `git status --porcelain -uall` and open them with the Read tool; do not use
@@ -316,18 +330,29 @@ The skill's verdict and findings, in the answer schema; summary: two or three se
 def verify_prompt(folder: Path, factory: Factory, base: str, head: str, suite: str) -> str:
     """Feature verification: the integrated work against the PRD and the spec (read-only)."""
     refs = "\n".join(_verify_references(folder)) or "- (none)"
-    skills = {STACKS[n.stack].review_skill for n in factory.nodes if n.stack in STACKS}
-    review = ", ".join(f"`{s}`" for s in sorted(skills)) or "`programming-skills:code-review-expert`"
+    by_stack: dict[str, list[str]] = {}
+    for n in factory.nodes:
+        if n.stack in STACKS:
+            by_stack.setdefault(n.stack, []).extend(n.handoff.files if n.handoff else [])
+    if len(by_stack) > 1:
+        review = "\n" + "\n".join(
+            f"- {key} → {review_criteria(STACKS[key].review_skill)} → "
+            + (", ".join(sorted(set(files))) or "its units' files")
+            for key, files in sorted(by_stack.items()))
+    else:
+        key = next(iter(by_stack), "")
+        review = review_criteria(STACKS[key].review_skill if key else _DEFAULT_REVIEW_SKILL)
+    mapped = "\n".join(f"- {n.id}: {t}" for n in factory.nodes if n.handoff
+                       for t in n.handoff.scenario_tests) or "- (none given: find the tests yourself)"
     return f"""Verify the whole {factory.feature} feature against its PRD and spec, now that every unit is integrated.
 
-## What to verify
-The integrated work, as one change: `git diff {base}...{head}` (the commits of this feature only;
-the base is the branch the units started from). Use `git diff --stat` first and read the files
-through the Read tool. Each unit was already reviewed alone: look for what only shows up across
-units, and for what the PRD and the spec ask that no unit delivered. Do the skill's complete
-code review of the whole diff as well (check 10), with {review}.
-
-The orchestrator already ran the test suite on this integration and {suite}.
+## Inputs
+- Diff: `git diff {base}...{head}` (the commits of this feature only; the base is the branch the
+  units started from). Each unit was already reviewed alone.
+- Code review skill: {review}
+- Test suite: the orchestrator ran it on this integration and {suite}.
+- Tests each unit mapped to its scenarios (check them in the code):
+{mapped}
 
 ## How
 Use the Skill tool to load `workflow:workflow-verify` and follow its mode `feature`. You are
@@ -340,10 +365,8 @@ not ask questions. Only simple git commands and ls are allowed in the shell (no 
 - {_conventions_line()}
 
 ## Output (your final answer)
-The skill's verdict, findings, assessment, matrix and pending list, in the answer schema. Enum
-values: assessment approved | approved_with_minor_fixes | requires_changes; matrix status met |
-partial | not_met | not_verifiable. `[manual]` and `[e2e]` scenarios nobody ran go in
-pending_for_person and never count as not_met.
+The skill's verdict, findings (each with its unit), assessment, matrix and pending list, in the
+answer schema.
 """
 
 

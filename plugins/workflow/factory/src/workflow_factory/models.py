@@ -145,6 +145,7 @@ class Finding(BaseModel):
     line: int | None = None
     description: str
     suggestion: str = ""
+    unit: str = ""  # feature verification: the unit that owns it (E1, S1, ...) or "cross-unit"
 
 
 class Review(BaseModel):

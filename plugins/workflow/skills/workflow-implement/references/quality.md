@@ -68,11 +68,11 @@ Failed build, type-check, lint, tests or E2E suite are blockers. Audit findings 
 
 ## Feature-level verification
 
-Spawn once, after the tests and gates pass (or after the last fix round). Read-only: the verifier reports, it does not edit. This is the only code review of the feature: the units skip theirs. The checks (scenarios, PRD coverage, spec items, integration between units, architecture, scope, tests, security, code review) and the output format (findings, acceptance matrix, assessment) live in the skill `workflow:workflow-verify`, mode `feature`; do not copy them here. The code review skill is the stack's: `java:java-code-review` for Java, `programming-skills:code-review-expert` for the other stacks (fullstack: list one skill per stack and the files it covers; the verifier applies each to its own files).
+Spawn once, after the tests and gates pass (or after the last fix round). Read-only: the verifier reports, it does not edit. This is the only code review of the feature: the units skip theirs. The checks (scenarios, PRD coverage, spec items, integration between units, architecture, scope, tests, code review with security) and the output format (findings, acceptance matrix, assessment) live in the skill `workflow:workflow-verify`, mode `feature`; do not copy them here. The code review skill is the stack's: `java:java-code-review` for Java, `python:python-code-review` for Python, `programming-skills:code-review-expert` for the other stacks (fullstack: list one skill per stack and the files it covers; the verifier applies each to its own files).
 
 ```
 Agent:
-  subagent_type: programming-skills:code-reviewer
+  subagent_type: general-purpose
   description: "Feature verification: <Feature Name>"
   prompt: |
     Use the Skill tool to load `workflow:workflow-verify` and follow its mode `feature`.
@@ -81,7 +81,7 @@ Agent:
     - Diff to verify: `git diff <base>...HEAD` (the base branch the work started from), or, when
       uncommitted, `git diff HEAD` plus the untracked files (`git status --porcelain -uall`; read them
       with the Read tool)
-    - Conventions: <absolute path of workflow-intake/references/conventions.md>
+    - Conventions (read only if an id or status is unclear): <absolute path of workflow-intake/references/conventions.md>
     - Also read implementation-status.md: the units, the files per unit and the "Scenario tests" each
       unit reported (start from them, but check them in the code)
     - Test suite: <result of Step 5, item 1; always a pass here: the verification runs only after tests and gates pass>
