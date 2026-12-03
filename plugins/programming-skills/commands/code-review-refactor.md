@@ -1,83 +1,43 @@
-# Code Refactoring Suggestions
+---
+description: Refactoring and best-practices review of code changes, files or pasted code — code smells, simplification, naming, coupling, testability, language/framework conventions. Proposes the few refactorings worth doing, with a safe order and the tests to have first.
+argument-hint: "[path | git range | pasted code] (empty: current changes)"
+---
 
-Please analyze the following code and provide refactoring recommendations:
+# Refactoring and Best-Practices Review
 
-```
+## Target
+
 $ARGUMENTS
+
+- Empty: the current changes — `git diff HEAD` plus the untracked files (`git status --porcelain`; open them with Read).
+- A file or directory: those files. A branch or git range: `git diff <range>`. Pasted code: that code.
+
+Read the project's conventions first when they exist (`CLAUDE.md`, linter config, neighboring code): they win over generic advice.
+
+## Criteria
+
+- **Smells:** long functions (> ~30 lines) or parameter lists (> 4), large classes/modules, duplicated logic, feature envy, data clumps, primitive obsession, complex conditionals.
+- **Simplification:** guard clauses instead of nesting, flattened structures, simpler expressions, dead code.
+- **Naming:** names that do not say what the thing does, or are inconsistent with the rest of the code.
+- **Coupling and cohesion:** high-level logic tied to concrete implementations, circular dependencies, layer violations, mixed responsibilities.
+- **Testability:** hidden dependencies, side effects mixed with logic, global state.
+- **Conventions:** idioms of the language/framework version in use, deprecated APIs, magic numbers/strings, hardcoded configuration.
+
+Suggest a design pattern only when it removes real duplication or conditional complexity that exists today, never for hypothetical needs. Leave formatting to the linter.
+
+## Output
+
+At most ~10 refactorings, by impact (HIGH, MEDIUM, LOW):
+
+```markdown
+### [HIGH] path/to/file.ts:42-90 — One-sentence summary
+Why it hurts (what is hard to change or test today).
+Refactoring: the steps, with a short before/after only when it is not obvious.
 ```
 
-Focus on:
+Then:
 
-## 1. Code Smells
-Identify and suggest fixes for:
-- Long methods/functions (>20-30 lines)
-- Long parameter lists (>3-4 parameters)
-- Duplicated code
-- Large classes/modules
-- Primitive obsession
-- Feature envy
-- Data clumps
-- Switch/conditional complexity
+1. **Safe order:** the sequence to apply them in small, behavior-preserving steps.
+2. **Tests first:** the behavior to cover before refactoring, where coverage is missing.
 
-## 2. Design Patterns
-Suggest appropriate design patterns:
-- Can Strategy pattern replace conditionals?
-- Would Factory pattern improve object creation?
-- Is Observer pattern needed for events?
-- Should Decorator pattern be used?
-- Would Adapter pattern help integration?
-- Is Singleton appropriate (or anti-pattern)?
-
-## 3. Simplification Opportunities
-- Can complex conditionals be simplified?
-- Are there opportunities to use guard clauses?
-- Can nested structures be flattened?
-- Should temporary variables be eliminated?
-- Can expression complexity be reduced?
-
-## 4. Extract & Compose
-- Methods that should be extracted
-- Classes that should be split
-- Modules that should be separated
-- Utilities that should be shared
-- Constants that should be defined
-
-## 5. Naming Improvements
-- Variables with unclear names
-- Functions that don't describe what they do
-- Classes with vague or misleading names
-- Naming inconsistencies
-
-## 6. Dependency Management
-- Dependencies that should be inverted
-- Coupling that should be reduced
-- Cohesion that should be improved
-- Circular dependencies to eliminate
-
-## 7. Modern Code Practices
-- Legacy patterns to modernize
-- Functional programming opportunities
-- Async/await over callbacks
-- Modern syntax improvements
-- Type safety enhancements
-
-## 8. Architecture Improvements
-- Layer violations to fix
-- Separation of concerns issues
-- API design improvements
-- State management enhancements
-
-Provide:
-1. **High Impact Refactorings**: Most valuable changes
-2. **Medium Impact**: Worthwhile improvements
-3. **Low Impact**: Polish and minor enhancements
-4. **Before/After Examples**: Show concrete refactoring steps
-5. **Step-by-Step Guide**: Safe refactoring sequence
-6. **Tests to Write**: What to test before/during refactoring
-
-For each refactoring, explain:
-- What needs to change
-- Why it's beneficial
-- How to refactor safely
-- What tests to have in place
-- Expected improvement in maintainability
+With nothing worth changing: say so in one line.

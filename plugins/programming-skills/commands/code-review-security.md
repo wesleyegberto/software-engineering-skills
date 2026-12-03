@@ -1,54 +1,37 @@
+---
+description: Security review of code changes, files or pasted code — injection, authN/authZ, secrets, crypto, concurrency and data safety. Reports only verified vulnerabilities with file:line and a fix.
+argument-hint: "[path | git range | pasted code] (empty: current changes)"
+---
+
 # Security Code Review
 
-Please perform a comprehensive security analysis of the following code:
+## Target
 
-```
 $ARGUMENTS
+
+- Empty: the current changes — `git diff HEAD` plus the untracked files (`git status --porcelain`; open them with Read).
+- A file or directory: those files. A branch or git range: `git diff <range>`. Pasted code: that code.
+
+Start with `git diff --stat` (for diffs) and read only the files you need.
+
+## Criteria
+
+Load the `programming-skills:code-review-expert` skill for its criteria only (it points you to `references/criteria.md`) and apply its **Security** and **Concurrency** sections, plus:
+
+- Sensitive data unencrypted in transit or at rest; secrets readable by the client.
+- Debug mode, verbose errors or stack traces enabled in production config.
+- Overly broad file permissions or resources not scoped to the tenant/user.
+
+Report only vulnerabilities you can trace in the code: name the input that reaches the sink and the impact. No generic hardening advice.
+
+## Output
+
+Findings sorted by severity (CRITICAL, HIGH, MEDIUM, LOW), one per issue, repeated occurrences grouped:
+
+```markdown
+### [HIGH] path/to/file.ts:42 — One-sentence summary
+Attack scenario and impact (CWE id when obvious).
+Fix: the change, with a minimal snippet only when it is not obvious.
 ```
 
-Focus on:
-
-## 1. Input Validation & Sanitization
-- Are all user inputs properly validated?
-- Is input sanitized before use in queries, commands, or rendering?
-- Are there risks of injection attacks (SQL, XSS, command injection)?
-
-## 2. Authentication & Authorization
-- Are authentication mechanisms secure?
-- Is authorization properly enforced?
-- Are credentials handled securely?
-- Is session management secure?
-
-## 3. Data Protection
-- Is sensitive data encrypted at rest and in transit?
-- Are secrets and API keys properly managed?
-- Is PII (Personally Identifiable Information) handled correctly?
-
-## 4. Common Vulnerabilities
-- Check for OWASP Top 10 vulnerabilities
-- Look for race conditions and TOCTOU issues
-- Identify potential buffer overflows or memory issues
-- Check for insecure dependencies
-
-## 5. Error Handling & Logging
-- Are errors handled without exposing sensitive information?
-- Is logging done securely without leaking secrets?
-- Are stack traces exposed in production?
-
-## 6. Access Control
-- Are file permissions appropriate?
-- Is path traversal prevented?
-- Are resources properly scoped and isolated?
-
-Provide:
-1. **Critical Issues**: Vulnerabilities that must be fixed immediately
-2. **High Priority**: Significant security concerns
-3. **Medium Priority**: Security improvements
-4. **Best Practices**: General security recommendations
-5. **Code Examples**: Show secure alternatives for each issue
-
-For each issue, explain:
-- What the vulnerability is
-- Why it's dangerous
-- How to fix it
-- Example of secure code
+With no findings: `No security issues found.` plus one line on what was checked and what was out of scope.

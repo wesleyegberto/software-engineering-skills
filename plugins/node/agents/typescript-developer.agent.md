@@ -48,4 +48,4 @@ Support both strict and gradual typing approaches. Include comprehensive TSDoc c
 | `javascript-expert` | Deep JS engine knowledge, closures, prototypes, performance | For complex runtime behavior or performance-sensitive code |
 | `programming-skills:code-review` | Full structured review across all dimensions | Before PRs or after major refactors |
 | `programming-skills:code-review-performance` | Bundle size, runtime performance, memory usage | When optimizing hot paths or build output |
-| `programming-skills:code-review-best-practices` | Idiomatic patterns, anti-pattern detection | When enforcing team standards on existing code |
+| `programming-skills:code-review-refactor` | Refactorings, idiomatic patterns, anti-pattern detection | When enforcing team standards on existing code |

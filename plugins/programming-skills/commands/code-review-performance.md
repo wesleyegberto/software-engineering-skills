@@ -1,64 +1,38 @@
+---
+description: Performance review of code changes, files or pasted code — complexity, database and I/O, memory, caching, concurrency, and rendering/network for frontends. Reports only real bottlenecks with file:line, impact and a fix.
+argument-hint: "[path | git range | pasted code] (empty: current changes)"
+---
+
 # Performance Code Review
 
-Please perform a comprehensive performance analysis of the following code:
+## Target
 
-```
 $ARGUMENTS
+
+- Empty: the current changes — `git diff HEAD` plus the untracked files (`git status --porcelain`; open them with Read).
+- A file or directory: those files. A branch or git range: `git diff <range>`. Pasted code: that code.
+
+Start with `git diff --stat` (for diffs) and read only the files you need.
+
+## Criteria
+
+Load the `programming-skills:code-review-expert` skill for its criteria only (it points you to `references/criteria.md`) and apply its **Performance and resources** and **Concurrency** sections, plus:
+
+- Time or space complexity worse than needed for the expected data size (nested loops over collections, repeated work inside loops).
+- Connections or clients created per request instead of pooled/reused.
+- Frontend only: unnecessary re-renders, missing memoization of expensive computations, long lists without virtualization, missing lazy loading or code splitting.
+- Network only: chatty calls that could be batched, missing HTTP caching or compression on large responses.
+
+Skip the bullets that do not apply to the code. Do not flag micro-optimizations or code that is not on a hot path; do not trade clarity for speculative gains.
+
+## Output
+
+Findings sorted by severity (CRITICAL, HIGH, MEDIUM, LOW), one per issue, repeated occurrences grouped:
+
+```markdown
+### [HIGH] path/to/file.ts:42 — One-sentence summary
+Why it is slow and the expected impact (e.g. one query per item: O(n) round trips).
+Fix: the change, with a minimal snippet only when it is not obvious.
 ```
 
-Focus on:
-
-## 1. Algorithmic Complexity
-- Identify time complexity (Big O notation) of key operations
-- Identify space complexity issues
-- Are there more efficient algorithms or data structures?
-- Look for nested loops, redundant calculations
-
-## 2. Memory Management
-- Are there memory leaks or unnecessary allocations?
-- Can objects be reused or pooled?
-- Are large objects held in memory unnecessarily?
-- Is garbage collection pressure minimized?
-
-## 3. I/O Operations
-- Are I/O operations batched or optimized?
-- Can operations be done asynchronously?
-- Are there unnecessary file reads/writes?
-- Is caching used effectively?
-
-## 4. Database & Query Performance
-- Are queries optimized with proper indexes?
-- Is there N+1 query problem?
-- Are connections pooled?
-- Can queries be batched or consolidated?
-
-## 5. Rendering & UI Performance
-- Are unnecessary re-renders happening?
-- Is virtual scrolling used for long lists?
-- Are expensive operations memoized?
-- Is lazy loading implemented where appropriate?
-
-## 6. Network Performance
-- Are API calls optimized and batched?
-- Is data prefetching used?
-- Are responses properly cached?
-- Is compression enabled?
-
-## 7. Code Patterns
-- Are there premature optimizations?
-- Is code clarity sacrificed unnecessarily?
-- Are there blocking operations in hot paths?
-
-Provide:
-1. **Critical Issues**: Performance bottlenecks causing significant problems
-2. **High Priority**: Substantial performance improvements
-3. **Medium Priority**: Moderate optimizations
-4. **Low Priority**: Minor refinements
-5. **Code Examples**: Show optimized alternatives with performance comparisons
-
-For each issue, explain:
-- What the performance problem is
-- Why it's inefficient
-- Expected performance impact
-- How to optimize it
-- Benchmarks or measurements where relevant
+With no findings: `No performance issues found.` plus one line on what was checked.
