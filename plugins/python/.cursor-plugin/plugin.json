@@ -1,0 +1,24 @@
+{
+  "name": "python",
+  "displayName": "python",
+  "version": "1.3.0",
+  "description": "Collection of agents, commands and skills for software development in Python",
+  "author": {
+    "name": "Wesley Egberto"
+  },
+  "homepage": "https://github.com/wesleyegberto/software-engineering-skills",
+  "repository": "https://github.com/wesleyegberto/software-engineering-skills",
+  "license": "MIT",
+  "keywords": [
+    "python",
+    "async",
+    "testing",
+    "design-patterns",
+    "performance",
+    "observability",
+    "packaging",
+    "type-safety",
+    "error-handling",
+    "uv"
+  ]
+}

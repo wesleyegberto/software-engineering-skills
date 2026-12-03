@@ -1,0 +1,57 @@
+{
+  "name": "software-engineering-skills",
+  "owner": {
+    "name": "Wesley Egberto"
+  },
+  "metadata": {
+    "description": "Agents, commands and skills for software engineering",
+    "pluginRoot": "plugins"
+  },
+  "plugins": [
+    {
+      "name": "architecture",
+      "source": "architecture",
+      "description": "Collection of agents, commands and skills for architecture"
+    },
+    {
+      "name": "devops",
+      "source": "devops",
+      "description": "Collection of agents, commands and skills for DevOps"
+    },
+    {
+      "name": "docs",
+      "source": "docs",
+      "description": "Collection of agents, commands and skills for documentation"
+    },
+    {
+      "name": "frontend",
+      "source": "frontend",
+      "description": "Collection of agents, commands and skills for frontend development with Angular and React"
+    },
+    {
+      "name": "java",
+      "source": "java",
+      "description": "Collection of agents, commands and skills for software development in Java with Spring Boot"
+    },
+    {
+      "name": "node",
+      "source": "node",
+      "description": "Collection of agents, commands and skills for Node"
+    },
+    {
+      "name": "programming-skills",
+      "source": "programming-skills",
+      "description": "Collection of agents, commands and skills for software development in any language"
+    },
+    {
+      "name": "python",
+      "source": "python",
+      "description": "Collection of agents, commands and skills for software development in Python"
+    },
+    {
+      "name": "workflow",
+      "source": "workflow",
+      "description": "Collection of agents, commands and skills for a generic software development workflow"
+    }
+  ]
+}

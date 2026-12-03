@@ -1,0 +1,15 @@
+{
+  "name": "workflow",
+  "displayName": "workflow",
+  "version": "2.0.0",
+  "description": "Collection of agents, commands and skills for a generic software development workflow",
+  "author": {
+    "name": "Wesley Egberto"
+  },
+  "homepage": "https://github.com/wesleyegberto/software-engineering-skills",
+  "repository": "https://github.com/wesleyegberto/software-engineering-skills",
+  "license": "MIT",
+  "keywords": [
+    "software-development"
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "name": "devops",
+  "version": "1.0.1",
+  "description": "Collection of agents, commands and skills for DevOps",
+  "author": {
+    "name": "Wesley Egberto",
+    "url": "https://github.com/wesleyegberto/software-engineering-skills"
+  },
+  "homepage": "https://github.com/wesleyegberto/software-engineering-skills",
+  "repository": "https://github.com/wesleyegberto/software-engineering-skills",
+  "license": "MIT",
+  "keywords": [
+    "devops",
+    "kubernetes",
+    "terraform",
+    "ci-cd",
+    "github-actions",
+    "gitlab-ci",
+    "helm",
+    "docker",
+    "bash",
+    "cloud",
+    "sre",
+    "secrets-management",
+    "istio",
+    "multi-cloud"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "devops",
+    "shortDescription": "Collection of agents, commands and skills for DevOps",
+    "developerName": "Wesley Egberto",
+    "category": "devops",
+    "websiteURL": "https://github.com/wesleyegberto/software-engineering-skills"
+  }
+}

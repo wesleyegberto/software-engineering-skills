@@ -24,6 +24,8 @@ Plugins are available for specific stacks: Java, Node.js, Python, Angular, React
   - [Quick Plugin Reference](#quick-plugin-reference)
   - [Install](#install)
     - [Claude Code](#claude-code)
+    - [Cursor](#cursor)
+    - [Codex](#codex)
   - [Usage](#usage)
   - [Plugins](#plugins)
     - [Agent Colors](#agent-colors)
@@ -36,6 +38,8 @@ Plugins are available for specific stacks: Java, Node.js, Python, Angular, React
     - [`docs` — Technical Writing \& Documentation](#docs--technical-writing--documentation)
     - [`architecture` — System Design, C4 \& ADRs](#architecture--system-design-c4--adrs)
     - [`workflow` — Development Lifecycle Orchestration](#workflow--development-lifecycle-orchestration)
+  - [Recommendations](#recommendations)
+    - [Elephant-Goldfish Model (EGM)](#elephant-goldfish-model-egm)
   - [Scripts](#scripts)
   - [Contributing](#contributing)
   - [Resources](#resources)
@@ -137,6 +141,32 @@ agy plugin install ./software-engineering-skills/plugins/architecture/
 agy plugin install ./software-engineering-skills/plugins/workflow/
 ```
 
+### Cursor
+
+Each plugin has a `.cursor-plugin/plugin.json` and the repo has a `.cursor-plugin/marketplace.json`.
+
+```bash
+git clone https://github.com/wesleyegberto/software-engineering-skills.git
+
+# Local install (symlinks into ~/.cursor/plugins/local), then reload the Cursor window
+./install_cursor.sh
+```
+
+### Codex
+
+Each plugin has a `.codex-plugin/plugin.json` and the marketplace lives in `.agents/plugins/marketplace.json`. Codex plugins load only **skills** (agents and commands are not supported).
+
+```bash
+codex plugin marketplace add https://github.com/wesleyegberto/software-engineering-skills.git
+# or local
+codex plugin marketplace add ./software-engineering-skills
+```
+
+Then run `/plugins` in Codex and install the desired plugins (`programming-skills` first).
+
+> [!NOTE]
+> Cursor/Codex manifests are generated from `.claude-plugin/plugin.json`. After changing a plugin's metadata, run `python3 scripts/generate-manifests.py`.
+
 ## Usage
 
 After installation, you can invoke agents, commands and skills directly in Claude Code:
@@ -173,7 +203,7 @@ Foundation plugin with general software engineering knowledge. All other plugins
 | Category    | Items |
 |-------------|-------|
 | 🤖 Agents   | `code-explorer`, `code-reviewer`, `debugger`, `demonstrate-understanding`, `dx-optimizer`, `error-detective`, `legacy-modernizer`, `principal-software-engineer`, `software-engineer`, `tech-debt-remediation-plan`, `test-automator` |
-| ⚡ Commands | `/code-design-patterns`, `/code-refactor-clean`, `/code-review`, `/code-review-best-practices`, `/code-review-performance`, `/code-review-refactor`, `/code-review-security`, `/code-tech-debt`, `/debug`, `/debug-error-analysis`, `/debug-error-trace`, `/git-full-review`, `/git-pr-enhance`, `/git-workflow`, `/test-coverage-analysis`, `/test-edge-cases`, `/test-generate-e2e-tests`, `/test-generate-unit-tests` |
+| ⚡ Commands | `/code-design-patterns`, `/code-refactor-clean`, `/code-review`, `/code-review-performance`, `/code-review-refactor`, `/code-review-security`, `/code-tech-debt`, `/debug`, `/debug-error-analysis`, `/debug-error-trace`, `/git-full-review`, `/git-pr-enhance`, `/git-workflow`, `/test-coverage-analysis`, `/test-edge-cases`, `/test-generate-e2e-tests`, `/test-generate-unit-tests` |
 | 🧰 Skills   | `anti-duplication`, `api-designer`, `breaking-change-detector`, `clean-architecture`, `clean-code`, `code-review-expert`, `domain-driven-design`, `git-commit`, `git-guardrails`, `multi-reviewer-patterns`, `parallel-debugging`, `parallel-feature-development`, `planning-phase`, `pragmatic-programmer`, `refactoring-patterns`, `software-design-complexity`, `software-design-principles`, `terminal-monitor`, `tests-expert` |
 
 ---
@@ -201,8 +231,8 @@ Agents, commands and skills for Python development.
 | Category | Items |
 |----------|-------|
 | 🤖 Agents | `python-developer`, `python-feature-development`, `python-mcp-developer` |
-| ⚡ Commands | `/code-review`, `/comment-code-generate-a-tutorial`, `/mcp-server-generator`, `/scaffold` |
-| 🧰 Skills | `django-expert`, `python-anti-patterns`, `python-async-patterns`, `python-background-jobs`, `python-code-style`, `python-configuration`, `python-design-patterns`, `python-error-handling`, `python-expert`, `python-observability`, `python-packaging`, `python-performance-optimization`, `python-project-structure`, `python-resilience`, `python-resource-management`, `python-testing-patterns`, `python-type-safety`, `temporal-python-testing`, `uv-package-manager`, `python-feature-development` |
+| ⚡ Commands | `/comment-code-generate-a-tutorial`, `/mcp-server-generator`, `/scaffold` |
+| 🧰 Skills | `django-expert`, `python-anti-patterns`, `python-async-patterns`, `python-background-jobs`, `python-code-review`, `python-code-style`, `python-configuration`, `python-design-patterns`, `python-error-handling`, `python-expert`, `python-observability`, `python-packaging`, `python-performance-optimization`, `python-project-structure`, `python-resilience`, `python-resource-management`, `python-testing-patterns`, `python-type-safety`, `temporal-python-testing`, `uv-package-manager`, `python-feature-development` |
 
 ---
 
@@ -311,6 +341,36 @@ wfactory dashboard --open               # kanban of every run: live traces, docs
 See the [factory README](plugins/workflow/factory/README.md) for the flow, the gates and the dashboard.
 
 For detailed usage of each skill in any workflow, see the [Workflow Plugin README](plugins/workflow/README.md).
+
+---
+
+## Recommendations
+
+Third-party plugins that complement this repository and are worth installing alongside it.
+
+### Elephant-Goldfish Model (EGM)
+
+[EGM](https://github.com/google/elephant-goldfish-model) is an open-source Google plugin to help with **system design** and to **review what already exists**. Its idea: *design with an elephant, review with a goldfish*.
+
+- **Elephant** — the AI assistant holds the project context and drafts the specification.
+- **Goldfish** — fresh reviewer subagents read the draft and the referenced source without the earlier conversation, exposing unstated assumptions and blind spots.
+- **You** — make the architectural trade-offs and approve the specification before implementation.
+
+```sh
+claude plugin marketplace add google/elephant-goldfish-model
+claude plugin install egm@egm
+```
+
+Start a new session after installing. Main entry points:
+
+| Command | Purpose |
+|---------|---------|
+| `/egm-brainstorm` | Explore an idea and its trade-offs; saves a `concepts_brief.md` |
+| `/egm-draft` | Turn the brief into a `design_draft.md`, pausing for feedback per section |
+| `/egm-review <path>` | Review a design doc, README or PR plan against the live code |
+| `/egm:egm-drift-report <folder>` | Compare docs in a folder with the current source and report divergences |
+
+It pairs well with the [`architecture`](#architecture--system-design-c4--adrs) and [`workflow`](#workflow--development-lifecycle-orchestration) plugins: use EGM to design or audit a system, then feed the result into `/workflow-specify`.
 
 ---
 

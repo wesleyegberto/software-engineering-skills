@@ -1,0 +1,18 @@
+{
+  "name": "architecture",
+  "displayName": "architecture",
+  "version": "1.0.1",
+  "description": "Collection of agents, commands and skills for architecture",
+  "author": {
+    "name": "Wesley Egberto"
+  },
+  "homepage": "https://github.com/wesleyegberto/software-engineering-skills",
+  "repository": "https://github.com/wesleyegberto/software-engineering-skills",
+  "license": "MIT",
+  "keywords": [
+    "software-design",
+    "software-architecture",
+    "c4-model",
+    "cloud"
+  ]
+}

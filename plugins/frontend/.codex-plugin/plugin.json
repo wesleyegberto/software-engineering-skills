@@ -1,0 +1,33 @@
+{
+  "name": "frontend",
+  "version": "1.3.0",
+  "description": "Collection of agents, commands and skills for frontend development with Angular and React",
+  "author": {
+    "name": "Wesley Egberto",
+    "url": "https://github.com/wesleyegberto/software-engineering-skills"
+  },
+  "homepage": "https://github.com/wesleyegberto/software-engineering-skills",
+  "repository": "https://github.com/wesleyegberto/software-engineering-skills",
+  "license": "MIT",
+  "keywords": [
+    "angular",
+    "react",
+    "nextjs",
+    "react-native",
+    "nestjs",
+    "tailwind",
+    "ux",
+    "accessibility",
+    "wcag",
+    "e2e-testing",
+    "design-system"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "frontend",
+    "shortDescription": "Collection of agents, commands and skills for frontend development with Angular and React",
+    "developerName": "Wesley Egberto",
+    "category": "frontend",
+    "websiteURL": "https://github.com/wesleyegberto/software-engineering-skills"
+  }
+}

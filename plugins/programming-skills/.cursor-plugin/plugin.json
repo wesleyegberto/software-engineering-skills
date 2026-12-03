@@ -1,0 +1,24 @@
+{
+  "name": "programming-skills",
+  "displayName": "programming-skills",
+  "version": "1.1.0",
+  "description": "Collection of agents, commands and skills for software development in any language",
+  "author": {
+    "name": "Wesley Egberto"
+  },
+  "homepage": "https://github.com/wesleyegberto/software-engineering-skills",
+  "repository": "https://github.com/wesleyegberto/software-engineering-skills",
+  "license": "MIT",
+  "keywords": [
+    "clean-code",
+    "clean-architecture",
+    "design-patterns",
+    "refactoring",
+    "testing",
+    "debugging",
+    "git",
+    "api-design",
+    "domain-driven-design",
+    "code-review"
+  ]
+}

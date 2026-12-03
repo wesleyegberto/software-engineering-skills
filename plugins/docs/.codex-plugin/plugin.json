@@ -1,0 +1,27 @@
+{
+  "name": "docs",
+  "version": "1.0.1",
+  "description": "Collection of agents, commands and skills for documentation",
+  "author": {
+    "name": "Wesley Egberto",
+    "url": "https://github.com/wesleyegberto/software-engineering-skills"
+  },
+  "homepage": "https://github.com/wesleyegberto/software-engineering-skills",
+  "repository": "https://github.com/wesleyegberto/software-engineering-skills",
+  "license": "MIT",
+  "keywords": [
+    "documentation",
+    "code-docs",
+    "technical-writing",
+    "readme",
+    "markdown"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "docs",
+    "shortDescription": "Collection of agents, commands and skills for documentation",
+    "developerName": "Wesley Egberto",
+    "category": "documentation",
+    "websiteURL": "https://github.com/wesleyegberto/software-engineering-skills"
+  }
+}

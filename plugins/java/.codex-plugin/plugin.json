@@ -1,0 +1,30 @@
+{
+  "name": "java",
+  "version": "1.2.0",
+  "description": "Collection of agents, commands and skills for software development in Java with Spring Boot",
+  "author": {
+    "name": "Wesley Egberto",
+    "url": "https://github.com/wesleyegberto/software-engineering-skills"
+  },
+  "homepage": "https://github.com/wesleyegberto/software-engineering-skills",
+  "repository": "https://github.com/wesleyegberto/software-engineering-skills",
+  "license": "MIT",
+  "keywords": [
+    "java",
+    "spring-boot",
+    "jpa",
+    "rest-api",
+    "security",
+    "architecture",
+    "code-review",
+    "coding-standards"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "java",
+    "shortDescription": "Collection of agents, commands and skills for software development in Java with Spring Boot",
+    "developerName": "Wesley Egberto",
+    "category": "backend",
+    "websiteURL": "https://github.com/wesleyegberto/software-engineering-skills"
+  }
+}
