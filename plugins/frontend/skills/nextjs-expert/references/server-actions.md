@@ -82,7 +82,8 @@ export async function createPost(formData: FormData) {
 'use client'
 
 import { createPost } from '@/app/actions'
-import { useFormState, useFormStatus } from 'react-dom'
+import { useActionState } from 'react'
+import { useFormStatus } from 'react-dom'
 
 const initialState = {
   errors: {},
@@ -99,7 +100,7 @@ function SubmitButton() {
 }
 
 export function CreatePostForm() {
-  const [state, formAction] = useFormState(createPost, initialState)
+  const [state, formAction] = useActionState(createPost, initialState)
 
   return (
     <form action={formAction}>
@@ -296,7 +297,7 @@ export async function updatePost(id: string, data: UpdatePostData) {
   revalidatePath('/posts', 'layout')
 
   // Revalidate by cache tag
-  revalidateTag('posts')
+  revalidateTag('posts', 'max')
 }
 ```
 
@@ -405,7 +406,8 @@ export function CreatePostForm() {
 import { cookies } from 'next/headers'
 
 export async function setTheme(theme: 'light' | 'dark') {
-  cookies().set('theme', theme, {
+  const cookieStore = await cookies()
+  cookieStore.set('theme', theme, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     maxAge: 60 * 60 * 24 * 365, // 1 year
@@ -414,7 +416,8 @@ export async function setTheme(theme: 'light' | 'dark') {
 }
 
 export async function getTheme() {
-  return cookies().get('theme')?.value ?? 'light'
+  const cookieStore = await cookies()
+  return cookieStore.get('theme')?.value ?? 'light'
 }
 ```
 

@@ -1,6 +1,6 @@
 ---
 name: nextjs-app-router-patterns
-description: Master Next.js 14+ App Router with Server Components, streaming, parallel routes, and advanced data fetching. Use when building Next.js applications, implementing SSR/SSG, or optimizing React Server Components.
+description: Master Next.js 16 App Router with Server Components, streaming, parallel routes, and advanced data fetching. Use when building Next.js applications, implementing SSR/SSG, or optimizing React Server Components.
 metadata:
   scope: implementation
   version: "1.0.0"
@@ -8,7 +8,9 @@ metadata:
 
 # Next.js App Router Patterns
 
-Comprehensive patterns for Next.js 14+ App Router architecture, Server Components, and modern full-stack React development.
+> Target: Next.js 16 / React 19.2. `params`, `searchParams`, `cookies()`, `headers()` and `draftMode()` are **async** (`await`); `middleware.ts` became `proxy.ts`; `revalidateTag` requires the 2nd argument (profile). Details in `../nextjs-expert/references/nextjs-16.md`.
+
+Comprehensive patterns for Next.js 16 App Router architecture, Server Components, and modern full-stack React development.
 
 ## When to Use This Skill
 
@@ -223,7 +225,7 @@ export async function addToCart(productId: string) {
       create: { sessionId, productId, quantity: 1 },
     });
 
-    revalidateTag("cart");
+    revalidateTag("cart", "max");
     return { success: true };
   } catch (error) {
     return { error: "Failed to add item to cart" };
@@ -516,7 +518,7 @@ import { revalidateTag, revalidatePath } from "next/cache";
 
 export async function updateProduct(id: string, data: ProductData) {
   await db.product.update({ where: { id }, data });
-  revalidateTag("products");
+  revalidateTag("products", "max");
   revalidatePath("/products");
 }
 ```

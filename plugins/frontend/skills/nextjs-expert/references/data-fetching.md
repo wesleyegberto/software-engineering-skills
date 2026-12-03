@@ -127,7 +127,7 @@ import { revalidateTag } from 'next/cache'
 
 export async function createPost() {
   // Revalidate all fetches tagged with 'posts'
-  revalidateTag('posts')
+  revalidateTag('posts', 'max')
 }
 ```
 
@@ -193,9 +193,10 @@ export default async function Page() {
 
 ```tsx
 // When one fetch depends on another
-export default async function Page({ params }: { params: { id: string } }) {
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
   // First fetch
-  const user = await fetch(`https://api.example.com/users/${params.id}`)
+  const user = await fetch(`https://api.example.com/users/${id}`)
     .then(res => res.json())
 
   // Second fetch depends on first
@@ -448,8 +449,9 @@ export async function generateStaticParams() {
   }))
 }
 
-export default async function Post({ params }: { params: { slug: string } }) {
-  const post = await fetch(`https://api.example.com/posts/${params.slug}`)
+export default async function Post({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params
+  const post = await fetch(`https://api.example.com/posts/${slug}`)
     .then(res => res.json())
 
   return (
