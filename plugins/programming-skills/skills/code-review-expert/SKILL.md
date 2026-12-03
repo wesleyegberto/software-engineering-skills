@@ -6,7 +6,7 @@ description: >
   Detects SOLID violations, security risks, and proposes actionable improvements.
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   domain: engineering
   triggers: code review, review my changes, check my code, feedback, PR review, pull request, SOLID, security scan, refactor review
   role: specialist
@@ -16,6 +16,8 @@ metadata:
 ---
 
 # Code Review Expert
+
+> **Called by another skill or a headless run for its criteria only** (e.g. `workflow:workflow-verify`): read `references/criteria.md` and apply it to the diff the caller gives, in the caller's output format. Stop reading this file here: its workflow, references, output format and "Next Steps" questions do not apply.
 
 ## Role Definition
 
@@ -211,3 +213,4 @@ This looks unsafe.
 | `code-quality-checklist.md` | Error handling, performance, boundary conditions | Always — applies to every diff |
 | `solid-checklist.md` | SOLID smell prompts and refactor heuristics | When diff touches classes, interfaces, DI, or service boundaries |
 | `removal-plan.md` | Template for deletion candidates and follow-up plan | When diff removes code, deprecates features, or contains dead code |
+| `criteria.md` | Condensed criteria for criteria-only use by another skill | Only when called for criteria only (see the note at the top); then load nothing else |
