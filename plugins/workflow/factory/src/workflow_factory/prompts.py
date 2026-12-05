@@ -309,9 +309,10 @@ Tests the implementer mapped to each acceptance criterion:
 {mapped}
 
 ## How
-Use the Skill tool to load `workflow:workflow-verify` and follow its mode `unit`. Code review
-skill: {skill}. You are read-only: do not edit files, do not run the tests, do not fix anything.
-This run is headless: do not ask questions.
+Use the Skill tool to load `workflow:workflow-verify` and follow its mode `unit`, with
+`context: clean` (this session exists only to verify this unit). Code review skill: {skill}. You
+are read-only: do not edit files, do not run the tests, do not fix anything. This run is headless:
+do not ask questions.
 
 Where the skill asks for inputs, they are above: the diff is `git diff HEAD` plus the untracked
 files (list them with `git status --porcelain -uall` and open them with the Read tool; do not use
@@ -355,10 +356,13 @@ def verify_prompt(folder: Path, factory: Factory, base: str, head: str, suite: s
 {mapped}
 
 ## How
-Use the Skill tool to load `workflow:workflow-verify` and follow its mode `feature`. You are
-read-only: do not edit files, do not run the tests, do not fix anything. This run is headless: do
-not ask questions. Only simple git commands and ls are allowed in the shell (no `cd`, `git -C`,
-`cat` or loops); use Read, Glob and Grep for the rest.
+Use the Skill tool to load `workflow:workflow-verify` and follow its mode `feature`, with
+`context: clean` (this session exists only to verify the feature). Above the skill's fan-out
+threshold it splits the work into review lenses run as parallel subagents and merges their
+findings; below it, it runs every check itself. You and the subagents are read-only: do not edit
+files, do not run the tests, do not fix anything. This run is headless: do not ask questions. Only
+simple git commands and ls are allowed in the shell (no `cd`, `git -C`, `cat` or loops); use Read,
+Glob and Grep for the rest.
 
 ## Reference files
 {refs}

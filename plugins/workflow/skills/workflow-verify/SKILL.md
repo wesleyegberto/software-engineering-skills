@@ -1,14 +1,14 @@
 ---
 name: workflow-verify
-description: Independent verification of what a feature workflow delivered, against the PRD and the spec. Mode `unit` checks one enabler or story (criteria, scope, tests, code review); mode `feature` checks everything integrated (every scenario, validation criterion, business rule and contract, with an acceptance matrix). Runs in a clean context (subagent or headless session), never in the session that wrote the code. Use when the user or a workflow skill asks to verify, check or audit a delivery against its PRD/spec.
+description: Independent verification of what a feature workflow delivered, against the PRD and the spec. Mode `unit` checks one enabler or story (criteria, scope, tests, code review); mode `feature` checks everything integrated (every scenario, validation criterion, business rule and contract, with an acceptance matrix). Always judged in a clean context. Use when the user or a workflow skill asks to verify, check or audit a delivery against its PRD/spec, review it against the spec, or build its acceptance matrix.
 metadata:
   scope: workflow
   author: Wesley Egberto
-  version: "1.3.0"
+  version: "1.4.0"
 ---
 # Workflow: Verify (delivery → PRD/spec)
 
-You verify that what was built is what the PRD and the spec asked for. Read-only: you do not implement, fix, commit or run tests (the only write besides the report is the Review column of a status file, see `references/status-file.md`). You do not trust what the implementer says about its own work: check it in the code and in the tests. *Verification* is this whole run; *code review* is only the check that applies a review skill to the code.
+You verify that what was built is what the PRD and the spec asked for. Read-only: you do not implement, fix, commit or run tests; the only write is the report file, when the caller asks for one. You do not trust what the implementer says about its own work: check it in the code and in the tests. *Code review* is only the step that applies the review skill. Never ask questions: the caller gave every input.
 
 ## Inputs (given by the caller in the prompt)
 
@@ -21,12 +21,24 @@ You verify that what was built is what the PRD and the spec asked for. Read-only
 | code review skill | a skill name (default `programming-skills:code-review-expert`) or the path of a criteria file. Fullstack: a list `stack → skill → files`; apply each to its own files. See "Code review step" |
 | test results | optional: the result of the suite, and the implementer's map of tests (`SC-n: <file>::<test>`). Use them; otherwise judge the tests by reading them |
 | output | a schema to answer with, or a file to write (`review.md`) |
-| status file, re-review | optional, `feature` only: see `references/status-file.md` |
+| re-review | optional: changed files and the previous report; `references/fan-out.md`, "Re-review" |
 | conventions | optional path of `conventions.md` (ids, test-level tags, statuses). Read it only if an id or status is unclear |
+| `focus` | optional, default `all` (every check of the mode). `conformance` or `code-review` limits a `feature` verification to that part (`references/fan-out.md`, "Lenses") |
+| `context` | optional. `clean`: this session exists only to verify (a headless review session). `lens`: a coordinator spawned you (`references/fan-out.md`). Absent: a working session, the one that orchestrated or wrote the code |
+
+## Execution
+
+Decide how to run first, reading only `git diff --stat` and the size and "Breakdown" table of `plan.md`; the first rule that applies wins:
+
+1. **`context: lens`**: run inline the checks of `focus` and answer only with the lens output (`references/fan-out.md`): no verdict, no files.
+2. **No Agent tool, or spawning fails**: run inline. Without `context: clean`, start the summary with "Verified in the calling session, not in a clean context".
+3. **`context: clean`, and mode `unit` or below the fan-out threshold** (`references/fan-out.md`): run inline.
+4. **Otherwise: coordinate** (`references/fan-out.md`).
+
+Inline runs check only what `focus` covers; the matrix exists only when it includes `conformance`.
 
 ## Reading cheaply
 
-- Start with `git diff --stat`, then open only the files you need, with Read.
 - Map scenarios to tests with one Grep for `SC-[0-9]+` (with line numbers) over the test files of the diff, not one search per id and not by reading whole test files. Start from the implementer's map when given and check only its entries.
 - Do the checks of the mode first and the code review last: if the context runs short, the report must still have the criteria and the matrix, and say in the summary that the code review was partial.
 
@@ -47,19 +59,20 @@ Report only real defects you verified in the code; no style preferences, no prai
 
 ## Verdict
 
-Derived from the findings only; every field below must agree:
+Derived from the findings only (after the merge, when coordinating); both fields must agree:
 
-| Findings | `verdict` | `assessment` (`feature`) | Review cell (status file) |
-|---|---|---|---|
-| any critical or high | `changes_requested` | Requires changes (`requires_changes`) | `❌ Changes required` |
-| only medium or low | `approved` | Approved with minor fixes (`approved_with_minor_fixes`) | `⚠️ Minor fixes` |
-| none | `approved` | Approved (`approved`) | `✅ Approved` |
+| Findings | `verdict` | `assessment` (`feature`) |
+|---|---|---|
+| any critical or high | `changes_requested` | Requires changes (`requires_changes`) |
+| only medium or low | `approved` | Approved with minor fixes (`approved_with_minor_fixes`) |
+| none | `approved` | Approved (`approved`) |
 
-`feature` mode also gives an acceptance matrix (`references/feature.md`). Schema enums use snake_case.
+`feature` mode also gives an acceptance matrix (`references/feature.md`).
 
 ## Output
 
-- With a schema: answer with it and nothing else (a given status file is still filled). The run is headless: ask no questions.
-- With a file (e.g. `review.md`): write the findings, the matrix and the assessment there, then summarize in at most five lines.
+- With a schema: answer with it and nothing else; notes with no field of their own (lenses run, partial coverage, items under "Not Covered") go in its summary.
+- With a file (e.g. `review.md`): write the assessment, the findings, the matrix, the pending list and the notes there, then summarize in at most five lines.
+- Neither: give that same report in your answer.
 
 > **IMPORTANT:** This skill ends with the report. Do not start fixes or invoke other workflow skills. What to do with the findings is the caller's and the user's decision.

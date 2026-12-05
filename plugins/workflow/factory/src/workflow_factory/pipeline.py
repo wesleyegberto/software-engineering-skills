@@ -798,7 +798,7 @@ def verify_feature(folder: Path, repo: Path, run: RunFn = run_agent) -> Outcome 
     try:
         options = build_options(role="reviewer", cwd=cwd, policy=policy,
                                 stack=stacks.detect(repo), add_dirs=[folder],
-                                schema=VerifyResult)
+                                schema=VerifyResult, profile_name="verifier")
         res = asyncio.run(run(prompts.verify_prompt(folder, factory, base, head, suite), options,
                               trace_path=trace, timeout_s=policy.timeout_s_per_unit,
                               schema=VerifyResult))

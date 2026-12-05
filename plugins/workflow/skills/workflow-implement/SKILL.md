@@ -4,7 +4,7 @@ description: Orchestrates the implementation of a feature from an approved imple
 metadata:
   scope: workflow
   author: Wesley Egberto
-  version: "2.0.0"
+  version: "2.1.0"
 ---
 
 # Workflow: Feature Implementation
@@ -103,7 +103,7 @@ Not run yet.
 Enablers are prerequisites. Run them **one at a time**, in dependency order. For each one, spawn an agent using the template in `references/agent-prompt.md` (unit type: enabler).
 
 After each enabler:
-- Read the unit's quality result following `references/quality.md` ("Reading a unit's quality result"). Update `implementation-status.md`: the Tests column (leave Review as `—`: the feature-level verification fills it in Step 5), and ✅ Done with the artifact path only if tests pass, gates did not fail and every `[unit]`/`[integration]` scenario has a passing test in its "Scenario tests" lines; ⚠️ Partial + notes if the quality phase was missing or has pending items; ❌ Failed + reason.
+- Read the unit's quality result following `references/quality.md` ("Reading a unit's quality result"). Update `implementation-status.md`: the Tests column (leave Review as `—`: Step 5 fills it from the feature verification), and ✅ Done with the artifact path only if tests pass, gates did not fail and every `[unit]`/`[integration]` scenario has a passing test in its "Scenario tests" lines; ⚠️ Partial + notes if the quality phase was missing or has pending items; ❌ Failed + reason.
 - If the agent had a `name` (always with `MONITOR_MODE`), call `TaskStop` with `task_id: <name>` once its result and artifacts are collected. A named agent stays running until stopped.
 - If an enabler fails, or is ⚠️ Partial with failing tests, **stop** and report the blocker. Do not start stories until it is resolved: stories build on it.
 
@@ -127,7 +127,7 @@ Units already ran their own tests and gates; none reviewed its code. This step c
 1. **Tests.** Run the full suite with the test command of **each** detected stack (Step 1 table; fullstack: backend and frontend) and report the result. If `spec.md` has `[e2e]` scenarios, also run the E2E suite once (`references/quality.md`, "End-to-end suite").
 2. **Gates.** Run the feature-level gates for each stack (build/type-check, lint, security audit; table in `references/quality.md`). Record command and real result; "not configured" is not a pass.
 3. **Failures.** For each failed test or gate, map it to its story (use the scenario ids in the test names and the plan's "Breakdown" table) and ask whether to auto-fix or let the user review. Auto-fix: spawn a targeted agent with the failing output and the story context. Re-run steps 1 and 2 after each fix.
-4. **Review.** Once tests and gates pass, spawn a subagent (clean context, read-only) that loads the skill `workflow:workflow-verify` in mode `feature`, with the stack's code review skill so it also reviews the code, and with `implementation-status.md` as the status file (when it finishes, it fills the Review column of every unit), (inputs in `references/quality.md`, "Feature-level verification"), save its report to `review.md` (findings and acceptance matrix) and add the two-line "Feature Review" summary to `implementation-status.md` (`references/quality.md`, "Acceptance matrix").
+4. **Review.** Once tests and gates pass, load the skill `workflow:workflow-verify` in mode `feature` **directly in this session** (Skill tool, not inside a subagent: it spawns its own clean-context verifiers, one per review lens for a large feature, and merges them), with the stack's code review skill so it also reviews the code; inputs in `references/quality.md`, "Feature-level verification". It only writes its report to `review.md` (findings by unit and acceptance matrix); then you fill the Review column of every unit and add the two-line "Feature Review" summary to `implementation-status.md` (`references/quality.md`, "Recording the result").
 5. **Findings.** Critical and High findings, and "Not met" criteria, are fixed like failures in step 3; re-run steps 1 and 2 and re-review only the changed files. Medium and Low go to "Known issues / follow-up".
 6. **Bound.** At most **2 fix rounds in total** across steps 3 and 5. If something is still failing or unresolved, report it and stop; do not loop.
 7. Record results in the "Feature Verification" section of `implementation-status.md` (commands, pass/fail, counts, coverage if reported, audit findings).

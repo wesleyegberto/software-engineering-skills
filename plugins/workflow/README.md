@@ -154,12 +154,12 @@ PRD maturity checklist: problem, target users, goals and success metrics, soluti
 
 ### `/workflow-verify`
 
-**Goal:** independent, read-only check of a delivery against the PRD and the spec, in a clean context (a subagent or a headless review session). Not run by hand in the usual flow: the other skills call it.
+**Goal:** independent, read-only check of a delivery against the PRD and the spec, always judged in a clean context. Invoked from a working session (`/workflow-implement`, or by hand), it coordinates: it spawns one clean subagent, or, for a large feature (big diff, L/XL, fullstack), one subagent per review lens in parallel (one conformance lens with the acceptance matrix, one code-review lens per stack), and merges their findings into one verdict. In a clean headless session (the factory, `context: clean`) it runs the checks itself, splitting into lenses only above the same threshold. Not run by hand in the usual flow: the other skills call it.
 
 | Mode | Called by | Checks |
 |------|-----------|--------|
 | `unit` | the factory, after each unit | the unit's acceptance criteria, scope, tests that name their scenario, plus a code review with the stack's review skill |
-| `feature` | `/workflow-implement` (Step 5) and the factory (after the integration, plan `verifying`) | every scenario, validation criterion, business rule and contract of the PRD and the spec, the contracts between units, what no unit delivered; produces findings, an acceptance matrix and an assessment |
+| `feature` | `/workflow-implement` (Step 5, loaded directly in its session) and the factory (after the integration, plan `verifying`) | every scenario, validation criterion, business rule and contract of the PRD and the spec, the contracts between units, what no unit delivered; produces findings, an acceptance matrix and an assessment |
 
 ### `/workflow-implement`
 

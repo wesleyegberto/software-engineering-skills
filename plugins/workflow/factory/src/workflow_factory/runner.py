@@ -62,6 +62,14 @@ PROFILES = {
                                        "Bash(git status:*)", "Bash(git log:*)",
                                        "Bash(git show:*)", "Bash(git ls-files:*)",
                                        "Bash(ls:*)", "Bash(wc:*)")),
+    # The feature verification: the reviewer's tools plus subagents, so that a large feature is
+    # split into review lenses that run in parallel, each in a clean context (skill
+    # `workflow-verify`, `references/fan-out.md`). Still read-only, subagents included.
+    "verifier": Profile(tools=("Read", "Glob", "Grep", "Bash", "Skill", "Task"),
+                        allowed_tools=("Read", "Glob", "Grep", "Skill", "Agent", "Task",
+                                       "Bash(git diff:*)", "Bash(git status:*)",
+                                       "Bash(git log:*)", "Bash(git show:*)",
+                                       "Bash(git ls-files:*)", "Bash(ls:*)", "Bash(wc:*)")),
     # Stages before the plan: write documents in the feature folder, no free shell.
     "analyst": Profile(tools=("Read", "Glob", "Grep", "Edit", "Write", "Skill"),
                        allowed_tools=("Read", "Glob", "Grep", "Edit", "Write", "Skill"),
@@ -129,9 +137,13 @@ def build_options(
     add_dirs: list[Path] | None = None,
     resume: str | None = None,
     schema: type[BaseModel] = Handoff,
+    profile_name: str | None = None,
 ) -> ClaudeAgentOptions:
+    """`role` picks the model (`Policy.models`); `profile_name`, when given, picks the tools
+    instead of the role's own profile (the feature verification is a `reviewer` that may spawn
+    subagents: profile `verifier`)."""
     policy = policy or Policy()
-    profile = PROFILES[role]
+    profile = PROFILES[profile_name or role]
     # The planner writes the spec and the architecture (L/XL): it also gets the architecture skills.
     extra = ("architecture",) if role == "planner" else ()
     dirs = stacks.plugin_dirs(stack, extra) if policy.context == "lean" else None

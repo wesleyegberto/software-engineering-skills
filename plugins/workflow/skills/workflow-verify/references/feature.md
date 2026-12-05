@@ -1,13 +1,8 @@
 # Mode `feature`
 
-## Table of contents
-
-- Checks
-- Acceptance matrix
-
 ## Checks
 
-Verifies the whole feature as one change, after the units are integrated. In the factory each unit was already verified alone; in `/workflow-implement` the units were only tested. Look for what only shows up across units and for what the PRD asked that no unit delivered. Check, in this order (the code review is last):
+Verifies the whole feature as one change, after the units are integrated. Focus on what only shows up across units and on what the PRD asked that no unit delivered; the code review is still complete (step 8). Check, in this order (`focus: conformance` runs 1–7, `focus: code-review` runs 8):
 
 1. **Acceptance scenarios.** For every `SC-n` of `spec.md` (and every `E<n>-AC<m>` of `plan.md`) decide `Met`, `Partially met`, `Not met` or `Not verifiable`, with the evidence: the test that proves it (test name), or, for `[manual]` and non-automated `[e2e]` scenarios, the code that delivers it (`file:line`). A `[unit]` or `[integration]` scenario with no test is at most `Partially met`. A `[manual]` or `[e2e]` scenario that cannot be shown by code is `Not verifiable`: report it as pending for a person, never as `Not met`. Every `Not met` or `Partially met` row is also a **high** finding of the unit that owns the scenario.
 2. **PRD coverage.** Every `VC-n` and `BR-n` of `prd.md` is proven by at least one `Met` scenario (the spec links them with `← VC-n` / `← BR-n`). One with no `Met` scenario is a **high** finding, unless `spec.md` lists it under "Not Covered" (then only mention it in the summary).

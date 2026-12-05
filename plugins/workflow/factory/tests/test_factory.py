@@ -750,6 +750,12 @@ def test_profiles_and_lean_context(tmp_path, monkeypatch):
     assert opts.setting_sources == ["project"]
     assert {Path(p["path"]).name for p in opts.plugins} == {"programming-skills", "workflow", "python"}
     assert not {"Bash", "Edit", "Write"} & set(PROFILES["reviewer"].allowed_tools)
+    # the verifier is the reviewer plus subagents, still read-only
+    verifier, reviewer = PROFILES["verifier"], PROFILES["reviewer"]
+    assert set(verifier.tools) == set(reviewer.tools) | {"Task"}
+    assert set(verifier.allowed_tools) == set(reviewer.allowed_tools) | {"Agent", "Task"}
+    opts = build_options(role="reviewer", cwd=tmp_path, profile_name="verifier")
+    assert "Task" in opts.tools and opts.model == Policy().model("reviewer")
     monkeypatch.setenv("WFACTORY_PLUGINS_DIR", str(tmp_path))  # plugins not found
     assert build_options(role="implementer", cwd=tmp_path).setting_sources == ["user", "project"]
 
@@ -2373,6 +2379,8 @@ def test_verify_runs_after_the_integration_and_waits_for_the_decision(project):
     assert "workflow:workflow-verify" in prompt and "mode `feature`" in prompt
     assert f"git diff {f.feature_branch}...{worktree.head(Path(f.integration.worktree))}" in prompt
     assert Path(options.cwd) == Path(f.integration.worktree)
+    assert "context: clean" in prompt and "Agent" in options.allowed_tools  # may fan out
+    assert not {"Edit", "Write"} & set(options.tools) and options.model == "sonnet"
     assert "Verification:" in state.render_status(f) and "[high] a.py:3" in state.render_status(f)
     # nothing runs again until the user decides
     assert pipeline.advance(folder, run=agent).code == pipeline.GATE and len(calls) == 1
