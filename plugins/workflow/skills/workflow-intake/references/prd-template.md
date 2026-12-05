@@ -1,6 +1,6 @@
 # prd.md template
 
-Used by `/workflow-explore-idea` (writes it), `/workflow-intake` (pre-fills it) and the factory's readiness stage. Find this file with Glob `**/workflow-intake/references/prd-template.md`.
+Used by `/workflow-explore-idea` (writes it), `/workflow-intake` (pre-fills it) and the factory's readiness stage. The PRD maturity checklist is at the end. Find this file with Glob `**/workflow-intake/references/prd-template.md`.
 
 The PRD is the product document: **what** and **why**, from the user's perspective. No endpoints, tables, classes or file paths: those belong to `spec.md` and `architecture.md`. Leave out sections that do not apply instead of writing "N/A". Ids are explained in `conventions.md` ("Ids").
 
@@ -61,3 +61,11 @@ source: <jira:KEY | file path | pasted | none>
 ## Open Questions
 - <product questions still open; must be empty before /workflow-specify>
 ```
+
+## PRD maturity checklist
+
+Shared by `/workflow-explore-idea` (interview), `/workflow-intake` (gap report) and the factory's readiness stage. Classify each item as covered, partial or missing, and ask only about the rest:
+
+problem · target users · goals and success metrics · proposed solution and alternatives considered (and why this one) · user journeys · business rules · validation criteria · non-negotiable requirements and constraints · dependencies and risks · scope (smallest increment that delivers value) and out of scope.
+
+Technical items (API, data, integrations, NFRs, UI states) are not PRD items: `/workflow-specify` covers them.

@@ -11,7 +11,7 @@ metadata:
 
 You turn the product view (`prd.md`) into the system's behavior (`spec.md`): use cases, the test scenarios that prove them, and the technical contracts — grounded in the existing code. For size L/XL you also produce `architecture.md`, with architecture decisions only.
 
-Shared rules (documents, ids, test-level tags, sizes, statuses, folder argument, legacy folders) are in `conventions.md`; find it with Glob `**/workflow-intake/references/conventions.md` and read it first. Pass file paths to subagents, never pasted documents.
+Shared rules (documents, ids, test-level tags, statuses, folder argument, legacy folders) are in `conventions.md`; find it with Glob `**/workflow-intake/references/conventions.md` and read it first. `size-triage.md` and `coverage-check.md`, in the same folder, are read only at the steps that cite them. Pass file paths to subagents, never pasted documents.
 
 ## Step 0 — Context
 
@@ -24,7 +24,7 @@ Shared rules (documents, ids, test-level tags, sizes, statuses, folder argument,
    Then continue.
 3. Read `prd.md`. If its "Open Questions" are not empty, list them and ask the user to answer or defer them (one `AskUserQuestion` call); record the answers in the PRD before going on.
 4. Set the PRD frontmatter `status: approved` (starting the specification is the approval; see `conventions.md`).
-5. **Size** comes from the PRD frontmatter. If absent, classify it with the rubric in `conventions.md` and tell the user. For XS/S offer `/workflow-quick-fix`.
+5. **Size** comes from the PRD frontmatter. If absent, classify it with `size-triage.md` and tell the user. For XS/S offer `/workflow-quick-fix`.
 6. If `spec.md` already exists with `status: draft`, continue it: keep its ids and complete what is missing.
 
 ## Step 1 — Codebase analysis
@@ -142,7 +142,7 @@ Estimate complexity once the architecture is known: above roughly 40 tasks of wo
 
 ## Step 6 — PRD coverage
 
-Every `J-n` of the PRD is linked from a use case (`← J-n`) and every `BR-n` and `VC-n` from at least one scenario (`← VC-n`); there is no coverage table to fill. After saving the spec (Step 7), run the coverage check (`conventions.md`, "Coverage check") until it is clean. Fix any gap (add a use case or a scenario, or the back-link). If a PRD item is deliberately not covered, list it under "Not Covered" as `- <id> — not covered: <reason>` and raise it in the review below. "Open Questions" must be empty before handing off; anything still open goes to the review as a question.
+Every `J-n` of the PRD is linked from a use case (`← J-n`) and every `BR-n` and `VC-n` from at least one scenario (`← VC-n`); there is no coverage table to fill. After saving the spec (Step 7), run the coverage check (`coverage-check.md`) until it is clean. Fix any gap (add a use case or a scenario, or the back-link). If a PRD item is deliberately not covered, list it under "Not Covered" as `- <id> — not covered: <reason>` and raise it in the review below. "Open Questions" must be empty before handing off; anything still open goes to the review as a question.
 
 ## Step 7 — Save and review with the user
 

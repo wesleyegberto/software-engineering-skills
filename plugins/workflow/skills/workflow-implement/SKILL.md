@@ -40,7 +40,7 @@ Artifacts are grouped **by stack**, then **by unit** (`<slug>` = `e1-<slug>`, `s
 
 1. **Folder.** Locate it as in `conventions.md` ("Folder argument"; find it with Glob `**/workflow-intake/references/conventions.md`); it needs `plan.md`.
 2. Read the `plan.md` in full. Extract the feature name, the spec folder, the enablers (title, tasks, acceptance criteria, dependencies) and the stories (same, plus "Depends on"). A unit's acceptance criteria are scenario ids (`SC-n`) whose Given/When/Then live in `spec.md`, or the unit's own `E<n>-AC<m>` criteria.
-3. **Coverage check** (`conventions.md`, "Coverage check"). Gaps: show them and ask whether to fix the plan or spec first (recommended) or implement as it is. Without `uv`, skip it and say so.
+3. **Coverage check** (`coverage-check.md`, next to `conventions.md`). Gaps: show them and ask whether to fix the plan or spec first (recommended) or implement as it is. Without `uv`, skip it and say so.
 4. No plan found: if the request is a small fix (or `.specs/fixes/` has a matching mini-spec), suggest `/workflow-quick-fix`; otherwise ask whether to create one with `/workflow-plan` (or `/workflow-specify` first, if the folder has no `spec.md`).
 5. If `implementation-status.md` exists, tell the user how many enablers/stories are done and ask: resume or start fresh. On resume, skip completed units in Steps 4 and 5.
 6. **Small-plan shortcut.** A plan with no enablers and exactly one story needs no unit subagent. Still set `status: implementing` / `done` in `plan.md`; implement the story inline (tasks in order), apply the "Testing rules" of `references/quality.md` where the project has a test setup, keep `implementation-status.md` to a single row, then run **Step 5 in full** (suite, gates, and the feature-level review, which is the only review this path gets) before going to Step 6. Do not skip quality because the plan is small.
@@ -103,7 +103,7 @@ Not run yet.
 Enablers are prerequisites. Run them **one at a time**, in dependency order. For each one, spawn an agent using the template in `references/agent-prompt.md` (unit type: enabler).
 
 After each enabler:
-- Read the unit's quality result following `references/quality.md` ("Reading a unit's quality result"). Update `implementation-status.md`: the Tests column (leave Review as `—`: Step 5 fills it from the feature verification), and ✅ Done with the artifact path only if tests pass, gates did not fail and every `[unit]`/`[integration]` scenario has a passing test in its "Scenario tests" lines; ⚠️ Partial + notes if the quality phase was missing or has pending items; ❌ Failed + reason.
+- Read the unit's quality result and update `implementation-status.md` (`references/quality.md`, "Reading a unit's quality result"): ✅ Done with the artifact path, ⚠️ Partial + notes, or ❌ Failed + reason.
 - If the agent had a `name` (always with `MONITOR_MODE`), call `TaskStop` with `task_id: <name>` once its result and artifacts are collected. A named agent stays running until stopped.
 - If an enabler fails, or is ⚠️ Partial with failing tests, **stop** and report the blocker. Do not start stories until it is resolved: stories build on it.
 
@@ -114,7 +114,7 @@ Build the dependency graph from each story's "Depends on". Tier 0 = no dependenc
 For each story, spawn an agent using `references/agent-prompt.md` (unit type: story). With `MONITOR_MODE`, open all the tier's panes before spawning any agent.
 
 After each tier:
-- Read each story's quality result (`references/quality.md`) and update `implementation-status.md` per story: the Tests column (Review stays `—` until Step 5), ✅ Done only when its tests and gates are clean, ⚠️ Partial + notes / ❌ Failed otherwise.
+- Read each story's quality result and update `implementation-status.md`, as for enablers.
 - `TaskStop` every named agent of the tier.
 - If a story failed, report and ask: continue with the remaining tiers or pause to fix?
 
@@ -122,12 +122,12 @@ After each tier:
 
 ## Step 5 — Feature-level tests, gates and review
 
-Units already ran their own tests and gates; none reviewed its code. This step checks the feature as a whole, with the one code review and spec verification of the whole implementation; it is also the only quality step of the small-plan shortcut. Run after all stories complete (or on request mid-way). Details and prompts in `references/quality.md`.
+Units already ran their own tests and gates; none reviewed its code. This step checks the whole feature, with its one code review and spec verification; it is also the only quality step of the small-plan shortcut. Run after all stories complete (or on request mid-way).
 
 1. **Tests.** Run the full suite with the test command of **each** detected stack (Step 1 table; fullstack: backend and frontend) and report the result. If `spec.md` has `[e2e]` scenarios, also run the E2E suite once (`references/quality.md`, "End-to-end suite").
-2. **Gates.** Run the feature-level gates for each stack (build/type-check, lint, security audit; table in `references/quality.md`). Record command and real result; "not configured" is not a pass.
+2. **Gates.** Run the feature-level gates for each stack (`references/quality.md`, "Feature-level gates"). Record command and real result.
 3. **Failures.** For each failed test or gate, map it to its story (use the scenario ids in the test names and the plan's "Breakdown" table) and ask whether to auto-fix or let the user review. Auto-fix: spawn a targeted agent with the failing output and the story context. Re-run steps 1 and 2 after each fix.
-4. **Review.** Once tests and gates pass, load the skill `workflow:workflow-verify` in mode `feature` **directly in this session** (Skill tool, not inside a subagent: it spawns its own clean-context verifiers, one per review lens for a large feature, and merges them), with the stack's code review skill so it also reviews the code; inputs in `references/quality.md`, "Feature-level verification". It only writes its report to `review.md` (findings by unit and acceptance matrix); then you fill the Review column of every unit and add the two-line "Feature Review" summary to `implementation-status.md` (`references/quality.md`, "Recording the result").
+4. **Review.** Once tests and gates pass, load `workflow:workflow-verify` in mode `feature` **in this session** (`references/quality.md`, "Feature-level verification"), then record its result ("Recording the result").
 5. **Findings.** Critical and High findings, and "Not met" criteria, are fixed like failures in step 3; re-run steps 1 and 2 and re-review only the changed files. Medium and Low go to "Known issues / follow-up".
 6. **Bound.** At most **2 fix rounds in total** across steps 3 and 5. If something is still failing or unresolved, report it and stop; do not loop.
 7. Record results in the "Feature Verification" section of `implementation-status.md` (commands, pass/fail, counts, coverage if reported, audit findings).

@@ -2017,10 +2017,10 @@ def test_unmet_scenarios_show_their_title(project):
     assert coverage.describe(folder, ["SC-1: no table", "E1-AC1"]) == ["SC-1: no table", "E1-AC1"]
 
 
-def test_readiness_reads_the_checklist_from_the_conventions():
+def test_readiness_reads_the_checklist_from_the_prd_template():
     text = prompts.stage_prompt("readiness", Path("/tmp/feature"))
     assert "validation criteria" in text and "out of scope" in text
-    assert "conventions.md (find it with Glob" not in text  # found next to the factory
+    assert "prd-template.md (find it with Glob" not in text  # found next to the factory
 
 
 def test_the_planner_also_gets_the_architecture_plugin(tmp_path):

@@ -23,6 +23,7 @@ _REFS = (
 _CONVENTIONS = "workflow/skills/workflow-intake/references/conventions.md"
 _CONVENTIONS_REL = _CONVENTIONS
 _QUALITY = "workflow/skills/workflow-implement/references/quality.md"
+_PRD_TEMPLATE = "workflow/skills/workflow-intake/references/prd-template.md"
 
 
 def reference_section(rel: str, title: str) -> str:
@@ -435,8 +436,8 @@ answer; if a decision truly belongs to the user and cannot be derived, stop and 
 of guessing. Write only inside the feature folder: do not change source code."""
 
 def prd_checklist() -> str:
-    """The PRD maturity checklist, read from conventions.md (its single source)."""
-    return reference_section(_CONVENTIONS, "PRD maturity checklist")
+    """The PRD maturity checklist, read from prd-template.md (its single source)."""
+    return reference_section(_PRD_TEMPLATE, "PRD maturity checklist")
 
 
 def _tag(name: str) -> str:

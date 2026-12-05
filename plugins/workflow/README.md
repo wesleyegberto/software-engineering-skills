@@ -62,7 +62,7 @@ Shortcuts:
 
 ### Size triage
 
-XS/S → `/workflow-quick-fix`; M → lean PRD and spec, no `architecture.md`; L/XL → full flow with `architecture.md`. The rubric is in `workflow-intake/references/conventions.md` ("Size triage"); the skills only suggest a path, the user decides.
+XS/S → `/workflow-quick-fix`; M → lean PRD and spec, no `architecture.md`; L/XL → full flow with `architecture.md`. The rubric is in `workflow-intake/references/size-triage.md`; the skills only suggest a path, the user decides.
 
 ---
 
@@ -81,7 +81,7 @@ Coverage is checked at each step: the spec covers every journey, rule and valida
 
 ### Shared references
 
-`workflow-intake/references/` holds what several skills share, so it is written once: `conventions.md` (documents and their owners, ids, coverage check, Definition of Done, test-level tags, size rubric, `status` values, folder argument, legacy folders) and `prd-template.md`. `workflow-specify/references/` holds `spec-template.md`, `architecture-template.md` and the stack-specific exploration checklists (`stacks/`, one file per technology, read only for the detected stack).
+`workflow-intake/references/` holds what several skills share, so it is written once: `conventions.md` (documents and their owners, ids, test-level tags, `status` values, folder argument, legacy folders; read by every skill), plus files read only at the step that needs them: `size-triage.md` (size rubric), `coverage-check.md` (the `wfactory check` gate) and `prd-template.md` (template and PRD maturity checklist). The Definition of Done is in `workflow-implement/references/quality.md`. `workflow-specify/references/` holds `spec-template.md`, `architecture-template.md` and the stack-specific exploration checklists (`stacks/`, one file per technology, read only for the detected stack).
 
 ## Principles to save tokens and time
 
@@ -147,7 +147,7 @@ PRD maturity checklist: problem, target users, goals and success metrics, soluti
 | 3 — User stories | INVEST, P0/P1/P2, Fibonacci estimate; acceptance criteria are the ids of the spec scenarios the story delivers (no copied steps); each scenario in exactly one unit |
 | 4 — Spec coverage | Every `SC-n`, `API-n`, `DATA-n`, `INT-n`, `NFR-n` assigned to a unit; cross-cutting requirements get an explicit owner |
 | 5 — Review | One gate: breakdown, coverage, scenarios per tag, delivery risks |
-| 6 — Save | `plan.md` (the Definition of Done is global, in `conventions.md`) |
+| 6 — Save | `plan.md` (the Definition of Done is global, in `workflow-implement/references/quality.md`) |
 | 7 — Handoff | Waits for the user |
 
 **Output:** `plan.md`

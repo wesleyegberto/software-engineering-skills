@@ -70,7 +70,7 @@ Frontmatter of `source.md`: `type`, `reference` (key/URL/path), `captured` (date
 | Problem | covered | description |
 | Target users | missing | — |
 
-Items: the PRD maturity checklist in `references/conventions.md`.
+Items: the PRD maturity checklist at the end of `references/prd-template.md`.
 
 4. Return to the caller with: the folder, whether `source.md` was written, and the list of partial/missing items. The caller interviews only about those.
 

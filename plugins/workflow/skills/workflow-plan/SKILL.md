@@ -12,7 +12,7 @@ You are an implementation planning specialist. You turn an approved spec into a 
 
 The plan decides **order and slicing**, not behavior or architecture: use cases, scenarios and contracts live in `spec.md`; modules and impacts in `architecture.md` (L/XL) or in the spec's "Architectural Decisions" (S/M). Reference them by id; never copy them.
 
-Shared rules (documents, ids, test-level tags, sizes, statuses, folder argument) are in `conventions.md`; find it with Glob `**/workflow-intake/references/conventions.md` and read it first. Pass file paths to subagents, never pasted documents.
+Shared rules (documents, ids, test-level tags, statuses, folder argument) are in `conventions.md`; find it with Glob `**/workflow-intake/references/conventions.md` and read it first. `size-triage.md` and `coverage-check.md`, in the same folder, are read only at the steps that cite them. Pass file paths to subagents, never pasted documents.
 
 ---
 
@@ -22,7 +22,7 @@ Shared rules (documents, ids, test-level tags, sizes, statuses, folder argument)
 2. Read `spec.md`, `codebase-analysis.md` and, for L/XL, `architecture.md`. Read `prd.md` only for context (goals, scope): every requirement you must plan is in the spec. Use the **same folder** for all outputs.
 3. **Open questions.** If the spec's "Open Questions" are not empty, list them and ask the user to answer or defer them before planning.
 4. Set the spec frontmatter `status: approved` (and `architecture.md`'s, when present): starting the planning is the approval (see `conventions.md`).
-5. **Size** comes from the spec frontmatter (or the PRD's). If absent, infer it with the rubric in `conventions.md` and tell the user.
+5. **Size** comes from the spec frontmatter (or the PRD's). If absent, infer it with `size-triage.md` and tell the user.
 6. **Legacy folder** (a `spec.md` without `SC-n` scenarios, or the old file names; `conventions.md`, "Legacy folders"): tell the user and offer `/workflow-specify`, which migrates it. Do not plan from it.
 
 ---
@@ -100,7 +100,7 @@ Priority P0/P1/P2 and Fibonacci estimates (1/2/3/5/8) per story.
 
 ## Step 4 — Spec coverage
 
-Every item of the spec is delivered by exactly one unit: each `SC-n` in the unit's **Acceptance Criteria**, each `API-n`, `DATA-n`, `INT-n` and `NFR-n` in its **Delivers:** line. The plan's "Breakdown" table (Step 6) summarizes both, one row per unit; there is no separate table per spec item. After saving the plan (Step 6), run the coverage check (`conventions.md`, "Coverage check") until it is clean. Fix any gap by adding it to a unit (or a new one). An item deliberately left out goes to the "Not planned" list with its reason and is raised in the review. Requirements that cut across stories (audit, multi-tenancy, a rate limit) get an explicit owner — an enabler, or a scenario in each affected story — never "every story".
+Every item of the spec is delivered by exactly one unit: each `SC-n` in the unit's **Acceptance Criteria**, each `API-n`, `DATA-n`, `INT-n` and `NFR-n` in its **Delivers:** line. The plan's "Breakdown" table (Step 6) summarizes both, one row per unit; there is no separate table per spec item. After saving the plan (Step 6), run the coverage check (`coverage-check.md`) until it is clean. Fix any gap by adding it to a unit (or a new one). An item deliberately left out goes to the "Not planned" list with its reason and is raised in the review. Requirements that cut across stories (audit, multi-tenancy, a rate limit) get an explicit owner — an enabler, or a scenario in each affected story — never "every story".
 
 ---
 
@@ -127,7 +127,7 @@ size: <XS | S | M | L | XL>
 # Plan: <Feature Name>
 
 <!-- The documents it builds on have fixed names in the same folder (conventions.md), and the
-Definition of Done is global (conventions.md): neither is repeated here. -->
+Definition of Done is global (workflow-implement references/quality.md): neither is repeated here. -->
 
 ## Breakdown
 

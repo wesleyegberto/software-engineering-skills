@@ -14,7 +14,7 @@ You fix small problems directly, in the current context, with a test. No intervi
 ## Step 0 — Source and size check
 
 1. If the user gave a Jira issue, a file, or pasted content, invoke `/workflow-intake` in **fix mode** to read it (no feature folder or spec is created). Otherwise use the description in the request.
-2. Confirm the change is really small using the size rubric and the "not a quick fix" criteria in `conventions.md` (find it with Glob `**/workflow-intake/references/conventions.md`). If it is not small, tell the user why and offer `/workflow-explore-idea` (it writes the PRD; the feature flow continues from there). The user can insist on staying in quick fix.
+2. Confirm the change is really small using the size rubric and the "not a quick fix" criteria in `size-triage.md` (find it with Glob `**/workflow-intake/references/size-triage.md`; read nothing else of the feature workflow). If it is not small, tell the user why and offer `/workflow-explore-idea` (it writes the PRD; the feature flow continues from there). The user can insist on staying in quick fix.
 
 ---
 
