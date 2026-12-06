@@ -372,6 +372,26 @@ Start a new session after installing. Main entry points:
 
 It pairs well with the [`architecture`](#architecture--system-design-c4--adrs) and [`workflow`](#workflow--development-lifecycle-orchestration) plugins: use EGM to design or audit a system, then feed the result into `/workflow-specify`.
 
+### Archify
+
+[Archify](https://github.com/tt-a1i/archify) is an open-source (Apache-2.0) agent skill that turns an idea, a plan or a codebase into an **interactive, self-contained HTML diagram** or a one-page answer. It supports architecture, workflow, sequence, data flow, lifecycle, ERD, class, tree, timeline and waterfall diagrams, plus an *Architecture Diagnosis* mode (module coupling, dependency cycles, hotspots), and guided story videos. It works with Claude Code, Codex, Cursor, OpenCode and GitHub Copilot.
+
+```sh
+npx -y skills@latest add https://archify.si --skill archify --agent claude-code --global --copy --yes
+```
+
+Alternatively, ask the agent: *"Install Archify for me by reading https://raw.githubusercontent.com/tt-a1i/archify/main/llms.txt"*.
+
+Invoke it with `/archify` or by naming Archify in a prompt.
+
+Example prompts:
+
+- `Analyze this repository, then use archify to create a high-level runtime architecture diagram.`
+- `Use archify Code Analysis on this repository: show module coupling, dependency cycles and hotspots.`
+- `Use Archify to draw: Browser -> API -> Redis cache -> PostgreSQL fallback.`
+
+It pairs well with the [`architecture`](#architecture--system-design-c4--adrs) and [`workflow`](#workflow--development-lifecycle-orchestration) plugins: use Archify to visualize the current architecture before `/workflow-specify`.
+
 ---
 
 ## Scripts
