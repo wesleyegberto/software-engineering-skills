@@ -6,6 +6,7 @@ claude plugin marketplace add ./
 
 echo "Installing plugins on Claude"
 claude plugin install programming-skills@software-engineering-skills
+claude plugin install architecture@software-engineering-skills
 claude plugin install docs@software-engineering-skills
 claude plugin install java@software-engineering-skills
 claude plugin install node@software-engineering-skills

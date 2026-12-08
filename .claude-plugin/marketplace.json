@@ -8,6 +8,11 @@
       "source": "./plugins/devops/"
     },
     {
+      "name": "architecture",
+      "description": "Collection of agents, commands and skills for software architecture",
+      "source": "./plugins/architecture/"
+    },
+    {
       "name": "docs",
       "description": "Collection of agents, commands and skills for documentation",
       "source": "./plugins/docs/"
