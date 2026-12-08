@@ -47,7 +47,7 @@ Agent:
     ### 6. Risk Assessment
     - Technical risks and mitigations; known constraints and trade-offs
 
-    Use the `Skill` tool to guide design decisions:
+    Load these skills to guide design decisions (`Skill`):
     - "engineering:architecture" — architecture decision records and trade-offs
     - "engineering:system-design" — service boundaries, data modeling, scalability
     - "java:java-spring-boot-expert" — Spring Boot reference by baseline

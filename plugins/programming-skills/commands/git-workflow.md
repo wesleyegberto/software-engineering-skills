@@ -4,9 +4,9 @@
 
 1. **Execute steps in order.** Do NOT skip ahead, reorder, or merge steps.
 2. **Write output files.** Each step MUST produce its output file in `.git-workflow/` before the next step begins. Read from prior step files — do NOT rely on context window memory.
-3. **Stop at checkpoints.** When you reach a `PHASE CHECKPOINT`, you MUST stop and wait for explicit user approval before continuing. Use the AskUserQuestion tool with clear options.
+3. **Stop at checkpoints.** When you reach a `PHASE CHECKPOINT`, you MUST stop and wait for explicit user approval before continuing. Ask the user, with clear options (`AskUserQuestion`).
 4. **Halt on failure.** If any step fails (agent error, test failure, missing dependency), STOP immediately. Present the error and ask the user how to proceed. Do NOT silently continue.
-5. **Use only local agents.** All `subagent_type` references use agents bundled with this plugin or `general-purpose`. No cross-plugin dependencies.
+5. **Use only local agents.** Every subagent is an agent bundled with this plugin or `general-purpose`. No cross-plugin dependencies.
 6. **Never enter plan mode autonomously.** Do NOT use EnterPlanMode. This command IS the plan — execute it.
 
 ## Pre-flight Checks
@@ -77,11 +77,11 @@ Save this context to `.git-workflow/00-git-context.md`.
 
 Read `.git-workflow/00-git-context.md`.
 
-Use the Task tool to launch the code reviewer:
+Start the code reviewer subagent (`Agent`):
 
 ```
-Task:
-  subagent_type: "code-reviewer"
+Agent:
+  subagent_type: "programming-skills:code-reviewer"
   description: "Review uncommitted changes for code quality"
   prompt: |
     Review all uncommitted changes for code quality issues.
@@ -116,11 +116,11 @@ Update `state.json`: set `current_step` to 2, add step 1 to `completed_steps`.
 
 Read `.git-workflow/00-git-context.md` and `.git-workflow/01-code-review.md`.
 
-Use the Task tool:
+Start a subagent (`Agent`):
 
 ```
-Task:
-  subagent_type: "code-reviewer"
+Agent:
+  subagent_type: "programming-skills:code-reviewer"
   description: "Analyze changes for dependencies and breaking changes"
   prompt: |
     Analyze the changes for dependency and breaking change issues.
@@ -186,10 +186,10 @@ If `--skip-tests` flag is set, skip to Phase 3. Write a note in `.git-workflow/0
 
 Read `.git-workflow/00-git-context.md` and `.git-workflow/01-code-review.md`.
 
-Use the Task tool:
+Start a subagent (`Agent`):
 
 ```
-Task:
+Agent:
   subagent_type: "general-purpose"
   description: "Execute test suites for modified code"
   prompt: |
@@ -227,10 +227,10 @@ Update `state.json`: set `current_step` to 4, add step 3 to `completed_steps`.
 
 Read `.git-workflow/03-test-results.md` and `.git-workflow/02-breaking-changes.md`.
 
-Use the Task tool:
+Start a subagent (`Agent`):
 
 ```
-Task:
+Agent:
   subagent_type: "general-purpose"
   description: "Identify test gaps and recommend additional tests"
   prompt: |
@@ -294,11 +294,11 @@ Do NOT proceed to Phase 3 until the user approves. If tests are failing, the use
 
 Read `.git-workflow/00-git-context.md` and `.git-workflow/03-test-results.md`.
 
-Use the Task tool:
+Start a subagent (`Agent`):
 
 ```
-Task:
-  subagent_type: "code-reviewer"
+Agent:
+  subagent_type: "programming-skills:code-reviewer"
   description: "Categorize changes for commit message"
   prompt: |
     Analyze all changes and categorize them according to Conventional Commits specification.
@@ -329,10 +329,10 @@ Update `state.json`: set `current_step` to 6, add step 5 to `completed_steps`.
 
 Read `.git-workflow/05-change-categorization.md` and `.git-workflow/02-breaking-changes.md`.
 
-Use the Task tool:
+Start a subagent (`Agent`):
 
 ```
-Task:
+Agent:
   subagent_type: "general-purpose"
   description: "Create Conventional Commits message for changes"
   prompt: |
@@ -389,10 +389,10 @@ Do NOT proceed to Phase 4 until the user approves.
 
 Read `.git-workflow/00-git-context.md`, `.git-workflow/06-commit-messages.md`, and all previous step files.
 
-Use the Task tool:
+Start a subagent (`Agent`):
 
 ```
-Task:
+Agent:
   subagent_type: "general-purpose"
   description: "Prepare branch strategy and validate push readiness"
   prompt: |
@@ -480,10 +480,10 @@ If `--no-push` flag is set, skip this phase entirely.
 
 Read all `.git-workflow/*.md` files.
 
-Use the Task tool:
+Start a subagent (`Agent`):
 
 ```
-Task:
+Agent:
   subagent_type: "general-purpose"
   description: "Create comprehensive PR description"
   prompt: |

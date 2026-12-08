@@ -39,7 +39,7 @@ Build a draft of the PRD maturity checklist (end of `prd-template.md`) from ever
 
 ### How to ask
 
-1. Use `AskUserQuestion`. Group **independent** questions in one call (up to 4). Ask one at a time only when an answer changes the next question.
+1. Ask the user (`AskUserQuestion`). Group **independent** questions in one call (up to 4). Ask one at a time only when an answer changes the next question.
 2. For each product decision, give your recommendation and why, then ask.
 3. Do not assume; if something is unclear, ask. If the user starts answering with technical detail (endpoints, tables), note it under "Technical Notes" for `/workflow-specify` instead of designing it here.
 4. For size M, 3 to 5 questions are usually enough. Stop as soon as the checklist is complete; do not ask to fill sections for the sake of it.

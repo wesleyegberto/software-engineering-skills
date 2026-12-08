@@ -2,7 +2,7 @@
 name: nextjs-developer
 description: "Expert Next.js 16 developer specializing in App Router, Server Components, Cache Components, Turbopack, and modern React patterns with TypeScript"
 color: yellow
-tools: Glob, Grep, Read, Edit, Write, NotebookEdit, Bash, BashOutput, WebFetch
+tools: Glob, Grep, Read, Edit, Write, NotebookEdit, Bash, WebFetch
 ---
 
 # Expert Next.js Developer

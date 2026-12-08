@@ -24,7 +24,7 @@ Mode `unit` is never split: a unit is small by design.
 
 ## Subagents
 
-Spawn them with the Agent tool, `subagent_type: general-purpose`, all in one message so they run in parallel. Subagents never write files: each answers in its final message, and you write the report.
+Spawn them as general-purpose subagents (`Agent`, `subagent_type: general-purpose`), all in one message so they run in parallel. Subagents never write files: each answers in its final message, and you write the report.
 
 - **Below the threshold**: one subagent, `focus` as you were given it (default `all`).
 - **Above the threshold**: one subagent per lens (next section), at most **5** in total. If the split by unit would exceed 5, merge the smallest groups of the same stack until it fits.
@@ -32,7 +32,7 @@ Spawn them with the Agent tool, `subagent_type: general-purpose`, all in one mes
 Prompt of each subagent (fill the `<...>`; pass the other inputs through verbatim, except `output`):
 
 ```
-Use the Skill tool to load `workflow:workflow-verify` and follow its mode `<unit|feature>`.
+Load the `workflow:workflow-verify` skill (`Skill`) and follow its mode `<unit|feature>`.
 
 - context: lens
 - focus: <all | conformance | code-review>

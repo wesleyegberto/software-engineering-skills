@@ -108,7 +108,7 @@ Every item of the spec is delivered by exactly one unit: each `SC-n` in the unit
 
 Present together: the "Breakdown" table of the plan (format in Step 6; show it as it will be saved, not another version of it), any coverage gap or not planned item, the scenarios per tag (how many `[unit]`, `[integration]`, `[e2e]`, `[manual]`), and the top 3 delivery risks (ordering, hard-to-reverse steps, external dependencies), each with a mitigation.
 
-Ask once via `AskUserQuestion`: **Approve** / **Request changes** (say what) / **Pause**. Also ask if the granularity and dependency order are right. Iterate until approved.
+Ask the user once (`AskUserQuestion`): **Approve** / **Request changes** (say what) / **Pause**. Also ask if the granularity and dependency order are right. Iterate until approved.
 
 ---
 

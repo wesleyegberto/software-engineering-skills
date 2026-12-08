@@ -42,7 +42,7 @@ Shall I start the team and begin the feature development workflow?
 2. No — I'll implement manually
 ```
 
-Use `AskUserQuestion` to present this message and wait for confirmation before continuing.
+Present this message to the user and wait for confirmation (`AskUserQuestion`) before continuing.
 If the user selects option 2, stop and let them proceed on their own.
 
 ---
@@ -71,7 +71,7 @@ If the prompt that invoked this skill contains a section named **"Pre-supplied c
 
 1. Do **not** interview the user and skip Phases 1 to 3 and PHASE CHECKPOINT 1.
 2. Read the files listed in the prompt. Do not copy them: write one-line pointers to them in the `.python-dev/` phase files that later steps expect, and run `$SESSION step 4`. When a later step says to insert the full contents of one of those phase files into a subagent prompt, give the subagent the **path** of the supplied file instead and tell it to read that file first (requirements: the story in `plan.md` and the use cases and scenarios it lists in `spec.md`; codebase analysis: `codebase-analysis.md`; architecture: `architecture.md`, or the "Architectural Decisions" section of `spec.md` (older plans: of `plan.md`) when there is no `architecture.md`).
-3. Continue at **Phase 4** (implementation), then run the quality phase (tests, verification, review, bounded fix loop) as written. In workflow mode you run unattended inside a subagent: do **not** call `AskUserQuestion`, so PHASE CHECKPOINTS 2 and 3 are not stops (write their summaries into the phase files and your final report instead), and do **not** commit, push or open a PR: in Phase 6, skip the delivery summary and the approval, commit and PR sub-steps: run `$SESSION finish --dest <artifact destination the prompt gives> --only "implementation.md quality.md"`, which moves only those two files and deletes `.python-dev/` (the other phase files and `state.json` are working copies; the orchestrator reads only those two). If you cannot spawn subagents, run each quality step inline, in the same order and with the same instructions.
+3. Continue at **Phase 4** (implementation), then run the quality phase (tests, verification, review, bounded fix loop) as written. In workflow mode you run unattended inside a subagent: do **not** ask the user anything (`AskUserQuestion`), so PHASE CHECKPOINTS 2 and 3 are not stops (write their summaries into the phase files and your final report instead), and do **not** commit, push or open a PR: in Phase 6, skip the delivery summary and the approval, commit and PR sub-steps: run `$SESSION finish --dest <artifact destination the prompt gives> --only "implementation.md quality.md"`, which moves only those two files and deletes `.python-dev/` (the other phase files and `state.json` are working copies; the orchestrator reads only those two). If you cannot spawn subagents, run each quality step inline, in the same order and with the same instructions.
 4. If a required file is missing or contradicts the story, stop and ask instead of guessing.
 
 **External review.** If the prompt also contains a section named **"External review (factory mode)"** (sent by the workflow factory), an independent reviewer and the orchestrator's own test run follow your work. In that case skip this skill's code review: do not spawn the code reviewer, do not write its review file and do not run the review part of the fix loop. Still write the tests, run them and run the verification step, and still fix failed tests and failed verification gates within the bounded fix loop. In the quality summary, where the code review findings would go, write that the code review was left to the external reviewer.
@@ -84,7 +84,7 @@ When no such section is present, ignore this one and follow the full flow.
 
 1. **Execute steps in order.** Do NOT skip ahead, reorder, or merge steps.
 2. **Write output files.** Each step MUST produce its output file in `.python-dev/` before the next step begins. Read from prior step files — do NOT rely on context window memory.
-3. **Stop at checkpoints.** When you reach a `PHASE CHECKPOINT`, you MUST stop and wait for explicit user approval using `AskUserQuestion`. Do NOT continue automatically.
+3. **Stop at checkpoints.** When you reach a `PHASE CHECKPOINT`, you MUST stop and wait for explicit user approval (`AskUserQuestion`). Do NOT continue automatically.
 4. **Halt on failure.** If any agent errors or a step cannot be completed, STOP immediately and ask the user how to proceed.
 5. **Architecture before code.** The `backend-architect` step MUST complete and be approved before implementation begins. Do NOT skip or merge it with implementation.
 6. **Never enter plan mode autonomously.** Do NOT call `EnterPlanMode` — this skill IS the plan. Execute it.
@@ -107,7 +107,7 @@ Two scripts ship in this skill's `scripts/` folder. Resolve them from this skill
 
 Run `$SESSION status`.
 
-- `status=in_progress` or `status=paused`: ask via `AskUserQuestion`:
+- `status=in_progress` or `status=paused`: ask the user (`AskUserQuestion`):
 
   ```
   Found an in-progress Python feature session:
@@ -133,7 +133,7 @@ Run `$SESSION init "$ARGUMENTS"`. It creates `.python-dev/state.json` with the f
 
 ### Step 1: Requirements Gathering
 
-Gather requirements through interactive Q&A using `AskUserQuestion`. Ask ONE question at a time — do NOT dump all questions at once.
+Gather requirements by asking the user (`AskUserQuestion`). Ask ONE question at a time — do NOT dump all questions at once.
 
 **Questions to ask (in order):**
 
@@ -268,7 +268,7 @@ Launch the architecture agent:
 
 ```
 Agent:
-  subagent_type: "backend-architect"
+  subagent_type: "architecture:backend-architect"
   description: "Design Python backend architecture for $FEATURE"
   prompt: |
     You are a backend architect. Design the detailed technical architecture for this
@@ -321,7 +321,7 @@ Agent:
     - Technical risks and proposed mitigations
     - Known constraints or trade-offs
 
-    Use the `Skill` tool with the following skills to guide your design decisions:
+    Load the following skills to guide your design decisions (`Skill`):
     - "software-architecture" — for architectural styles, patterns, and ADR guidance
     - "architecture-system-design" — for distributed systems and scalability decisions
     - "python:python-design-patterns" — for idiomatic Python structuring of the design
@@ -339,7 +339,7 @@ Run `$SESSION done 3` and `$SESSION step checkpoint-1`.
 
 ## PHASE CHECKPOINT 1 — Architecture Review
 
-You MUST stop here. Present a concise summary and ask via `AskUserQuestion`:
+You MUST stop here. Present a concise summary and ask the user (`AskUserQuestion`):
 
 ```
 Architecture design complete. Review .python-dev/architecture.md for full details.
@@ -414,7 +414,7 @@ Agent:
        expensive endpoints; security events (auth failures, permission denials,
        sensitive changes) logged without secrets.
 
-    Use the `Skill` tool with the following skills as needed:
+    Load the following skills as needed (`Skill`):
     - "python:python-design-patterns" — for idiomatic structuring and design patterns
     - "python:python-type-safety" — for type hints and static typing decisions
     - "python:python-async-patterns" — for async/await, concurrency, and background task patterns
@@ -466,7 +466,7 @@ Run `$SESSION done 4` and `$SESSION step checkpoint-2`.
 
 ## PHASE CHECKPOINT 2 — Implementation Review
 
-You MUST stop here. Ask via `AskUserQuestion`:
+You MUST stop here. Ask the user (`AskUserQuestion`):
 
 ```
 Implementation complete. Review .python-dev/implementation.md for full details.
@@ -555,7 +555,7 @@ Agent:
     Run the tests you wrote and fix failures that come from the tests themselves. If a
     failure points to a bug in the implementation, do not change production code: report it.
 
-    Use the `Skill` tool with:
+    Load these skills (`Skill`):
     - "python:python-testing-patterns" — for pytest patterns, fixtures, mocking
     - "python:temporal-python-testing" — if the feature involves Temporal workflows
 
@@ -629,7 +629,7 @@ Agent:
         thread pool executor if the driver is sync-only.
     ```
 
-    Use the `Skill` tool with:
+    Load these skills (`Skill`):
     - "python:python-anti-patterns" — for common Python pitfalls and anti-patterns
     - "python:python-error-handling" — for exception design review
     - "python:python-performance-optimization" — for profiling and optimization checks
@@ -680,7 +680,7 @@ Run `$SESSION done 5` and `$SESSION step checkpoint-3`.
 
 ## PHASE CHECKPOINT 3 — Quality Review
 
-You MUST stop here. Ask via `AskUserQuestion`:
+You MUST stop here. Ask the user (`AskUserQuestion`):
 
 ```
 Testing and code review complete. Review .python-dev/quality.md for full details.
@@ -759,7 +759,7 @@ Read all `.python-dev/*.md` files and write:
 5. [Step 5 — edge cases to verify manually]
 ```
 
-Present the summary to the user and ask via `AskUserQuestion`:
+Present the summary to the user and ask the user (`AskUserQuestion`):
 
 ```
 Feature implementation is complete. Here's what was built:
@@ -800,7 +800,7 @@ Co-Authored-By: Claude Code
 
 4. Confirm the commit succeeded with `git status`.
 
-Then ask via `AskUserQuestion`:
+Then ask the user (`AskUserQuestion`):
 
 ```
 Changes committed successfully.

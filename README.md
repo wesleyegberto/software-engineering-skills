@@ -126,24 +126,16 @@ claude plugin install workflow@software-engineering-skills
 ### Antigravity
 
 ```bash
-# Local path
 git clone https://github.com/wesleyegberto/software-engineering-skills.git
-
-# Install extensions
-agy plugin install ./software-engineering-skills/plugins/programming-skills/
-agy plugin install ./software-engineering-skills/plugins/java/
-agy plugin install ./software-engineering-skills/plugins/python/
-agy plugin install ./software-engineering-skills/plugins/node/
-agy plugin install ./software-engineering-skills/plugins/frontend/
-agy plugin install ./software-engineering-skills/plugins/devops/
-agy plugin install ./software-engineering-skills/plugins/docs/
-agy plugin install ./software-engineering-skills/plugins/architecture/
-agy plugin install ./software-engineering-skills/plugins/workflow/
+cd software-engineering-skills
+./install_antigravity.sh
 ```
+
+Antigravity loads the agents from the plugin, but an unknown tool name in an agent's `tools:` can hang the subagent and `model:` accepts only `inherit`/`flash`/`pro`. The installer runs `scripts/setup-agents.py --target antigravity`, which stages each plugin in `build/antigravity/<plugin>/` with the agents' frontmatter reduced to `name` and `description`, and installs the staged copies. Run it again after pulling changes.
 
 ### Cursor
 
-Each plugin has a `.cursor-plugin/plugin.json` and the repo has a `.cursor-plugin/marketplace.json`.
+Each plugin has a `.cursor-plugin/plugin.json` and the repo has a `.cursor-plugin/marketplace.json`. Cursor reads the agents as they are: it ignores `tools:` and honours `readonly: true`, which the read-only agents declare.
 
 ```bash
 git clone https://github.com/wesleyegberto/software-engineering-skills.git
@@ -154,18 +146,28 @@ git clone https://github.com/wesleyegberto/software-engineering-skills.git
 
 ### Codex
 
-Each plugin has a `.codex-plugin/plugin.json` and the marketplace lives in `.agents/plugins/marketplace.json`. Codex plugins load only **skills** (agents and commands are not supported).
+Each plugin has a `.codex-plugin/plugin.json` and the marketplace lives in `.agents/plugins/marketplace.json`. Codex plugins load only **skills**; commands are not supported, and the agents are installed separately as Codex custom agents.
 
 ```bash
-codex plugin marketplace add https://github.com/wesleyegberto/software-engineering-skills.git
-# or local
-codex plugin marketplace add ./software-engineering-skills
+git clone https://github.com/wesleyegberto/software-engineering-skills.git
+cd software-engineering-skills
+./install_codex.sh   # adds the marketplace and writes the agents to ~/.codex/agents/*.toml
 ```
+
+`scripts/setup-agents.py --target codex` converts each `plugins/<plugin>/agents/*.md` into a custom agent TOML (`name`, `description`, `developer_instructions`; `features.shell_tool = false` when the agent has no `Bash`). It only overwrites files it generated itself. Run it again after pulling changes.
 
 Then run `/plugins` in Codex and install the desired plugins (`programming-skills` first).
 
 > [!NOTE]
 > Cursor/Codex manifests are generated from `.claude-plugin/plugin.json`. After changing a plugin's metadata, run `python3 scripts/generate-manifests.py`.
+
+### Claude Code tools on other hosts
+
+Skills, commands and agents are written as prose that works on any host, with the Claude Code tool as a hint in parentheses: "ask the user (`AskUserQuestion`)", "start the `code-reviewer` subagent (`Agent`)", "load the `x` skill (`Skill`)", "stop the agent (`TaskStop`)". Subagent specs use an `Agent:` block with `subagent_type: "plugin:name"`, and plan-mode rules sit on their own line.
+
+- Claude Code, Cursor and Codex read the source as it is; the hints cost a few tokens and the prose still reads correctly.
+- For Codex agents and for every file staged for Antigravity, `scripts/setup-agents.py` runs `scripts/tool_hints.py`, which removes the hints and the plan-mode lines, rewrites the `Agent:` blocks to `Subagent:` / `agent: "name"`, drops the `plugin:` prefixes (other hosts name agents and skills without them) and adds one line on running subagent steps inline when the host has no subagents.
+- `scripts/tool_hints.py --check` (also run by `scripts/sync-shared.sh --check`) fails when a file names a Claude Code tool outside these forms. `python3 scripts/tool_hints.py <file>` prints a file as the other hosts get it.
 
 ## Usage
 
@@ -407,7 +409,10 @@ The `scripts/` directory contains utilities for maintaining the repository:
   python scripts/validate-skills.py --format json        # JSON output for CI
   ```
 - `shared/` — canonical copies of the bash scripts that skills run instead of re-deriving deterministic steps: `feature-session.sh` (session state of the `*-feature-development` skills) and `verify.sh` (quality gates with real exit codes, test counts and coverage). Plugins are installed separately, so each skill ships its own copy in `<skill>/scripts/`.
-- `sync-shared.sh` — copies `scripts/shared/` into the skills that use them; `--check` fails when a copy is out of date. Run it after editing anything in `scripts/shared/`. Maintenance guide (commands, state format, gates per stack, how to extend and test): [`scripts/shared/README.md`](scripts/shared/README.md).
+- `sync-shared.sh` — copies `scripts/shared/` into the skills that use them; `--check` fails when a copy is out of date or a Claude Code tool is named outside the canonical hint forms (`tool_hints.py --check`). Run it after editing anything in `scripts/shared/`. Maintenance guide (commands, state format, gates per stack, how to extend and test): [`scripts/shared/README.md`](scripts/shared/README.md).
+
+- `tool_hints.py` — lints the Claude Code tool hints (`--check`) and strips them for the other hosts (see [Claude Code tools on other hosts](#claude-code-tools-on-other-hosts)).
+- `setup-agents.py` — installs the agents on hosts that need another format, with the tool hints stripped: `--target codex` writes Codex custom agents to `~/.codex/agents/`, `--target antigravity` stages the plugins in `build/antigravity/`. Called by `install_codex.sh` and `install_antigravity.sh`.
 
 Original scripts are available [here](https://github.com/Jeffallan/claude-skills/tree/main/scripts)
 

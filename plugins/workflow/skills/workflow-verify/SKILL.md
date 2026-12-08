@@ -31,7 +31,7 @@ You verify that what was built is what the PRD and the spec asked for. Read-only
 Decide how to run first, reading only `git diff --stat` and the size and "Breakdown" table of `plan.md`; the first rule that applies wins:
 
 1. **`context: lens`**: run inline the checks of `focus` and answer only with the lens output (`references/fan-out.md`): no verdict, no files.
-2. **No Agent tool, or spawning fails**: run inline. Without `context: clean`, start the summary with "Verified in the calling session, not in a clean context".
+2. **Subagents unavailable (`Agent`), or spawning fails**: run inline. Without `context: clean`, start the summary with "Verified in the calling session, not in a clean context".
 3. **`context: clean`, and mode `unit` or below the fan-out threshold** (`references/fan-out.md`): run inline.
 4. **Otherwise: coordinate** (`references/fan-out.md`).
 
@@ -44,7 +44,7 @@ Inline runs check only what `focus` covers; the matrix exists only when it inclu
 
 ## Code review step
 
-- A path: Read that file and apply it. A skill name: load it with the Skill tool; if it points to a criteria-only file (e.g. `references/criteria.md`), read only that file.
+- A path: Read that file and apply it. A skill name: load it (`Skill`); if it points to a criteria-only file (e.g. `references/criteria.md`), read only that file.
 - Use only its criteria. Ignore its preflight (you already have the diff: never fall back to a plain `git diff`), its output format, its own verdict and any question to the user.
 - Map its severities to the ones below (P0 → critical, P1 → high, P2 → medium, P3 → low) and drop style-only findings.
 

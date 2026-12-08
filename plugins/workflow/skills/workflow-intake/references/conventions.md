@@ -63,7 +63,7 @@ Every `SC-n` has exactly one:
 
 ## Questions
 
-Use `AskUserQuestion`; group **independent** questions in one call (up to 4). Ask one at a time only when an answer changes the next question.
+Ask the user (`AskUserQuestion`); group **independent** questions in one call (up to 4). Ask one at a time only when an answer changes the next question.
 
 ## Folder argument
 

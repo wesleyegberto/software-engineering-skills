@@ -55,7 +55,7 @@ Shall I start the team and begin the feature development workflow?
 2. No — I'll implement manually
 ```
 
-Use `AskUserQuestion` to present this message and wait for confirmation. If the user selects option 2, stop.
+Present this message to the user and wait for confirmation (`AskUserQuestion`). If the user selects option 2, stop.
 
 ---
 
@@ -82,7 +82,7 @@ If the prompt that invoked this skill contains a section named **"Pre-supplied c
 1. Do **not** interview the user, and skip Phases 1 to 3 and PHASE CHECKPOINT 1.
 2. Read the files listed in the prompt. Do not copy them: write one-line pointers to them in the `.java-dev/` phase files that later steps expect (`requirements.md`, `codebase-analysis.md`, `architecture.md`), and run `$SESSION step 4`.
 3. Where an agent prompt says to read a `.java-dev/` phase file, tell the agent to read the **supplied file** instead (requirements: the story in `plan.md` and the use cases and scenarios it lists in `spec.md`; codebase analysis: `codebase-analysis.md`; architecture: `architecture.md`, or the "Architectural Decisions" section of `spec.md` (older plans: of `plan.md`) when there is no `architecture.md`).
-4. Continue at **Phase 4** (implementation), then run the quality phase (tests, verification, review, bounded fix loop) as written. In workflow mode you run unattended inside a subagent: do **not** call `AskUserQuestion`, so PHASE CHECKPOINTS 2 and 3 are not stops (write their summaries into the phase files and your final report instead), and do **not** commit, push or open a PR: in Phase 6, skip the delivery summary and the approval, commit and PR sub-steps: run `$SESSION finish --dest <artifact destination the prompt gives> --only "implementation.md quality.md"`, which moves only those two files and deletes `.java-dev/` (the other phase files and `state.json` are working copies; the orchestrator reads only those two). If you cannot spawn subagents, run each quality step inline, in the same order and with the same instructions.
+4. Continue at **Phase 4** (implementation), then run the quality phase (tests, verification, review, bounded fix loop) as written. In workflow mode you run unattended inside a subagent: do **not** ask the user anything (`AskUserQuestion`), so PHASE CHECKPOINTS 2 and 3 are not stops (write their summaries into the phase files and your final report instead), and do **not** commit, push or open a PR: in Phase 6, skip the delivery summary and the approval, commit and PR sub-steps: run `$SESSION finish --dest <artifact destination the prompt gives> --only "implementation.md quality.md"`, which moves only those two files and deletes `.java-dev/` (the other phase files and `state.json` are working copies; the orchestrator reads only those two). If you cannot spawn subagents, run each quality step inline, in the same order and with the same instructions.
 5. If a required file is missing or contradicts the story, stop and ask instead of guessing.
 
 **External review.** If the prompt also contains a section named **"External review (factory mode)"** (sent by the workflow factory), an independent reviewer and the orchestrator's own test run follow your work. In that case skip this skill's code review: do not spawn the code reviewer, do not write its review file and do not run the review part of the fix loop. Still write the tests, run them and run the verification step, and still fix failed tests and failed verification gates within the bounded fix loop. In the quality summary, where the code review findings would go, write that the code review was left to the external reviewer.
@@ -95,7 +95,7 @@ When no such section is present, ignore this one and follow the full flow.
 
 1. **Execute steps in order.** Do NOT skip ahead, reorder, or merge steps.
 2. **Write output files.** Each step MUST produce its output file in `.java-dev/` before the next step begins. Read from prior step files — do NOT rely on context window memory.
-3. **Stop at checkpoints.** At a `PHASE CHECKPOINT`, stop and wait for explicit approval using `AskUserQuestion`. Do NOT continue automatically.
+3. **Stop at checkpoints.** At a `PHASE CHECKPOINT`, stop and wait for explicit approval (`AskUserQuestion`). Do NOT continue automatically.
 4. **Halt on failure.** If any agent errors or a step cannot be completed, STOP and ask the user how to proceed.
 5. **Architecture before code.** The architect step MUST complete and be approved before implementation begins.
 6. **Never enter plan mode autonomously.** This skill IS the plan. Execute it.
@@ -118,7 +118,7 @@ Two scripts ship in this skill's `scripts/` folder. Resolve them from this skill
 
 Run `$SESSION status`.
 
-- `status=in_progress` or `status=paused`: ask via `AskUserQuestion`:
+- `status=in_progress` or `status=paused`: ask the user (`AskUserQuestion`):
 
   ```
   Found an in-progress Java feature session:
@@ -142,7 +142,7 @@ Run `$SESSION init "$ARGUMENTS"`. It creates `.java-dev/state.json` with the fea
 
 ## Phase 1: Discovery (Step 1) — Interactive
 
-Gather requirements with `AskUserQuestion`, ONE question at a time, in this order:
+Gather requirements by asking the user (`AskUserQuestion`), ONE question at a time, in this order:
 
 1. **Feature description**: purpose and business domain.
 2. **API contract**: HTTP methods, paths, request/response payloads; share any OpenAPI spec.
@@ -178,7 +178,7 @@ Run `$SESSION done 3` and `$SESSION step checkpoint-1`.
 
 ## PHASE CHECKPOINT 1 — Architecture Review
 
-Stop and ask via `AskUserQuestion`:
+Stop and ask the user (`AskUserQuestion`):
 
 ```
 Architecture design complete. Review .java-dev/architecture.md for full details.
@@ -209,7 +209,7 @@ Run `$SESSION done 4` and `$SESSION step checkpoint-2`.
 
 ## PHASE CHECKPOINT 2 — Implementation Review
 
-Stop and ask via `AskUserQuestion`:
+Stop and ask the user (`AskUserQuestion`):
 
 ```
 Implementation complete. Review .java-dev/implementation.md for full details.
@@ -271,7 +271,7 @@ Run `$SESSION done 5` and `$SESSION step checkpoint-3`.
 
 ## PHASE CHECKPOINT 3 — Quality Review
 
-Stop and ask via `AskUserQuestion`:
+Stop and ask the user (`AskUserQuestion`):
 
 ```
 Testing, verification and review complete. Review .java-dev/quality.md for full details.
@@ -298,7 +298,7 @@ Proceed to Phase 6 only on option 1.
 
 Read all `.java-dev/*.md` files and write `.java-dev/summary.md` (skeleton in `references/templates.md`).
 
-Present the summary and ask via `AskUserQuestion`:
+Present the summary and ask the user (`AskUserQuestion`):
 
 ```
 Feature implementation is complete. Here's what was built:
@@ -335,7 +335,7 @@ Append the attribution trailer your environment specifies for commits, if any.
 
 4. Confirm the commit succeeded with `git status`.
 
-Then ask via `AskUserQuestion`:
+Then ask the user (`AskUserQuestion`):
 
 ```
 Changes committed.

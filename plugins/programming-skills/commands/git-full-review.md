@@ -46,7 +46,7 @@ Show the file count and the list (or its top-level folders when > 30 files) and 
 
 ## Step 2: Parallel review
 
-Spawn the six reviewers in a single response (parallel `Agent` calls, `subagent_type: general-purpose`), each with this prompt, filling `<dimension>`, `<file>` and `<focus>` from the table:
+Spawn the six reviewers in a single response as parallel subagents (`Agent`, `subagent_type: general-purpose`), each with this prompt, filling `<dimension>`, `<file>` and `<focus>` from the table:
 
 ```
 You are reviewing one dimension of a code change: <dimension>.

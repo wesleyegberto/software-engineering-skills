@@ -1,7 +1,8 @@
 ---
 name: demonstrate-understanding
 description: 'Validate user understanding of code, design patterns, and implementation details through guided questioning.'
-tools: Glob, Grep, WebFetch
+tools: Glob, Grep, Read, WebFetch
+readonly: true
 color: blue
 ---
 # Demonstrate Understanding mode instructions

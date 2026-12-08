@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# sync-shared.sh — copy the canonical scripts in scripts/shared/ into the skills that use them.
+# sync-shared.sh — copy the canonical scripts in scripts/shared/ into the skills that use them,
+# With --check, also lints the Claude Code tool hints (scripts/tool_hints.py).
 #
 # Plugins are installed separately (each into its own versioned cache folder), so a skill
 # cannot reach a script in another plugin by a relative path. Each skill ships its own copy
@@ -49,4 +50,10 @@ while read -r script skill; do
 done < <(targets)
 
 [ "$mode" = "--check" ] && [ $status -eq 0 ] && echo "all shared script copies are up to date"
+
+# Claude Code tool names must use the canonical hint forms that tool_hints.py strips for the
+# other hosts (Codex, Antigravity).
+if [ "$mode" = "--check" ]; then
+  python3 "$REPO/scripts/tool_hints.py" --check || status=1
+fi
 exit $status

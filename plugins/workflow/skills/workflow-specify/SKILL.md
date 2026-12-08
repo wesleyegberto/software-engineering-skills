@@ -22,7 +22,7 @@ Shared rules (documents, ids, test-level tags, statuses, folder argument, legacy
    - product `spec.md` (`status: explored`/`specified`) and no `prd.md`: rename it to `prd.md`, add the PRD frontmatter and ids (`J-n`, `BR-n`, `VC-n`) to what is already there, and move technical content (API, data, NFRs) under "Technical Notes";
    - product `spec.md` with a `prd.md` (the old pair, or a PRD the factory derived from it): merge into `prd.md` whatever product content of the old `spec.md` it lacks, technical content under "Technical Notes"; the old `spec.md` is then replaced by the new spec in Step 7.
    Then continue.
-3. Read `prd.md`. If its "Open Questions" are not empty, list them and ask the user to answer or defer them (one `AskUserQuestion` call); record the answers in the PRD before going on.
+3. Read `prd.md`. If its "Open Questions" are not empty, list them and ask the user, in one prompt, to answer or defer them (`AskUserQuestion`); record the answers in the PRD before going on.
 4. Set the PRD frontmatter `status: approved` (starting the specification is the approval; see `conventions.md`).
 5. **Size** comes from the PRD frontmatter. If absent, classify it with `size-triage.md` and tell the user. For XS/S offer `/workflow-quick-fix`.
 6. If `spec.md` already exists with `status: draft`, continue it: keep its ids and complete what is missing.
@@ -84,7 +84,7 @@ From the PRD (including its "Technical Notes") and the codebase analysis, list t
 | UI | the PRD has screens | states, references |
 | Design decision | several valid approaches with trade-offs | which one (give your recommendation and why) |
 
-`AskUserQuestion`, grouping independent questions (up to 4). If the code contradicts the PRD, say so and ask. Do not re-ask product questions the PRD answers.
+Ask the user (`AskUserQuestion`), grouping independent questions (up to 4). If the code contradicts the PRD, say so and ask. Do not re-ask product questions the PRD answers.
 
 ## Step 3 — Use cases and contracts
 
@@ -134,8 +134,8 @@ Agent:
     risks with a mitigation each. Do not repeat endpoints, payloads, tables or scenarios: link
     to their ids in spec.md.
 
-    Use the Skill tool with "architecture:architecture-designer" and
-    "architecture:software-architecture-patterns" to guide decisions, when they are available.
+    Load the `architecture:architecture-designer` and
+    `architecture:software-architecture-patterns` skills (`Skill`) to guide decisions, when they are available.
 ```
 
 Estimate complexity once the architecture is known: above roughly 40 tasks of work, suggest splitting the scope before planning.
@@ -150,7 +150,7 @@ Save `spec.md` with `status: draft` (and `architecture.md` for L/XL).
 
 ### Size S/M — one gate
 
-Present together: a short summary of the codebase analysis (reuse, impact), the use cases and the number of scenarios per tag, the architectural decisions, the result of the coverage check (gaps and "Not Covered" items), and the top technical risks with a mitigation each. Ask once via `AskUserQuestion`: **Approve** / **Request changes** (say what) / **Pause**.
+Present together: a short summary of the codebase analysis (reuse, impact), the use cases and the number of scenarios per tag, the architectural decisions, the result of the coverage check (gaps and "Not Covered" items), and the top technical risks with a mitigation each. Ask the user once (`AskUserQuestion`): **Approve** / **Request changes** (say what) / **Pause**.
 
 ### Size L/XL — two gates
 

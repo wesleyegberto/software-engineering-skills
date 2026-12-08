@@ -32,7 +32,8 @@ All documentation is written to a new `C4-Documentation/` directory in the repos
 
 For each directory, starting from the deepest:
 
-- Use Task tool with subagent_type="c4-code"
+- Start a general-purpose subagent (`Agent`, `subagent_type: "general-purpose"`)
+- Tell the agent to read and follow `references/c4-code.md` from the `c4-model` skill
 - Prompt: |
   Analyze the code in directory: [directory_path]
 
@@ -88,7 +89,8 @@ For each directory, starting from the deepest:
 
 For each identified component:
 
-- Use Task tool with subagent_type="c4-component"
+- Start a general-purpose subagent (`Agent`, `subagent_type: "general-purpose"`)
+- Tell the agent to read and follow `references/c4-component.md` from the `c4-model` skill
 - Prompt: |
   Synthesize the following C4 Code-level documentation files into a logical component:
 
@@ -131,7 +133,8 @@ For each identified component:
 
 ### 2.3 Create Master Component Index
 
-- Use Task tool with subagent_type="c4-component"
+- Start a general-purpose subagent (`Agent`, `subagent_type: "general-purpose"`)
+- Tell the agent to read and follow `references/c4-component.md` from the `c4-model` skill
 - Prompt: |
   Create a master component index that lists all components in the system.
 
@@ -166,7 +169,8 @@ For each identified component:
 
 ### 3.2 Map Components to Containers
 
-- Use Task tool with subagent_type="c4-container"
+- Start a general-purpose subagent (`Agent`, `subagent_type: "general-purpose"`)
+- Tell the agent to read and follow `references/c4-container.md` from the `c4-model` skill
 - Prompt: |
   Synthesize components into containers based on deployment definitions.
 
@@ -239,7 +243,8 @@ For each identified component:
 
 ### 4.2 Create Context Documentation
 
-- Use Task tool with subagent_type="c4-context"
+- Start a general-purpose subagent (`Agent`, `subagent_type: "general-purpose"`)
+- Tell the agent to read and follow `references/c4-context.md` from the `c4-model` skill
 - Prompt: |
   Create comprehensive C4 Context-level documentation for the system.
 

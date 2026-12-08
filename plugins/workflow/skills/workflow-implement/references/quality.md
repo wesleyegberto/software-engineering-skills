@@ -71,7 +71,7 @@ Failed build, type-check, lint, tests or E2E suite are blockers. Audit findings 
 
 The only code review of the feature, run once after tests and gates pass (or after the last fix round). Its checks and output format live in `workflow:workflow-verify`, mode `feature`; do not copy them here. Review skill per stack: `java:java-code-review` (Java), `python:python-code-review` (Python), `programming-skills:code-review-expert` (others); fullstack: one skill per stack with the files it covers.
 
-Load it **in this session** with the Skill tool, not in a subagent: it coordinates its own clean-context verifiers and merges their findings. Do not read or judge the code yourself while it runs. Inputs (no `context`: this is not a clean session):
+Load it **in this session** (`Skill`), not in a subagent: it coordinates its own clean-context verifiers and merges their findings. Do not read or judge the code yourself while it runs. Inputs (no `context`: this is not a clean session):
 
 ```
 Skill: workflow:workflow-verify, mode `feature`

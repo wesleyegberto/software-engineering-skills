@@ -9,12 +9,12 @@ Orchestrates four specialized agents to generate C4 model architecture documenta
 
 ## C4 Levels Overview
 
-| Level | Agent subagent_type | Input | Output files |
+| Level | Agent instructions | Input | Output files |
 |-------|---------------------|-------|--------------|
-| **Code** | `c4-code` | Source directories | `c4-code-<name>.md` per directory |
-| **Component** | `c4-component` | `c4-code-*.md` files | `c4-component-<name>.md` + index |
-| **Container** | `c4-container` | Component docs + deployment configs | `c4-container.md` + OpenAPI specs |
-| **Context** | `c4-context` | Container/component docs + README/tests | `c4-context.md` |
+| **Code** | `references/c4-code.md` | Source directories | `c4-code-<name>.md` per directory |
+| **Component** | `references/c4-component.md` | `c4-code-*.md` files | `c4-component-<name>.md` + index |
+| **Container** | `references/c4-container.md` | Component docs + deployment configs | `c4-container.md` + OpenAPI specs |
+| **Context** | `references/c4-context.md` | Container/component docs + README/tests | `c4-context.md` |
 
 ## Workflow: Bottom-Up (Standard)
 
@@ -63,16 +63,14 @@ docs/architecture/
 
 ## Invoking the Agents
 
-Use the `Agent` tool with the appropriate `subagent_type`. Example for Code level:
+There are no dedicated `c4-*` agent types. Start a general-purpose subagent (`Agent`, `subagent_type: "general-purpose"`) and tell the agent to read the level's reference file (absolute path inside this skill's `references/` directory) and follow it. Example for Code level:
 
 ```
-Agent(
-  subagent_type="c4-code",
-  prompt="Analyze the directory src/handlers and create C4 Code-level documentation. Save to docs/architecture/c4-code-handlers.md"
-)
+Agent:
+  subagent_type: "general-purpose"
+  description: "C4 Code level: src/handlers"
+  prompt: "Read <skill-dir>/references/c4-code.md and follow its instructions. Analyze the directory src/handlers and create C4 Code-level documentation. Save to docs/architecture/c4-code-handlers.md"
 ```
-
-For the Context level agent, note it lives at `./references/c4-context.md` — use `subagent_type="c4-context"`.
 
 ## Key Principles
 

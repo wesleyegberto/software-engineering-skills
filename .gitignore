@@ -4,3 +4,5 @@
 *.zip
 **/*-eval/
 .claude/
+build/
+__pycache__/

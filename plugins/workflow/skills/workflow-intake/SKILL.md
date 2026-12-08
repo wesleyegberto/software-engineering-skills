@@ -24,7 +24,7 @@ Three source types are supported: **Jira**, **file**, **pasted content**.
    - Looks like an issue key (`ABC-123`) or a Jira URL → **Jira**.
    - Looks like a file path or an `@file` reference → **file**.
    - Long free text in the message → **pasted content**.
-2. If no source was provided, ask once with `AskUserQuestion`:
+2. If no source was provided, ask the user once (`AskUserQuestion`):
    - **Jira** — import from a Jira issue
    - **File** — import from a file
    - **Pasted content** — I will paste the text

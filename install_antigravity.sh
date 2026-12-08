@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 set -e errexit
 
+# Antigravity reads the agents from the plugin, but rejects Claude Code tool names and models:
+# stage copies with the agents' frontmatter reduced to name and description, then install those.
+echo "Staging plugins for Antigravity"
+python3 scripts/setup-agents.py --target antigravity
+
 echo "Installing extensions on Antigravity"
-agy plugin install ./plugins/programming-skills/
-agy plugin install ./plugins/java/
-agy plugin install ./plugins/python/
-agy plugin install ./plugins/node/
-agy plugin install ./plugins/frontend/
-agy plugin install ./plugins/devops/
-agy plugin install ./plugins/docs/
-agy plugin install ./plugins/architecture/
-agy plugin install ./plugins/workflow/
+for plugin in programming-skills java python node frontend devops docs architecture workflow; do
+  agy plugin install "./build/antigravity/$plugin/"
+done

@@ -57,8 +57,8 @@ Artifacts are grouped **by stack**, then **by unit** (`<slug>` = `e1-<slug>`, `s
 
 Check the project root. The first matching row wins; if signals from more than one row match (e.g. `pom.xml` + `package.json`), the project is **fullstack**: use the backend and the frontend rows.
 
-| Signal | Stack | Agent (`subagent_type`) | Temp dir | Artifacts folder | Test command |
-|--------|-------|-------------------------|----------|------------------|--------------|
+| Signal | Stack | Agent | Temp dir | Artifacts folder | Test command |
+|--------|-------|-------|----------|------------------|--------------|
 | `pom.xml` or `build.gradle*` | Java / Spring Boot | `java:java-feature-development` | `.java-dev` | `java` | `./mvnw test` / `./gradlew test` |
 | `package.json` + `nest-cli.json` | NestJS | `node:node-feature-development` | `.node-dev` | `node` | `npm test` |
 | `package.json` + `next.config.*` | Next.js | `frontend:nextjs-feature-development` | `.nextjs-dev` | `nextjs` | `npm test` |
@@ -105,7 +105,7 @@ Enablers are prerequisites. Run them **one at a time**, in dependency order. For
 
 After each enabler:
 - Read the unit's quality result and update `implementation-status.md` (`references/quality.md`, "Reading a unit's quality result"): ✅ Done with the artifact path, ⚠️ Partial + notes, or ❌ Failed + reason.
-- If the agent had a `name` (always with `MONITOR_MODE`), call `TaskStop` with `task_id: <name>` once its result and artifacts are collected. A named agent stays running until stopped.
+- If the agent had a `name` (always with `MONITOR_MODE`), stop it (`TaskStop`, `task_id: <name>`) once its result and artifacts are collected. A named agent stays running until stopped.
 - If an enabler fails, or is ⚠️ Partial with failing tests, **stop** and report the blocker. Do not start stories until it is resolved: stories build on it.
 
 ## Step 4 — Execute user stories (parallel by dependency tier)
@@ -116,7 +116,7 @@ For each story, spawn an agent using `references/agent-prompt.md` (unit type: st
 
 After each tier:
 - Read each story's quality result and update `implementation-status.md`, as for enablers.
-- `TaskStop` every named agent of the tier.
+- Stop every named agent of the tier (`TaskStop`).
 - If a story failed, report and ask: continue with the remaining tiers or pause to fix?
 
 ---
@@ -153,7 +153,7 @@ Then set the Artifacts column of every row in `implementation-status.md` to `.sp
 
 ## Step 7 — Cleanup and final report
 
-1. **Agent cleanup.** `TaskStop` every named agent not yet stopped (e.g. a failed unit where the user paused). No named agent may stay idle when this skill ends.
+1. **Agent cleanup.** Stop (`TaskStop`) every named agent not yet stopped (e.g. a failed unit where the user paused). No named agent may stay idle when this skill ends.
 2. Set `status: done` in the `plan.md` frontmatter only when every enabler and story is ✅ Done, the tests and gates pass, and the feature review has no unresolved Critical/High finding or "Not met" criterion; otherwise leave `implementing`.
 3. Append to `implementation-status.md`:
 

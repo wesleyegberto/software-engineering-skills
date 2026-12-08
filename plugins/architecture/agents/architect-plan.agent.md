@@ -4,6 +4,7 @@ description: "Strategic planning and architecture assistant focused on thoughtfu
 model: sonnet
 color: blue
 tools: Glob, Grep, Read, WebFetch
+readonly: true
 ---
 
 # Plan Mode - Strategic Planning & Architecture Assistant

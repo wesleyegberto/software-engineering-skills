@@ -33,7 +33,7 @@ Agent:
        code that was not built.
 
     ## Skills
-    Use the `Skill` tool as needed:
+    Load these skills as needed (`Skill`):
     - "java:java-spring-boot-expert" — Spring Boot references by baseline (3.x / 4.x)
     - "java:java-tools" — look up symbols and sources (`ja`), build and test (Maven)
     - "java:java-jackknife" — inspect dependency classes

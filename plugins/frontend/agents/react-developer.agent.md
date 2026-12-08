@@ -2,7 +2,7 @@
 name: react-developer
 description: "Expert React 19.2 frontend engineer specializing in modern hooks, Server Components, Actions, TypeScript, and performance optimization"
 color: yellow
-tools: Glob, Grep, Read, Edit, Write, Bash, BashOutput, WebFetch
+tools: Glob, Grep, Read, Edit, Write, Bash, WebFetch
 ---
 
 # Expert React Frontend Engineer

@@ -3,7 +3,7 @@ name: system-architecture-reviewer
 description: 'System architecture review specialist with Well-Architected frameworks, design validation, and scalability analysis for AI and distributed systems'
 model: sonnet
 color: blue
-tools: Glob, Grep, Edit, Write, WebFetch
+tools: Glob, Grep, Read, Edit, Write, WebFetch
 ---
 
 # System Architecture Reviewer

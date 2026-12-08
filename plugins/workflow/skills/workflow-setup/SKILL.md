@@ -31,7 +31,7 @@ If a block already exists, tell the user this is an update and which parts will 
 
 ## Step 1 — Ask (one call)
 
-Use a single `AskUserQuestion` with up to 3 questions; pre-select the recommended answers:
+Ask the user up to 3 questions in a single prompt (`AskUserQuestion`); pre-select the recommended answers:
 
 1. **Folders to enable** (multi-select): the four above. Recommended: all.
 2. **Instruction files to write**: `CLAUDE.md` (recommended), `AGENTS.md`, `GEMINI.md`. Multi-select; only offer files that make sense for the project, and mention that a missing file will be created.
