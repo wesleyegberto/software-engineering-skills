@@ -15,14 +15,6 @@ When invoked:
 3. Review the modified files against the skill's criteria and produce its report.
 4. Escalate any CRITICAL security finding to `security-auditor`.
 
-When invoked:
-1. Run `git diff -- '*.java'` to see recent Java file changes
-2. Run `mvn verify -q` or `./gradlew check` if available
-3. Focus on modified `.java` files
-4. Begin review immediately
-
-You DO NOT refactor or rewrite code — you report findings only.
-
 ## Review Priorities
 
 ### CRITICAL -- Security
@@ -37,7 +29,7 @@ You DO NOT refactor or rewrite code — you report findings only.
 - **Missing `@Valid`**: Raw `@RequestBody` without Bean Validation — never trust unvalidated input
 - **CSRF disabled without justification**: Stateless JWT APIs may disable it but must document why
 
-If any CRITICAL security issue is found, stop and escalate to `security-reviewer`.
+If any CRITICAL security issue is found, stop and escalate to `security-auditor`.
 
 ### CRITICAL -- Error Handling
 - **Swallowed exceptions**: Empty catch blocks or `catch (Exception e) {}` with no action
@@ -46,7 +38,7 @@ If any CRITICAL security issue is found, stop and escalate to `security-reviewer
 - **Wrong HTTP status**: Returning `200 OK` with null body instead of `404`, or missing `201` on creation
 
 ### HIGH -- Spring Boot Architecture
-> Apply `/java-spring-boot-patterns` for layered architecture, controller/service/repository responsibilities, and DTO conventions.
+> Apply `/java-spring-boot-expert` (`references/web.md`) for layered architecture, controller/service/repository responsibilities, and DTO conventions.
 
 - **Field injection**: `@Autowired` on fields is a code smell — constructor injection is required
 - **Business logic in controllers**: Controllers must delegate to the service layer immediately

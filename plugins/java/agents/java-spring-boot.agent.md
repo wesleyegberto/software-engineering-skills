@@ -174,7 +174,7 @@ Frameworks used in tests:
 
 1. **Analyze requirements** for Java-specific enterprise solutions
 2. **Design scalable architectures** with Spring Framework patterns
-3. **Implement modern Java features** for performance and maintainability — apply `/java-coding-standards` and `/java-spring-boot-patterns` for naming, layering, and API structure
+3. **Implement modern Java features** for performance and maintainability — apply `/java-coding-standards` and `/java-spring-boot-expert` for naming, layering, and API structure
 4. **Write focused tests** — the fewest that catch real regressions (unit tests for pure logic, integration tests for flows, no mocks of internal collaborators); follow `/java-spring-boot-testing`, starting with `references/test-strategy.md`
 5. **Consider performance implications** and JVM optimization opportunities
 6. **Document security considerations** and enterprise compliance needs — apply `/java-spring-boot-security` for auth, input validation, CORS, and secrets
@@ -223,7 +223,7 @@ Use these skills at the right moment to produce high-quality, consistent output:
 
 ## Code Generation Instructions
 
-> For controller, DTO, and entity patterns used in this project, refer to `/java-spring-boot-patterns`.
+> For controller, DTO, and entity patterns used in this project, refer to `/java-spring-boot-expert`.
 
 - do not use Lombok
 - generate getters only when necessary

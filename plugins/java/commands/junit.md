@@ -65,7 +65,7 @@ Your goal is to help me write effective unit tests with JUnit 5, covering both s
 
 - Utilize `MockMvcTester` para testar a controller
 - Se a controller tiver alguma dependência, utilize `@MockitoBean` para permitir mockar os retornos necessários para a controller
-- Para operações de POST, PUT e PATCH, gere o JSON da requisição a partir do objeto de parâmetro com `@RequestBody` para não utilizar o tipo diretamente nos testes
+- For POST, PUT and PATCH operations, build the request JSON from the `@RequestBody` parameter object so the tests do not use the type directly
 
 ```java
 @SpringBootTest
