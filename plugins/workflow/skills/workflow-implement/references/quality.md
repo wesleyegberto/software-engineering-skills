@@ -46,14 +46,22 @@ Then compare the unit's "Scenario tests" lines with its acceptance criteria in `
 
 ## Feature-level gates (Step 5)
 
-Run each gate yourself, on the whole tree, for every detected stack (fullstack: both), with the project's own scripts. A gate that is not configured is "not configured", not passed. Never report a result from a command that did not run.
+Run the gates with the verify script in the `scripts/` folder of `workflow-implement` (resolve it from that skill's base directory), from the project root:
+
+```bash
+bash <workflow-implement base dir>/scripts/verify.sh --out .specs/features/<date>-<feature-name>/verification.md
+```
+
+Without `--stack` it verifies every detected stack (fullstack: both). It runs only what the project configures, records a gate that is not configured as NOT CONFIGURED (not passed), takes test counts and coverage from the report files, and appends the tail of each failing log. Exit code 1 means a blocking gate failed. Never report a result from a command that did not run: a gate the script does not cover (Makefile target, custom script) you run yourself and record.
+
+What the script runs per stack:
 
 | Stack | Gates |
 |-------|-------|
-| Java | `./mvnw verify` / `./gradlew build`; static analysis if configured (Checkstyle, SpotBugs, PMD); OWASP Dependency-Check if configured |
-| Node.js / NestJS / React | `npx tsc --noEmit`, `lint`, `build` and test scripts, `npm audit --omit=dev` |
-| Next.js | as Node.js, with `next build` as the build gate |
-| Python | `ruff check`, `mypy`/`pyright` if configured, `pytest`, `pip-audit`/`bandit` if available |
+| Java | wrapper or `mvn`/`gradle`: build (`clean verify -DskipTests` / `assemble`); Checkstyle, SpotBugs, PMD if configured; tests (+ JaCoCo if configured); OWASP Dependency-Check if configured |
+| Node.js / NestJS / React | package manager from the lockfile; `typecheck` script or `tsc --noEmit`; `lint`, `build` and `test` scripts; `npm audit --omit=dev` (pnpm/yarn equivalent) |
+| Next.js | as Node.js; the `build` script is the `next build` gate |
+| Python | via `uv run`/`poetry run` when used; `ruff check` and `ruff format --check`, `mypy`/`pyright` if configured, `pytest` (+ `--cov` with pytest-cov), `pip-audit`/`bandit` if available |
 
 **End-to-end suite.** When `spec.md` has `[e2e]` scenarios, run the project's E2E command once (the one the codebase analysis names; start the application first if needed). No E2E setup: record "not configured" and list those scenarios as manual checks.
 

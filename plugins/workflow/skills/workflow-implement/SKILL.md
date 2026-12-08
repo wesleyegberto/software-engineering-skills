@@ -31,6 +31,7 @@ Artifacts are grouped **by stack**, then **by unit** (`<slug>` = `e1-<slug>`, `s
 ├── plan.md                    ← workflow-plan
 ├── implementation-status.md   ← this skill (source of truth for per-unit status)
 ├── review.md                  ← this skill (feature-level review, Step 5)
+├── verification.md            ← this skill (scripts/verify.sh, Step 5)
 └── artifacts/<stack>/<slug>/  ← implementation.md (files changed) and quality.md (quality result) per unit
 ```
 
@@ -124,13 +125,13 @@ After each tier:
 
 Units already ran their own tests and gates; none reviewed its code. This step checks the whole feature, with its one code review and spec verification; it is also the only quality step of the small-plan shortcut. Run after all stories complete (or on request mid-way).
 
-1. **Tests.** Run the full suite with the test command of **each** detected stack (Step 1 table; fullstack: backend and frontend) and report the result. If `spec.md` has `[e2e]` scenarios, also run the E2E suite once (`references/quality.md`, "End-to-end suite").
-2. **Gates.** Run the feature-level gates for each stack (`references/quality.md`, "Feature-level gates"). Record command and real result.
+1. **Tests and gates.** Run `scripts/verify.sh` once on the whole tree (`references/quality.md`, "Feature-level gates"): it runs the full test suite and the gates of **each** detected stack (fullstack: backend and frontend) and records the real results.
+2. **E2E and extra gates.** If `spec.md` has `[e2e]` scenarios, run the E2E suite once (`references/quality.md`, "End-to-end suite"). Run any project gate the script does not cover. Record command and real result.
 3. **Failures.** For each failed test or gate, map it to its story (use the scenario ids in the test names and the plan's "Breakdown" table) and ask whether to auto-fix or let the user review. Auto-fix: spawn a targeted agent with the failing output and the story context. Re-run steps 1 and 2 after each fix.
 4. **Review.** Once tests and gates pass, load `workflow:workflow-verify` in mode `feature` **in this session** (`references/quality.md`, "Feature-level verification"), then record its result ("Recording the result").
 5. **Findings.** Critical and High findings, and "Not met" criteria, are fixed like failures in step 3; re-run steps 1 and 2 and re-review only the changed files. Medium and Low go to "Known issues / follow-up".
 6. **Bound.** At most **2 fix rounds in total** across steps 3 and 5. If something is still failing or unresolved, report it and stop; do not loop.
-7. Record results in the "Feature Verification" section of `implementation-status.md` (commands, pass/fail, counts, coverage if reported, audit findings).
+7. Record results in the "Feature Verification" section of `implementation-status.md`: the table `verify.sh` wrote (commands, results, counts, coverage, audit findings) plus the E2E and extra gates.
 
 ## Step 6 — Collect artifacts
 

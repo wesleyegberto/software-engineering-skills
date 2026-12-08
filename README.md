@@ -406,6 +406,8 @@ The `scripts/` directory contains utilities for maintaining the repository:
   python scripts/validate-skills.py --skill react-expert # single skill
   python scripts/validate-skills.py --format json        # JSON output for CI
   ```
+- `shared/` — canonical copies of the bash scripts that skills run instead of re-deriving deterministic steps: `feature-session.sh` (session state of the `*-feature-development` skills) and `verify.sh` (quality gates with real exit codes, test counts and coverage). Plugins are installed separately, so each skill ships its own copy in `<skill>/scripts/`.
+- `sync-shared.sh` — copies `scripts/shared/` into the skills that use them; `--check` fails when a copy is out of date. Run it after editing anything in `scripts/shared/`. Maintenance guide (commands, state format, gates per stack, how to extend and test): [`scripts/shared/README.md`](scripts/shared/README.md).
 
 Original scripts are available [here](https://github.com/Jeffallan/claude-skills/tree/main/scripts)
 
@@ -419,6 +421,7 @@ Contributions are welcome! To add a new skill, agent or command:
    ```sh
    python scripts/validate-markdown.py
    python scripts/validate-skills.py
+   scripts/sync-shared.sh --check
    ```
 4. Update the plugin table in this README to reflect the new item and its count.
 

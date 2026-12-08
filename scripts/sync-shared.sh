@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# sync-shared.sh — copy the canonical scripts in scripts/shared/ into the skills that use them.
+#
+# Plugins are installed separately (each into its own versioned cache folder), so a skill
+# cannot reach a script in another plugin by a relative path. Each skill ships its own copy
+# in <skill>/scripts/; this file is the single list of those copies.
+#
+# Usage:
+#   scripts/sync-shared.sh          # copy (overwrite) every target
+#   scripts/sync-shared.sh --check  # exit 1 if any copy differs from its source (for CI / pre-commit)
+
+set -euo pipefail
+
+REPO=$(cd "$(dirname "$0")/.." && pwd)
+SHARED="$REPO/scripts/shared"
+
+FEATURE_DEV_SKILLS="
+plugins/java/skills/java-feature-development
+plugins/node/skills/node-feature-development
+plugins/python/skills/python-feature-development
+plugins/frontend/skills/react-feature-development
+plugins/frontend/skills/nextjs-feature-development
+"
+
+# "<script> <skill dir>" pairs.
+targets() {
+  for skill in $FEATURE_DEV_SKILLS; do
+    echo "feature-session.sh $skill"
+    echo "verify.sh $skill"
+  done
+  echo "verify.sh plugins/java/skills/java-spring-boot-verification-loop"
+  echo "verify.sh plugins/workflow/skills/workflow-implement"
+}
+
+mode="${1:-sync}"
+status=0
+while read -r script skill; do
+  src="$SHARED/$script"
+  dest="$REPO/$skill/scripts/$script"
+  [ -f "$src" ] || { echo "missing source: $src" >&2; exit 2; }
+  [ -d "$REPO/$skill" ] || { echo "missing skill: $skill" >&2; exit 2; }
+  if [ "$mode" = "--check" ]; then
+    if ! cmp -s "$src" "$dest"; then echo "out of date: $skill/scripts/$script"; status=1; fi
+  else
+    mkdir -p "$(dirname "$dest")"
+    cp "$src" "$dest"; chmod +x "$dest"
+    echo "synced: $skill/scripts/$script"
+  fi
+done < <(targets)
+
+[ "$mode" = "--check" ] && [ $status -eq 0 ] && echo "all shared script copies are up to date"
+exit $status

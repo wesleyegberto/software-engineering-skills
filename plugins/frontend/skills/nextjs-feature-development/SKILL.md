@@ -70,8 +70,8 @@ use skill `programming-skills:terminal-monitor` — handles detection (tmux / iT
 If the prompt that invoked this skill contains a section named **"Pre-supplied context (workflow mode)"** (sent by `/workflow-implement`), the requirements, codebase analysis and architecture were already produced and approved by the workflow plugin (`spec.md`, `codebase-analysis.md`, `plan.md` and, for large features, `architecture.md`). In that case this section **overrides** the rules below that forbid skipping steps:
 
 1. Do **not** interview the user and skip Phase 1 and PHASE CHECKPOINT 1.
-2. Read the files listed in the prompt. Do not copy them: write one-line pointers to them in the `.nextjs-dev/` phase files that later steps expect, and set `state.json` to the implementation step. When a later step says to insert the full contents of one of those phase files into a subagent prompt, give the subagent the **path** of the supplied file instead and tell it to read that file first (requirements: the story in `plan.md` and the use cases and scenarios it lists in `spec.md`; codebase analysis: `codebase-analysis.md`; architecture: `architecture.md`, or the "Architectural Decisions" section of `spec.md` (older plans: of `plan.md`) when there is no `architecture.md`).
-3. Continue at **Phase 2** (implementation), then run the quality phase (tests, verification, review, bounded fix loop) as written. In workflow mode you run unattended inside a subagent: do **not** call `AskUserQuestion`, so PHASE CHECKPOINTS 2 and 3 are not stops (write their summaries into the phase files and your final report instead), and do **not** commit, push or open a PR: in Phase 5, skip the delivery summary and the approval, commit and PR sub-steps: move only `implementation.md` and `quality.md` to the artifact destination the prompt gives, then delete `.nextjs-dev/` (the other phase files and `state.json` are working copies; the orchestrator reads only those two). If you cannot spawn subagents, run each quality step inline, in the same order and with the same instructions.
+2. Read the files listed in the prompt. Do not copy them: write one-line pointers to them in the `.nextjs-dev/` phase files that later steps expect, and run `$SESSION step 3`. When a later step says to insert the full contents of one of those phase files into a subagent prompt, give the subagent the **path** of the supplied file instead and tell it to read that file first (requirements: the story in `plan.md` and the use cases and scenarios it lists in `spec.md`; codebase analysis: `codebase-analysis.md`; architecture: `architecture.md`, or the "Architectural Decisions" section of `spec.md` (older plans: of `plan.md`) when there is no `architecture.md`).
+3. Continue at **Phase 2** (implementation), then run the quality phase (tests, verification, review, bounded fix loop) as written. In workflow mode you run unattended inside a subagent: do **not** call `AskUserQuestion`, so PHASE CHECKPOINTS 2 and 3 are not stops (write their summaries into the phase files and your final report instead), and do **not** commit, push or open a PR: in Phase 5, skip the delivery summary and the approval, commit and PR sub-steps: run `$SESSION finish --dest <artifact destination the prompt gives> --only "implementation.md quality.md"`, which moves only those two files and deletes `.nextjs-dev/` (the other phase files and `state.json` are working copies; the orchestrator reads only those two). If you cannot spawn subagents, run each quality step inline, in the same order and with the same instructions.
 4. If a required file is missing or contradicts the story, stop and ask instead of guessing.
 
 **External review.** If the prompt also contains a section named **"External review (factory mode)"** (sent by the workflow factory), an independent reviewer and the orchestrator's own test run follow your work. In that case skip this skill's code review: do not spawn the code reviewer, do not write its review file and do not run the review part of the fix loop. Still write the tests, run them and run the verification step, and still fix failed tests and failed verification gates within the bounded fix loop. In the quality summary, where the code review findings would go, write that the code review was left to the external reviewer.
@@ -83,7 +83,6 @@ When no such section is present, ignore this one and follow the full flow.
 ## CRITICAL BEHAVIORAL RULES
 
 Follow these rules exactly. Violating any of them is a failure.
-
 1. **Execute steps in order.** Do NOT skip ahead, reorder, or merge steps.
 2. **Write output files.** Each step MUST produce its output file in `.nextjs-dev/` before the next step begins. Read from prior step files — do NOT rely on context window memory.
 3. **Stop at checkpoints.** When you reach a `PHASE CHECKPOINT`, you MUST stop and wait for explicit user approval using `AskUserQuestion`. Do NOT continue automatically.
@@ -94,43 +93,40 @@ Follow these rules exactly. Violating any of them is a failure.
 
 ---
 
+## Scripts
+
+Two scripts ship in this skill's `scripts/` folder. Resolve them from this skill's base directory and run them from the project root:
+
+- `$SESSION` = `bash <skill base dir>/scripts/feature-session.sh nextjs` is the only writer of `.nextjs-dev/state.json`; never create or edit that file by hand. Commands: `status`, `init "<feature>"`, `archive`, `step <step> [<phase>]`, `done <step>`, `fix-round`, `pause`, `resume`, `finish`.
+- `$VERIFY` = `bash <skill base dir>/scripts/verify.sh` runs the quality gates and records their real results (exit codes, test counts, coverage).
+
+---
+
 ## Pre-flight Checks
 
 ### 1. Check for existing session
 
-Check if `.nextjs-dev/state.json` exists:
+Run `$SESSION status`.
 
-- If `status` is `"in_progress"`: Read it and ask the user via `AskUserQuestion`:
+- `status=in_progress` or `status=paused`: ask via `AskUserQuestion`:
 
   ```
   Found an in-progress Next.js feature session:
-  Feature: [name from state]
-  Current step: [step from state]
+  Feature: [feature from status]
+  Current step: [step from status]
 
   1. Resume from where we left off
-  2. Start fresh (archives existing session to .nextjs-dev/archive/)
+  2. Start fresh (archives the existing session to .nextjs-dev/archive/)
   ```
 
-- If `status` is `"complete"`: Ask whether to archive and start fresh.
+  Resume: run `$SESSION resume` and continue at the reported step, reading the phase files already in `.nextjs-dev/`. Start fresh: run `$SESSION archive`.
+- `status=complete`: ask whether to archive it (`$SESSION archive`) and start fresh.
 
 ### 2. Initialize state
 
-Create `.nextjs-dev/` directory and `state.json`:
+Run `$SESSION init "$ARGUMENTS"`. It creates `.nextjs-dev/state.json` with the feature, its slug and today's date, which later name the artifact folder.
 
-```json
-{
-  "feature": "$ARGUMENTS",
-  "status": "in_progress",
-  "current_step": 1,
-  "current_phase": 1,
-  "completed_steps": [],
-  "files_created": [],
-  "started_at": "ISO_TIMESTAMP",
-  "last_updated": "ISO_TIMESTAMP"
-}
-```
-
-The feature description (`$FEATURE`) is the full content of `$ARGUMENTS`.
+`$FEATURE` is the full content of `$ARGUMENTS`.
 
 ---
 
@@ -182,7 +178,7 @@ After gathering answers, write:
 [From Q6]
 ```
 
-Update `state.json`: set `current_step` to 2, add `"requirements.md"` to `files_created`.
+Run `$SESSION done 1` and `$SESSION step 2`.
 
 ---
 
@@ -274,7 +270,7 @@ After both agents complete, consolidate their outputs into:
 [Full output from UX designer — user flows, route/component hierarchy, state design]
 ```
 
-Update `state.json`: set `current_step` to `"checkpoint-1"`, add step 2 to `completed_steps`.
+Run `$SESSION done 2` and `$SESSION step checkpoint-1`.
 
 ---
 
@@ -295,7 +291,7 @@ UX design summary: [2-3 bullet points from designer — user flows and route/com
 
 Do NOT proceed to Phase 2 until the user selects option 1.
 If they select option 2, revise the relevant section of `.nextjs-dev/analysis.md` and re-checkpoint.
-If option 3, update `state.json` status to `"paused"` and stop.
+If option 3, run `$SESSION pause` and stop.
 
 ---
 
@@ -380,7 +376,7 @@ Save the agent's summary to:
 - [Any deviations and why — or "None"]
 ```
 
-Update `state.json`: set `current_step` to `"checkpoint-2"`, add step 3 to `completed_steps`.
+Run `$SESSION done 3` and `$SESSION step checkpoint-2`.
 
 ---
 
@@ -525,15 +521,15 @@ After both finish, save their results to `.nextjs-dev/tests.md` and `.nextjs-dev
 
 ### Step 4c: Verification (after 4a and 4b finish)
 
-Run the gates yourself on the current tree; do not delegate and do not infer results. Use the project's own scripts (`package.json` / `pyproject.toml` / Makefile); a gate that is not configured is recorded as "not configured", not as passed.
+Run the gates yourself on the current tree with the verify script; do not delegate and do not infer results:
 
-- Type check: `npx tsc --noEmit`.
-- Lint: the project's `lint` script (`next lint`/ESLint), if configured.
-- Build: the project's `build` script (`next build`); this catches Server/Client Component boundary errors.
-- Tests with coverage: the project's test script; record passed/failed/total and coverage of the new code (informational, not a gate).
-- Security: `npm audit --omit=dev` (record findings; do not auto-upgrade).
+```bash
+$VERIFY --stack nextjs --out .nextjs-dev/verification.md
+```
 
-Save the commands, pass/fail, test counts, coverage % and findings to `.nextjs-dev/verification.md`.
+It detects what the project configures (the package manager from the lockfile; the `typecheck` script or `tsc --noEmit`, and the `lint`, `build` and `test` scripts; `npm audit --omit=dev` (or the pnpm/yarn equivalent); the `build` script is the `next build` gate), runs each gate, and writes a table with the command, the result (PASS, FAIL, NOT CONFIGURED, NOT INSTALLED, FINDINGS), the exit code, and the test counts and coverage read from the report files, plus the tail of every failing log. Exit code 1 means a blocking gate failed. Coverage and security findings are informational, not gates; never auto-upgrade dependencies.
+
+If the project has a gate the script does not run (a Makefile target, a custom `check` or `verify` script), run it yourself and append a row with its command and real result.
 
 ### Consolidate
 
@@ -551,14 +547,14 @@ Write `.nextjs-dev/quality.md` from the three files:
 ### Fix loop (bounded)
 
 If there are Critical or High review findings, or failed gates (build, type-check, lint, tests; coverage is informational, not a gate):
-1. Fix them (directly, or with a focused `frontend:nextjs-developer` agent).
-2. Update `.nextjs-dev/implementation.md` with any additional files changed.
-3. Re-run verification (4c) and re-review only the changed files.
-4. Increment `fix_rounds` in `state.json`.
+1. Run `$SESSION fix-round` first. Exit code 3 means both rounds were already used: do not start another one.
+2. Fix them (directly, or with a focused `frontend:nextjs-developer` agent).
+3. Update `.nextjs-dev/implementation.md` with any additional files changed.
+4. Re-run verification (4c) and re-review only the changed files.
 
 Do at most **2 fix rounds**. If problems remain after that, stop and present them at the checkpoint (or in the final report, in workflow mode) instead of looping.
 
-Update `state.json`: set `current_step` to `"checkpoint-3"`, add step 4 to `completed_steps`.
+Run `$SESSION done 4` and `$SESSION step checkpoint-3`.
 
 ---
 
@@ -701,47 +697,14 @@ Return the PR URL to the user.
 
 ## Completion
 
-Update `state.json`:
-
-```json
-{
-  "status": "complete",
-  "last_updated": "ISO_TIMESTAMP"
-}
-```
-
-#### Move artifacts to feature docs folder
-
-Derive the feature folder name from `$FEATURE`: lowercase, spaces replaced by hyphens, special characters removed (e.g., `"User Profile Page"` → `user-profile-page`). Call this `$FEATURE_SLUG`. Also capture today's date as `$DATE` (format `YYYY-MM-DD`).
-
-Create the destination directory and move all generated files:
-
-```bash
-DATE=$(date +%Y-%m-%d)
-mkdir -p .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs
-mv .nextjs-dev/requirements.md    .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/
-mv .nextjs-dev/analysis.md        .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/
-mv .nextjs-dev/implementation.md  .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/
-mv .nextjs-dev/quality.md         .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/
-mv .nextjs-dev/tests.md         .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/
-mv .nextjs-dev/review.md         .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/
-mv .nextjs-dev/verification.md         .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/
-mv .nextjs-dev/summary.md         .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/
-mv .nextjs-dev/state.json            .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/
-```
-
-After moving, remove the now-empty `.nextjs-dev/` directory:
-
-```bash
-rmdir .nextjs-dev
-```
+Run `$SESSION finish`. It marks the session complete, moves every `.nextjs-dev/*.md` file and `state.json` to `.specs/features/<date>-<slug>/artifacts/nextjs/` (date and slug fixed at `init`), removes `.nextjs-dev/` and prints the destination as `dest=`. Call that path `$DEST`.
 
 Present the final message:
 
 ```
 Next.js feature development complete: $FEATURE
 
-Artifacts saved to .specs/features/$DATE-$FEATURE_SLUG/artifacts/nextjs/:
+Artifacts saved to $DEST/:
 - requirements.md    — Requirements
 - analysis.md        — Codebase & UX analysis
 - implementation.md  — Implementation summary
