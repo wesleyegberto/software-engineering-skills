@@ -12,7 +12,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from . import coverage, plan, prompts, state, tester, worktree
-from .models import Factory, Handoff, Node, NodeStatus, Review, TestRun
+from .models import Factory, Handoff, Node, NodeStatus, Review, TestRun, UnitPhase
 from .runner import AgentError, AgentResult, build_options, run_agent
 
 RunFn = Callable[..., Coroutine[Any, Any, AgentResult]]
@@ -109,12 +109,12 @@ def _claim(folder: Path, node_id: str, *, answering: bool) -> tuple[Factory, Nod
         previous = None if answering else _previous(node)
         if not answering:
             node.tests, node.reviews = [], []
-        node.status, node.started_at, node.finished_at = NodeStatus.RUNNING, _now(), None
+        node.status, node.phase, node.started_at, node.finished_at = NodeStatus.RUNNING, "implementing", _now(), None
         snapshot = factory.model_copy(deep=True)
     return snapshot, snapshot.node(node_id), previous, before_attempt
 
 
-_RESTORED = ("status", "attempts", "error", "tests", "reviews", "started_at", "finished_at",
+_RESTORED = ("status", "phase", "attempts", "error", "tests", "reviews", "started_at", "finished_at",
              "handoff", "session_id")
 
 
@@ -129,11 +129,16 @@ def _restore(folder: Path, node_id: str, before: Node, prog: _Progress) -> None:
             n.worktree, n.branch = str(prog.worktree), prog.branch
 
 
+def _set_phase(folder: Path, node_id: str, phase: UnitPhase | None) -> None:
+    with state.transaction(folder) as factory:
+        factory.node(node_id).phase = phase
+
+
 def _record(folder: Path, node_id: str, prog: _Progress, status: NodeStatus,
             error: str | None) -> Node:
     with state.transaction(folder) as factory:
         n = factory.node(node_id)
-        n.status, n.error, n.finished_at = status, error, _now()
+        n.status, n.phase, n.error, n.finished_at = status, None, error, _now()
         n.cost_usd += prog.cost
         n.session_id = prog.session or n.session_id
         n.handoff = prog.handoff or n.handoff
@@ -162,6 +167,18 @@ def in_place_changes(repo: Path, folder: Path) -> list[str]:
     except ValueError:
         rel = None
     return [p for p in worktree.changed_files(repo)
+            if not (p.startswith(".claude/") or (rel and (p == rel or p.startswith(rel + "/"))))]
+
+
+def undeclared_changes(cwd: Path, repo: Path, folder: Path) -> list[str]:
+    """Changes in a unit's worktree, outside the feature folder and `.claude/` (the folder is
+    located in the project checkout, `repo`; `cwd` may be a worktree of it). Git-ignored files
+    never show up here."""
+    try:
+        rel = folder.resolve().relative_to(repo.resolve()).as_posix().rstrip("/")
+    except ValueError:
+        rel = None
+    return [p for p in worktree.changed_files(cwd)
             if not (p.startswith(".claude/") or (rel and (p == rel or p.startswith(rel + "/"))))]
 
 
@@ -248,10 +265,12 @@ async def _pipeline(run: RunFn, prog: _Progress, *, factory: Factory, node: Node
                 return NodeStatus.BLOCKED, ("scenarios without a test that names them: "
                                             + ", ".join(missing))
             scenario_rounds += 1
+            _set_phase(folder, node.id, "implementing")
             handoff = await call("implementer", prompts.missing_tests_prompt(missing),
                                  prog.session, Handoff, "trace.jsonl")
             continue
         if command:
+            _set_phase(folder, node.id, "testing")
             result = await asyncio.to_thread(tester.run_tests, command, cwd,
                                              timeout_s=policy.test_timeout_s,
                                              log_path=art / "test-output.log")
@@ -261,11 +280,13 @@ async def _pipeline(run: RunFn, prog: _Progress, *, factory: Factory, node: Node
                     return NodeStatus.BLOCKED, (f"tests still failing after {test_rounds} fix "
                                                 f"round(s): `{command}`")
                 test_rounds += 1
+                _set_phase(folder, node.id, "implementing")
                 handoff = await call("implementer", prompts.test_fix_prompt(result), prog.session,
                                      Handoff, "trace.jsonl")
                 continue
         if policy.max_review_rounds == 0:
             return NodeStatus.DONE, None
+        _set_phase(folder, node.id, "verifying")
         review: Review = await call("reviewer",
                                     prompts.review_prompt(folder, factory, node, block, handoff),
                                     None, Review, "review-trace.jsonl")
@@ -276,6 +297,7 @@ async def _pipeline(run: RunFn, prog: _Progress, *, factory: Factory, node: Node
             return NodeStatus.BLOCKED, (f"review not approved after {rounds} fix round(s): "
                                         f"{review.summary or 'see findings'}")
         rounds += 1
+        _set_phase(folder, node.id, "implementing")
         handoff = await call("implementer", prompts.fix_prompt(review), prog.session,
                              Handoff, "trace.jsonl")
 
@@ -332,7 +354,10 @@ def _execute(folder: Path, node_id: str, *, repo: Path | None, run: RunFn,
         left: list[str] = []
         message = f"feat({factory.feature}): {node.id} {node.title}"
         if status is NodeStatus.DONE and prog.branch:
-            left = worktree.commit(cwd, message, prog.handoff.files if prog.handoff else None)
+            declared = prog.handoff.files if prog.handoff else None
+            if declared and factory.policy.commit_undeclared:
+                declared = [*declared, *undeclared_changes(cwd, repo, folder)]
+            left = worktree.commit(cwd, message, declared)
         elif status is NodeStatus.DONE and in_place:
             # everything the review saw (the checkout was clean when the unit started), but never
             # the feature folder (run state, documents) or .claude/
@@ -372,6 +397,6 @@ def reset_unit(folder: Path, node_id: str) -> Node:
     """Returns the unit to pending (clears attempts, session, tests and reviews; keeps worktree and cost)."""
     with state.transaction(folder.resolve()) as factory:
         node = _lookup(factory, node_id)
-        node.status, node.attempts, node.tests, node.reviews = NodeStatus.PENDING, 0, [], []
+        node.status, node.phase, node.attempts, node.tests, node.reviews = NodeStatus.PENDING, None, 0, [], []
         node.error = node.session_id = node.handoff = None
     return node

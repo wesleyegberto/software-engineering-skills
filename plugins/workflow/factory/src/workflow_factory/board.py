@@ -86,6 +86,7 @@ def _node_card(factory: Factory, folder: Path, n: Node, done: set[str], live: st
         action = _cmd(folder, "reset", n.id)
     return {
         "id": n.id, "type": n.kind, "title": n.title, "stack": n.stack, "status": n.status.value,
+        "phase": n.phase if n.status is NodeStatus.RUNNING else None,
         "column": column, "depends_on": n.depends_on,
         "waiting_on": [d for d in n.depends_on if d not in done],
         "attempts": n.attempts, "max_attempts": max_attempts, "cost_usd": round(n.cost_usd, 4),

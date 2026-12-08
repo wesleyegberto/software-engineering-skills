@@ -82,6 +82,8 @@
   .tag { font-size: 11px; padding: 0 6px; border-radius: 4px; border: 1px solid var(--line);
          color: var(--muted); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .tag.feature { border: 0; font-weight: 600; cursor: pointer; }
+  .tag.phase { color: var(--run); border-color: color-mix(in srgb, var(--run) 35%, transparent);
+               background: color-mix(in srgb, var(--run) 10%, transparent); font-weight: 600; }
   .card .meta { display: flex; gap: 10px; color: var(--muted); font-size: 12px; flex-wrap: wrap; }
   .card .reason { margin-top: 4px; font-size: 12px; color: var(--warn);
                   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
@@ -249,6 +251,7 @@ const APPROVE_CONFIRM = {
   readiness: "Treat the PRD of “%s” as ready without answering the questions? The next run writes the spec.",
 };
 const KIND_ICON = {stage: "📄", integration: "🔀", enabler: "🧱", story: "📘"};
+const PHASE_LABEL = {implementing: "⚙ implementing", testing: "🧪 testing", verifying: "🔎 verifying"};
 
 function dur(a, b) {
   if (!a) return "";
@@ -327,6 +330,7 @@ function cardHtml(c, lane) {
         title="filter by this feature">${esc(lane.feature)}</span>
       <span class="tag" title="${esc(lane.repo)}">${esc(lane.project)}</span>
       ${c.stack ? `<span class="tag">${esc(c.stack)}</span>` : ""}
+      ${c.status === "running" && c.phase ? `<span class="tag phase">${esc(PHASE_LABEL[c.phase] || c.phase)}</span>` : ""}
       ${flags.map((f) => `<span class="tag">${esc(f)}</span>`).join("")}
     </div>
     ${meta.length ? `<div class="meta">${meta.join("")}</div>` : ""}

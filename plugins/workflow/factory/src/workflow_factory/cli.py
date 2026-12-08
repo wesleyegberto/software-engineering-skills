@@ -128,6 +128,7 @@ def _init(a: argparse.Namespace) -> int:
     policy.open_pr = not a.no_pr
     policy.verify = not a.no_verify
     policy.implementer = a.implementer
+    policy.commit_undeclared = a.commit_undeclared
     for item in a.model or []:
         role, sep, model = item.partition("=")
         if not sep or not model or role not in (*DEFAULT_MODELS, "all"):
@@ -316,6 +317,9 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--in-place", action="store_true",
                    help="no worktrees: run the units one by one in the project checkout, on the feature "
                         "branch, committing each one there; the suite and the PR run from that branch")
+    i.add_argument("--commit-undeclared", action="store_true",
+                   help="also commit the changes a unit left that its handoff did not declare "
+                        "(git-ignored files stay out); by default only the declared files are committed")
     i.add_argument("--context", choices=["lean", "full"], default="lean",
                    help="lean: only the role's plugins; full: every plugin the user has")
     i.add_argument("--test-command", help="suite command (default: detected from the stack)")

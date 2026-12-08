@@ -434,6 +434,26 @@ def test_commit_takes_only_declared_files(project):
     assert "warning: left out of the commit" in state.render_status(state.load(folder))
 
 
+def test_commit_undeclared_policy_takes_what_the_handoff_forgot(project):
+    _, folder = project
+    # the suite leaves a file the implementer did not declare; with the policy on it is committed
+    _with_tests(folder, "echo extra > b.py", max_review_rounds=0, commit_undeclared=True)
+    node = engine.run_unit(folder, "E1", run=_agent(Handoff(status="done", files=["a.py"]), touch="a.py"))
+    wt = Path(node.worktree)
+    assert sorted(_git(wt, "show", "--name-only", "--format=", "HEAD").split()) == ["a.py", "b.py"]
+    assert node.status is NodeStatus.DONE and not node.warnings
+    assert _git(wt, "status", "--porcelain") == ""
+
+
+def test_commit_undeclared_policy_keeps_the_feature_folder_out(project):
+    _, folder = project
+    _with_tests(folder, "true", max_review_rounds=0, commit_undeclared=True)
+    node = engine.run_unit(folder, "E1", run=_agent(Handoff(status="done", files=["a.py"]), touch="a.py"))
+    assert node.status is NodeStatus.DONE
+    changed = _git(Path(node.worktree), "show", "--name-only", "--format=", "HEAD").split()
+    assert changed == ["a.py"] and not any(p.startswith(".specs") for p in changed)
+
+
 def test_commit_fails_when_declared_files_have_no_changes(project):
     _, folder = project
     node = engine.run_unit(folder, "E1", run=_agent(Handoff(status="done", files=["other.py"]), touch="a.py"))
@@ -2482,3 +2502,87 @@ def test_verify_prompt_lists_one_review_skill_per_stack_in_fullstack(tmp_path):
     assert "- java → `" in text and "java-code-review/references/criteria.md" in text
     assert "→ src/A.java" in text
     assert "- react → " in text and "code-review-expert" in text and "→ src/a.tsx" in text
+
+
+def test_dynamic_pool_starts_unblocked_unit_before_slow_peer_finishes(project):
+    _, folder = project
+    (folder / "plan.md").write_text(
+        "## Enabler 1: Base\n\n## Enabler 2: Fast\n\nDepends on: E1\n\n"
+        "## Story 1: Slow\n\nDepends on: E1\n\n## Story 2: After Fast\n\nDepends on: E2\n"
+    )
+    assert main(["init", "--no-verify", str(folder), "--no-tests", "--force", "--parallel", "2"]) == 0
+    s2_started = threading.Event()
+
+    async def run(prompt, options, *, trace_path, timeout_s, schema):
+        if schema is Review:
+            return AgentResult(APPROVED, cost_usd=0.1, session_id="r", num_turns=1)
+        cwd = Path(options.cwd)
+        if "-s2-" in cwd.name:
+            s2_started.set()
+        elif "-s1-" in cwd.name:
+            # S1 only finishes after S2 (which depends on E2) has started in parallel.
+            assert s2_started.wait(timeout=10)
+        (cwd / f"{cwd.name}.txt").write_text("x")
+        return AgentResult(Handoff(status="done"), cost_usd=0.5, session_id="i", num_turns=1)
+
+    out = pipeline.advance(folder, run=run)
+    assert out.code == pipeline.COMPLETE
+    assert s2_started.is_set()
+    assert [n.status for n in state.load(folder).nodes] == [NodeStatus.DONE] * 4
+
+
+def test_integrate_done_resets_failed_status_when_suite_passes(project):
+    repo, folder = project
+    with state.transaction(folder) as f:
+        f.policy.test_commands = {"*": 'case "$PWD" in *-integration) exit 1;; esac'}
+    out = pipeline.advance(folder, run=_agent(Handoff(status="done"), touch=["e1.txt"]))
+    assert out.code == pipeline.ATTENTION
+    assert state.load(folder).integration.status is NodeStatus.FAILED
+
+    with state.transaction(folder) as f:
+        f.policy.test_commands = {"*": "true"}
+    assert pipeline.integrate_done(folder, repo) is None
+    integ = state.load(folder).integration
+    assert integ.status is NodeStatus.PENDING
+    assert integ.error is None
+
+
+def test_unit_phase_tracks_implementing_testing_verifying_and_clears(project, monkeypatch):
+    from workflow_factory import board
+
+    repo, folder = project
+    with state.transaction(folder) as f:
+        f.policy.test_commands = {"*": "true"}
+
+    seen: list[tuple[str | None, str | None]] = []
+    real_run_tests = tester.run_tests
+
+    def record_phase():
+        n = state.load(folder).node("E1")
+        lane = board.feature_lane(folder, state.load(folder), str(repo))
+        card = next(c for c in lane["cards"] if c["id"] == "E1")
+        seen.append((n.phase, card["phase"]))
+
+    def tracked_tests(*args, **kwargs):
+        record_phase()
+        return real_run_tests(*args, **kwargs)
+
+    monkeypatch.setattr(tester, "run_tests", tracked_tests)
+
+    async def run(prompt, options, *, trace_path, timeout_s, schema):
+        record_phase()
+        if schema is Review:
+            return AgentResult(APPROVED, cost_usd=0.1, session_id="r", num_turns=1)
+        return AgentResult(Handoff(status="done"), cost_usd=0.5, session_id="i", num_turns=1)
+
+    node = engine.run_unit(folder, "E1", repo=repo, run=run)
+    assert seen == [
+        ("implementing", "implementing"),
+        ("testing", "testing"),
+        ("verifying", "verifying"),
+    ]
+    assert node.status is NodeStatus.DONE
+    assert node.phase is None
+    lane = board.feature_lane(folder, state.load(folder), str(repo))
+    card = next(c for c in lane["cards"] if c["id"] == "E1")
+    assert card["phase"] is None

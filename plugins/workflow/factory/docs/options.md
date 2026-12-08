@@ -158,6 +158,7 @@ The cost shown by `wfactory status` is the nominal API price reported by Claude 
 | `worktree` | true | One git worktree per unit | `--in-place`, `--no-worktree` |
 | `in_place` | false | With `worktree` false: units run one by one in the checkout, committed on the feature branch | `--in-place` |
 | `parallel` | 1 | Units running at the same time; needs worktrees (ignored with `in_place`) | `--parallel` |
+| `commit_undeclared` | false | Also commit what a unit left in its worktree that its handoff did not declare (outside the feature folder and `.claude/`; git-ignored files stay out). Off, only the declared files are committed and the rest is reported as `left out of the commit`. Turn it on for large refactors, where the implementer forgets files and the integration then fails to compile | `--commit-undeclared` |
 | `commit_docs` | true | Commit the feature documents: on the feature branch after `init` and each stage, and the final ones on the integration branch (in place: the feature branch) | — |
 | `incremental_integration` | true | Merge each unit into the integration branch as soon as it is done and run the suite there; later units start from it | — |
 | `delete_unit_branches` | true | After the integration, remove the worktree, branch and saved attempts of every unit it contains (a worktree with uncommitted changes to tracked files is kept) | — |

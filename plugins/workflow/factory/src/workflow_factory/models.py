@@ -86,6 +86,12 @@ class Policy(BaseModel):
     # commit the feature's Markdown documents (PRD, spec, plan, status, phase docs): on the feature
     # branch after init and after each stage, and the final ones on the integration branch
     commit_docs: bool = True
+    # commit, besides the files the implementer declared in its handoff, every other change the
+    # unit left in its worktree (outside the feature folder and `.claude/`; git-ignored files
+    # such as build output stay out). Off: only the declared files are committed, and the rest
+    # is reported as "left out of the commit". Turn it on when units are large refactors, where
+    # the implementer often forgets some files and the integration then breaks.
+    commit_undeclared: bool = False
     # merge each unit into the integration branch as soon as it is done and run the suite there,
     # so conflicts show up early; the next units start from the integration branch
     incremental_integration: bool = True
@@ -196,6 +202,9 @@ class TestRun(BaseModel):
     log: str = ""
 
 
+UnitPhase = Literal["implementing", "testing", "verifying"]
+
+
 class Node(BaseModel):
     id: str  # E1, S1, ...
     kind: Literal["enabler", "story"]
@@ -203,6 +212,7 @@ class Node(BaseModel):
     stack: str | None = None  # key of stacks.STACKS
     depends_on: list[str] = Field(default_factory=list)
     status: NodeStatus = NodeStatus.PENDING
+    phase: UnitPhase | None = None
     attempts: int = 0
     worktree: str | None = None
     branch: str | None = None

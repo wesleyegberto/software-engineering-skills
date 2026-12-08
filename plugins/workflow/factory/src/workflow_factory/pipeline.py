@@ -10,7 +10,7 @@ import asyncio
 import re
 import subprocess
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -429,6 +429,7 @@ def integrate_done(folder: Path, repo: Path) -> str | None:
     with state.transaction(folder) as f:
         i = f.integration
         i.branch, i.worktree, i.error = branch, str(path), None
+        i.status = NodeStatus.PENDING
         i.merged += [n.id for n in fresh if n.id not in i.merged]
     current = _tested_key(path, factory)
     if current == integ.tested_head or not _commands(factory):
@@ -854,6 +855,64 @@ def _verify_outcome(factory: Factory) -> Outcome | None:
 
 # --- scheduler ------------------------------------------------------------
 
+def _run_pool(folder: Path, repo: Path, run: RunFn, workers: int) -> Outcome | None:
+    """Runs units dynamically as worker slots free up, integrating completed units along the way."""
+    def one(node_id: str) -> UnitError | None:
+        try:
+            engine.run_unit(folder, node_id, repo=repo, run=run)
+        except UnitError as exc:
+            return exc
+        return None
+
+    in_flight: dict[Future[UnitError | None], str] = {}
+    stop_reason: Outcome | None = None
+
+    def submit_ready(pool: ThreadPoolExecutor) -> None:
+        if stop_reason is not None or len(in_flight) >= workers:
+            return
+        factory = state.load(folder)
+        running_ids = set(in_flight.values())
+        candidates = [n for n in state.runnable(factory) if n.id not in running_ids]
+        for node in candidates[: workers - len(in_flight)]:
+            in_flight[pool.submit(one, node.id)] = node.id
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        submit_ready(pool)
+        while in_flight:
+            done_futs, _ = wait(in_flight, return_when=FIRST_COMPLETED)
+            errors: list[UnitError] = []
+            for fut in done_futs:
+                in_flight.pop(fut)
+                err = fut.result()
+                if err is not None:
+                    errors.append(err)
+
+            if stop_reason is not None:
+                continue
+
+            if errors:
+                limited = [e for e in errors if isinstance(e, engine.RateLimited)]
+                if limited:
+                    stop_reason = Outcome(
+                        RATE_LIMIT,
+                        f"{limited[0]}. Nothing was lost or counted as an attempt; "
+                        "run `wfactory run` again after that",
+                    )
+                else:
+                    stop_reason = Outcome(ATTENTION, "; ".join(str(e) for e in errors))
+            else:
+                # Submit newly unblocked units before integrating so free slots don't wait on the suite.
+                submit_ready(pool)
+
+            with state.transaction(folder) as changed:  # units changed: integrate again
+                changed.integration.status = NodeStatus.PENDING
+            problem = integrate_done(folder, repo)  # early: conflicts surface with the unit
+            if problem and stop_reason is None:
+                stop_reason = Outcome(ATTENTION, problem)
+
+    return stop_reason
+
+
 def _run_units(folder: Path, repo: Path, run: RunFn, ids: list[str]) -> tuple[str | None, bool]:
     """Runs a batch of units (in parallel when there is more than one).
 
@@ -929,30 +988,35 @@ def advance(folder: Path, *, repo: Path | None = None, run: RunFn = run_agent,
     gates = factory.policy.active_gates()
     isolated = factory.policy.worktree and worktree.toplevel(repo) is not None
     workers = (parallel or factory.policy.parallel) if isolated else 1
-    while True:
-        factory = state.load(folder)
-        candidates = state.runnable(factory)
-        if factory.policy.in_place:  # a retry first: it resumes on what it left in the checkout
-            candidates.sort(key=lambda n: n.status is NodeStatus.PENDING)
-        batch = candidates[:workers]
-        if not batch:
-            break
-        error, limited = _run_units(folder, repo, run, [n.id for n in batch])
-        with state.transaction(folder) as changed:  # units changed: integrate again
-            changed.integration.status = NodeStatus.PENDING
-        problem = integrate_done(folder, repo)  # early: conflicts surface with the unit
-        if problem:
-            return Outcome(ATTENTION, problem)
-        if limited:
-            return Outcome(RATE_LIMIT, f"{error}. Nothing was lost or counted as an attempt; "
-                                       "run `wfactory run` again after that")
-        if error:
-            return Outcome(ATTENTION, error)
-        factory = state.load(folder)
-        if "unit" in gates and any(n.status is not NodeStatus.DONE for n in factory.nodes):
-            ran = _describe([factory.node(n.id) for n in batch])
-            return Outcome(GATE, f"gate unit: {ran}. Review and run `wfactory run` again "
-                                 "to continue")
+    if workers > 1 and "unit" not in gates:
+        stop = _run_pool(folder, repo, run, workers)
+        if stop is not None:
+            return stop
+    else:
+        while True:
+            factory = state.load(folder)
+            candidates = state.runnable(factory)
+            if factory.policy.in_place:  # a retry first: it resumes on what it left in the checkout
+                candidates.sort(key=lambda n: n.status is NodeStatus.PENDING)
+            batch = candidates[:workers]
+            if not batch:
+                break
+            error, limited = _run_units(folder, repo, run, [n.id for n in batch])
+            with state.transaction(folder) as changed:  # units changed: integrate again
+                changed.integration.status = NodeStatus.PENDING
+            problem = integrate_done(folder, repo)  # early: conflicts surface with the unit
+            if problem:
+                return Outcome(ATTENTION, problem)
+            if limited:
+                return Outcome(RATE_LIMIT, f"{error}. Nothing was lost or counted as an attempt; "
+                                           "run `wfactory run` again after that")
+            if error:
+                return Outcome(ATTENTION, error)
+            factory = state.load(folder)
+            if "unit" in gates and any(n.status is not NodeStatus.DONE for n in factory.nodes):
+                ran = _describe([factory.node(n.id) for n in batch])
+                return Outcome(GATE, f"gate unit: {ran}. Review and run `wfactory run` again "
+                                     "to continue")
     factory = state.load(folder)
     open_ = [n for n in factory.nodes if n.status is not NodeStatus.DONE]
     if open_:
