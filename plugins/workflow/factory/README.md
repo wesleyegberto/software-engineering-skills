@@ -4,6 +4,8 @@ Deterministic orchestrator for the `workflow` plugin. It takes a feature from a 
 
 The order of the work, the retries, the tests, the merges and the approvals are plain code. Models are called only to write documents, implement units and review them.
 
+> **Claude Code only.** The factory runs its agents through the Claude Agent SDK, so it needs Claude Code installed and logged in (`claude`), whatever tool you use to write the documents. Its agent options (tool permissions, structured output, session resume, usage-limit events, plugin loading) and the `/workflow-factory-run` skill are specific to Claude Code. On Codex, Cursor, Antigravity or another host, use `/workflow-implement`, which runs on any supported CLI. The PRD, spec and plan written there are the same documents, so the factory can pick them up later from a machine with Claude Code.
+
 ## Documentation
 
 | Document | Read it to |
