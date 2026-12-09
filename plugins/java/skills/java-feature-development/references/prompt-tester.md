@@ -58,7 +58,7 @@ Agent:
       you cannot justify and the ones duplicating another test's scenario.
 
     ## Run
-    Run the tests you wrote (use the `java-tools` skill for the Maven command) and fix
+    Run the tests you wrote (use the `java-test-log` skill: it prints only the result and the failed tests) and fix
     failures that come from the tests themselves. If a failure points to a bug in the
     implementation, do not change production code — report it.
 

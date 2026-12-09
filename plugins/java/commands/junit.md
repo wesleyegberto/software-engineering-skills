@@ -11,7 +11,7 @@ Your goal is to help me write effective unit tests with JUnit 5, covering both s
 - Use a standard Maven or Gradle project structure.
 - Place test source code in `src/test/java`.
 - Include dependencies for `junit-jupiter-api`, `junit-jupiter-engine`, and `junit-jupiter-params` for parameterized tests.
-- Use build tool commands to run tests: `mvn test` or `gradle test`.
+- Run tests through the `java-test-log` skill (it wraps `mvn test` / `gradle test` and prints only the result and the failed tests); fall back to `mvn test` or `gradle test` only if the skill is unavailable.
 
 ## Test Structure
 

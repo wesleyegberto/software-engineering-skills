@@ -10,7 +10,7 @@ metadata:
   role: orchestrator
   scope: implementation
   output-format: code + summary
-  related-skills: java-spring-boot-expert, java-spring-boot-testing, java-spring-boot-security, java-spring-boot-verification-loop, java-code-review, java-tools, terminal-monitor
+  related-skills: java-spring-boot-expert, java-spring-boot-testing, java-spring-boot-security, java-spring-boot-verification-loop, java-code-review, java-tools, java-test-log, terminal-monitor
 ---
 
 # Java Spring Boot Feature Development Orchestrator
@@ -99,7 +99,8 @@ When no such section is present, ignore this one and follow the full flow.
 4. **Halt on failure.** If any agent errors or a step cannot be completed, STOP and ask the user how to proceed.
 5. **Architecture before code.** The architect step MUST complete and be approved before implementation begins.
 6. **Never enter plan mode autonomously.** This skill IS the plan. Execute it.
-7. **Verified means executed.** Never describe code as built, tested or passing unless a command ran and its result is in a phase file.
+7. **Run tests through `java-test-log`.** Whenever you or a subagent run tests (Phase 4 build checks, Phase 5 tests, the fix loop), use the `java-test-log` skill instead of raw `mvn test` / `gradle test`: it keeps the build log out of the context and prints only the summary and the failed tests.
+8. **Verified means executed.** Never describe code as built, tested or passing unless a command ran and its result is in a phase file.
 
 ---
 

@@ -82,7 +82,7 @@ programming-skills  (base — required by all)
 | Plugin | 🤖 Agents | ⚡ Commands | 🧰 Skills | Stack |
 |--------|:---------:|:----------:|:---------:|-------|
 | [`programming-skills`](#programming-skills) | 11 | 18 | 22 | Any — foundation for all plugins |
-| [`java`](#java) | 6 | 7 | 11 | Java / Spring Boot |
+| [`java`](#java) | 6 | 7 | 12 | Java / Spring Boot |
 | [`python`](#python) | 3 | 4 | 20 | Python / Django / FastAPI |
 | [`node`](#node) | 3 | 2 | 11 | Node.js / JavaScript / TypeScript |
 | [`frontend`](#frontend) | 10 | 2 | 25 | React / Angular / Next.js / Mobile |
@@ -214,13 +214,13 @@ Foundation plugin with general software engineering knowledge. All other plugins
 
 Agents, commands and skills for Java development with Spring Boot.
 
-**6 agents** · **7 commands** · **9 skills**
+**6 agents** · **7 commands** · **10 skills**
 
 | Category | Items |
 |----------|-------|
 | 🤖 Agents | `java-architect`, `java-build-resolver`, `java-feature-development`, `java-mcp-developer`, `java-reviewer`, `java-spring-boot` |
 | ⚡ Commands | `/create-project`, `/docs`, `/junit`, `/mcp-server-generator`, `/refactoring-extract-method`, `/refactoring-remove-parameter`, `/spring-boot` |
-| 🧰 Skills | `java-code-review`, `java-coding-standards`, `java-jackknife`, `java-tools`, `java-performance`, `java-spring-boot-expert`, `java-spring-boot-security`, `java-spring-boot-testing`, `java-spring-boot-verification-loop`, `java-feature-development` |
+| 🧰 Skills | `java-code-review`, `java-coding-standards`, `java-jackknife`, `java-tools`, `java-performance`, `java-spring-boot-expert`, `java-spring-boot-security`, `java-spring-boot-testing`, `java-spring-boot-verification-loop`, `java-feature-development`, `java-test-log` |
 
 ---
 

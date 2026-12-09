@@ -16,7 +16,7 @@ Report findings only — do not refactor or rewrite the code under review.
 
 1. **Scope.** Review the change, not the whole file: `git diff -- '*.java'` (or the PR/branch diff). Skip generated code and test fixtures.
 2. **Baseline.** Read `pom.xml` / `build.gradle*` for the Spring Boot version, Java version and build tool. Do not flag patterns that are correct for that baseline (e.g., `@MockBean` is fine on Boot 3.3, wrong on 3.4+/4).
-3. **Build signal.** If the build tool is available, run `./mvnw -q verify` or `./gradlew check` and include failures as findings. Use `java-spring-boot-verification-loop` for the full gate.
+3. **Build signal.** If the build tool is available, run `./mvnw -q verify` or `./gradlew check` and include failures as findings. To run only the tests and read just their result, use `java-test-log`. Use `java-spring-boot-verification-loop` for the full gate.
 4. **Check the change against the criteria** (`references/criteria.md`), top severity first.
 5. **Report** in the format below.
 
