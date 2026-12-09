@@ -21,7 +21,7 @@ Alternative to `/workflow-implement` (comparison in the plugin's `README.md`). U
 
 ## Step 0 — Locate the feature
 
-1. **Folder.** Locate it as in `conventions.md` ("Folder argument"; find it with Glob `**/workflow-intake/references/conventions.md`).
+1. **Folder.** Locate it as in `conventions.md` ("Folder argument"; find it with the file pattern `**/workflow-intake/references/conventions.md`).
 2. **External source.** If the user starts from a Jira issue, a file or pasted content, invoke `/workflow-intake` first: it creates the folder and `prd.md`. The factory does not read Jira.
 3. The folder needs at least one of `prd.md`, `source.md`, `spec.md`, `plan.md`. If it has none, offer `/workflow-explore-idea` and stop.
 

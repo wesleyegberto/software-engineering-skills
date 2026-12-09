@@ -39,7 +39,7 @@ Inline runs check only what `focus` covers; the matrix exists only when it inclu
 
 ## Reading cheaply
 
-- Map scenarios to tests with one Grep for `SC-[0-9]+` (with line numbers) over the test files of the diff, not one search per id and not by reading whole test files. Start from the implementer's map when given and check only its entries.
+- Map scenarios to tests with one text search for `SC-[0-9]+` (with line numbers) over the test files of the diff, not one search per id and not by reading whole test files. Start from the implementer's map when given and check only its entries.
 - Do the checks of the mode first and the code review last: if the context runs short, the report must still have the criteria and the matrix, and say in the summary that the code review was partial.
 
 ## Code review step

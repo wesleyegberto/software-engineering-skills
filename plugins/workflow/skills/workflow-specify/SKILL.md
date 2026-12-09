@@ -11,7 +11,7 @@ metadata:
 
 You turn the product view (`prd.md`) into the system's behavior (`spec.md`): use cases, the test scenarios that prove them, and the technical contracts — grounded in the existing code. For size L/XL you also produce `architecture.md`, with architecture decisions only.
 
-Shared rules (documents, ids, test-level tags, statuses, folder argument, legacy folders) are in `conventions.md`; find it with Glob `**/workflow-intake/references/conventions.md` and read it first. `size-triage.md` and `coverage-check.md`, in the same folder, are read only at the steps that cite them. Pass file paths to subagents, never pasted documents.
+Shared rules (documents, ids, test-level tags, statuses, folder argument, legacy folders) are in `conventions.md`; find it with the file pattern `**/workflow-intake/references/conventions.md` and read it first. `size-triage.md` and `coverage-check.md`, in the same folder, are read only at the steps that cite them. Pass file paths to subagents, never pasted documents.
 
 ## Step 0 — Context
 
@@ -31,7 +31,7 @@ Shared rules (documents, ids, test-level tags, statuses, folder argument, legacy
 
 If `codebase-analysis.md` already exists in the folder, read it and explore only the points it does not cover.
 
-**Inline or subagents (objective rule).** Explore inline with Glob, Read and Bash by default. Spawn subagents, one per layer and in parallel, **only** if the size is L/XL **or** the feature touches 2 or more layers (e.g. backend + frontend, service + migration + consumer):
+**Inline or subagents (objective rule).** Explore inline by default (search and read files, run shell commands). Spawn subagents, one per layer and in parallel, **only** if the size is L/XL **or** the feature touches 2 or more layers (e.g. backend + frontend, service + migration + consumer):
 - one `programming-skills:code-explorer` per layer, with the template below;
 - `frontend:ui-ux-designer` only if the PRD has a user-facing journey with screens.
 
@@ -61,7 +61,7 @@ Agent:
     Read first: .specs/features/<folder>/prd.md and, if it exists,
     .specs/features/<folder>/codebase-analysis.md (do not repeat what it already covers).
 
-    Follow the checklist of <stack> (find it with Glob
+    Follow the checklist of <stack> (find it with the file pattern
     **/workflow-specify/references/stacks/<stack>.md); do not read other stacks' files.
     Also cover the testing patterns (frameworks, locations, E2E setup) and deliver an impact map
     (files or packages likely created/modified, one reason each).
@@ -126,7 +126,7 @@ Agent:
     Read first: .specs/features/<folder>/spec.md (use cases, contracts, NFRs),
     .specs/features/<folder>/codebase-analysis.md and .specs/features/<folder>/prd.md.
 
-    Write .specs/features/<folder>/architecture.md following the template found with Glob
+    Write .specs/features/<folder>/architecture.md following the template found with the file pattern
     **/workflow-specify/references/architecture-template.md. Architecture decisions only:
     modules and architectural components (new or changed, responsibility, interfaces, which
     UC/API/INT/NFR ids each delivers), impacts (existing modules, data migration strategy,

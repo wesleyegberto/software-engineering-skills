@@ -39,7 +39,7 @@ Artifacts are grouped **by stack**, then **by unit** (`<slug>` = `e1-<slug>`, `s
 
 ## Step 0 — Load plan
 
-1. **Folder.** Locate it as in `conventions.md` ("Folder argument"; find it with Glob `**/workflow-intake/references/conventions.md`); it needs `plan.md`.
+1. **Folder.** Locate it as in `conventions.md` ("Folder argument"; find it with the file pattern `**/workflow-intake/references/conventions.md`); it needs `plan.md`.
 2. Read the `plan.md` in full. Extract the feature name, the spec folder, the enablers (title, tasks, acceptance criteria, dependencies) and the stories (same, plus "Depends on"). A unit's acceptance criteria are scenario ids (`SC-n`) whose Given/When/Then live in `spec.md`, or the unit's own `E<n>-AC<m>` criteria.
 3. **Coverage check** (`coverage-check.md`, next to `conventions.md`). Gaps: show them and ask whether to fix the plan or spec first (recommended) or implement as it is. Without `uv`, skip it and say so.
 4. No plan found: if the request is a small fix (or `.specs/fixes/` has a matching mini-spec), suggest `/workflow-quick-fix`; otherwise ask whether to create one with `/workflow-plan` (or `/workflow-specify` first, if the folder has no `spec.md`).

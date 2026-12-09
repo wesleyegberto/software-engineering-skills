@@ -1,6 +1,6 @@
 # Workflow conventions
 
-Shared by all `workflow-*` skills. Find this file with Glob `**/workflow-intake/references/conventions.md`. Rules used by a single step live next to it, in the same folder, and are read only at that step:
+Shared by all `workflow-*` skills. Find this file with the file pattern `**/workflow-intake/references/conventions.md`. Rules used by a single step live next to it, in the same folder, and are read only at that step:
 
 | File | Read by |
 |------|---------|
@@ -69,7 +69,7 @@ Ask the user (`AskUserQuestion`); group **independent** questions in one call (u
 
 Every skill that follows another accepts a feature folder as argument (e.g. `/workflow-plan 2026-10-27-export-orders`): exact name, unique fragment or Jira key (folders created from Jira start with the lowercase key). When given, use it and skip the search. Validate that it exists and has the file the step needs; a fragment matching several folders lists only those.
 
-**Without an argument:** if the conversation just worked on a folder with the needed file, propose it in one line. Otherwise Glob `.specs/features/*/<file>`, keep the folders the step can act on (below), list them most recent first and ask. None: offer the previous step.
+**Without an argument:** if the conversation just worked on a folder with the needed file, propose it in one line. Otherwise list the files matching `.specs/features/*/<file>`, keep the folders the step can act on (below), list them most recent first and ask. None: offer the previous step.
 
 | Skill | Needs | Lists |
 |-------|-------|-------|

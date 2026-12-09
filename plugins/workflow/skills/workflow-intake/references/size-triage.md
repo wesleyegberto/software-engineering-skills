@@ -1,6 +1,6 @@
 # Size triage
 
-Part of the workflow conventions (`conventions.md`, same folder). Find this file with Glob `**/workflow-intake/references/size-triage.md`.
+Part of the workflow conventions (`conventions.md`, same folder). Find this file with the file pattern `**/workflow-intake/references/size-triage.md`.
 
 Classify the work in one line and tell the user. The skills only suggest a path; the user decides.
 

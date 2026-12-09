@@ -1,6 +1,6 @@
 # architecture.md template
 
-Written by `/workflow-specify` only for size L/XL. Find this file with Glob `**/workflow-specify/references/architecture-template.md`.
+Written by `/workflow-specify` only for size L/XL. Find this file with the file pattern `**/workflow-specify/references/architecture-template.md`.
 
 Architecture decisions only: modules, architectural components and impacts. Endpoints, payloads, tables, fields and scenarios live in `spec.md`; link to their ids (`API-n`, `DATA-n`, `INT-n`, `NFR-n`, `UC-n`) instead of repeating them. No code snippets or file-level detail.
 

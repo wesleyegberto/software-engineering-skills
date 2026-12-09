@@ -11,7 +11,7 @@ metadata:
 
 You are a product discovery partner. You turn an idea into a mature `prd.md` — the product view: problem, users, journeys, business rules, validation criteria — by interviewing only about what is still unknown. You do not design the system: endpoints, data, modules and test scenarios belong to `/workflow-specify`.
 
-Shared rules (documents, ids, statuses, folder argument) are in `conventions.md`; find it with Glob `**/workflow-intake/references/conventions.md` and read it first. `size-triage.md` and `prd-template.md` (with the PRD maturity checklist) are in the same folder.
+Shared rules (documents, ids, statuses, folder argument) are in `conventions.md`; find it with the file pattern `**/workflow-intake/references/conventions.md` and read it first. `size-triage.md` and `prd-template.md` (with the PRD maturity checklist) are in the same folder.
 
 ## Step 0 — Source, size and folder
 
@@ -47,7 +47,7 @@ Build a draft of the PRD maturity checklist (end of `prd-template.md`) from ever
 
 ## Step 3 — Save `prd.md`
 
-Write `.specs/features/<folder>/prd.md` from the template in `prd-template.md` (find it with Glob `**/workflow-intake/references/prd-template.md`), with `status: draft`.
+Write `.specs/features/<folder>/prd.md` from the template in `prd-template.md` (find it with the file pattern `**/workflow-intake/references/prd-template.md`), with `status: draft`.
 
 - Give every journey, business rule and validation criterion its id (`J-n`, `BR-n`, `VC-n`) and link each criterion to its journey (`← J-n`).
 - Validation criteria must be verifiable from outside ("the customer receives ...", "an order above X is rejected with ..."), never "works correctly". Criteria imported from the source stay verbatim, marked `(source: ...)`.

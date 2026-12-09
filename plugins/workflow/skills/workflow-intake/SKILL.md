@@ -36,7 +36,7 @@ Never query Jira on your own when the user did not choose it as the source.
 ## Step 2 — Read the source
 
 - **Jira:** use the Atlassian MCP tools to fetch the issue: title, description, acceptance criteria, comments, linked issues, attachments (names and relevant text). If the Atlassian tools are not available or ask for authentication, call the server's `authenticate` tool and share the link with the user. If it still fails, tell the user and offer to switch to **file** or **pasted content**; do not switch silently.
-- **File:** read it with the Read tool. For large files read only the relevant sections.
+- **File:** read it. For large files read only the relevant sections.
 - **Pasted content:** use the text as given.
 
 ## Step 3 — Resolve the feature folder and snapshot

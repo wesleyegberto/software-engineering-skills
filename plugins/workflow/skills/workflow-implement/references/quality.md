@@ -40,7 +40,7 @@ After each unit returns, read `artifacts/<stack>/<slug>/quality.md`. Missing: th
 
 In `implementation-status.md`, set Tests to `✅ n/n` (passed/total), `❌ n failing`, or `—` if not run. Review stays `—` until "Recording the result".
 
-Then compare the unit's "Scenario tests" lines with its acceptance criteria in `plan.md`: a `[unit]`/`[integration]` scenario with no line, or a failing test, is unmet. Confirm in the code, not the report: Grep each such `SC-n` in the files the unit changed (`git status --porcelain -uall`, or its file list) and in the test files of its "Scenario tests"; an id found nowhere has no test. Send the unit back once with the missing ids (same agent if still running, otherwise a targeted fix agent), then mark it ⚠️ Partial if still missing. Keep the lines: the feature reviewer starts from them.
+Then compare the unit's "Scenario tests" lines with its acceptance criteria in `plan.md`: a `[unit]`/`[integration]` scenario with no line, or a failing test, is unmet. Confirm in the code, not the report: search for each such `SC-n` in the files the unit changed (`git status --porcelain -uall`, or its file list) and in the test files of its "Scenario tests"; an id found nowhere has no test. Send the unit back once with the missing ids (same agent if still running, otherwise a targeted fix agent), then mark it ⚠️ Partial if still missing. Keep the lines: the feature reviewer starts from them.
 
 ✅ Done here means the Definition of Done minus its code review item (met by the feature verification): tests pass, gates did not fail, every `[unit]`/`[integration]` scenario has a passing test. Otherwise ⚠️ Partial, with the pending items under "Known issues / follow-up" of the Final Report.
 
@@ -78,7 +78,7 @@ Skill: workflow:workflow-verify, mode `feature`
 
 - Feature folder: .specs/features/<date>-<feature-name>/ (prd.md, spec.md, plan.md, architecture.md for L/XL)
 - Diff to verify: `git diff <base>...HEAD`, or, when uncommitted, `git diff HEAD` plus the untracked
-  files (`git status --porcelain -uall`; read them with the Read tool)
+  files (`git status --porcelain -uall`; read them)
 - Conventions (read only if an id or status is unclear): <absolute path of workflow-intake/references/conventions.md>
 - Implementation status: implementation-status.md (units, files per unit, "Scenario tests" lines; check them in the code)
 - Test suite: <result of Step 5, item 1>

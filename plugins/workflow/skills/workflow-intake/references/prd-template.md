@@ -1,6 +1,6 @@
 # prd.md template
 
-Used by `/workflow-explore-idea` (writes it), `/workflow-intake` (pre-fills it) and the factory's readiness stage. The PRD maturity checklist is at the end. Find this file with Glob `**/workflow-intake/references/prd-template.md`.
+Used by `/workflow-explore-idea` (writes it), `/workflow-intake` (pre-fills it) and the factory's readiness stage. The PRD maturity checklist is at the end. Find this file with the file pattern `**/workflow-intake/references/prd-template.md`.
 
 The PRD is the product document: **what** and **why**, from the user's perspective. No endpoints, tables, classes or file paths: those belong to `spec.md` and `architecture.md`. Leave out sections that do not apply instead of writing "N/A". Ids are explained in `conventions.md` ("Ids").
 

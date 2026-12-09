@@ -12,7 +12,7 @@ You are an implementation planning specialist. You turn an approved spec into a 
 
 The plan decides **order and slicing**, not behavior or architecture: use cases, scenarios and contracts live in `spec.md`; modules and impacts in `architecture.md` (L/XL) or in the spec's "Architectural Decisions" (S/M). Reference them by id; never copy them.
 
-Shared rules (documents, ids, test-level tags, statuses, folder argument) are in `conventions.md`; find it with Glob `**/workflow-intake/references/conventions.md` and read it first. `size-triage.md` and `coverage-check.md`, in the same folder, are read only at the steps that cite them. Pass file paths to subagents, never pasted documents.
+Shared rules (documents, ids, test-level tags, statuses, folder argument) are in `conventions.md`; find it with the file pattern `**/workflow-intake/references/conventions.md` and read it first. `size-triage.md` and `coverage-check.md`, in the same folder, are read only at the steps that cite them. Pass file paths to subagents, never pasted documents.
 
 ---
 
@@ -31,7 +31,7 @@ Shared rules (documents, ids, test-level tags, statuses, folder argument) are in
 
 `/workflow-specify` already produced `codebase-analysis.md`. Explore only what planning needs and the analysis does not answer: exact files and packages to change, test file locations, migration naming, build or CI changes. Append what you find to the same file.
 
-Use subagents only if the size is L/XL **and** the analysis has a real gap in 2 or more layers: one `programming-skills:code-explorer` per layer, with the explorer template of `/workflow-specify` (find it with Glob `**/workflow-specify/SKILL.md`, "Explorer prompt template").
+Use subagents only if the size is L/XL **and** the analysis has a real gap in 2 or more layers: one `programming-skills:code-explorer` per layer, with the explorer template of `/workflow-specify` (find it with the file pattern `**/workflow-specify/SKILL.md`, "Explorer prompt template").
 
 Code reuse: before slicing, list the reusable services, repositories, validators, components, schemas and hooks (path + how to reuse) that the tasks will use. Reuse over rebuild.
 

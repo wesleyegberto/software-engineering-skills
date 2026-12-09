@@ -1,6 +1,6 @@
 # spec.md template
 
-Used by `/workflow-specify` (writes it) and read by `/workflow-plan`, `/workflow-implement` and the factory. Find this file with Glob `**/workflow-specify/references/spec-template.md`.
+Used by `/workflow-specify` (writes it) and read by `/workflow-plan`, `/workflow-implement` and the factory. Find this file with the file pattern `**/workflow-specify/references/spec-template.md`.
 
 The spec is the system's behavior: **how** the system responds, observable from outside, plus the test scenarios that prove it. It links to the PRD by id (`J-n`, `BR-n`, `VC-n`) and never copies its text. Leave out sections that do not apply instead of writing "N/A". Ids and test-level tags are explained in `conventions.md`. A removed scenario or item keeps its id with `(dropped: <reason>)` on its line: the coverage checks then skip it. PRD coverage is the back-links themselves (`← J-n` on each use case, `← VC-n` / `← BR-n` on the scenarios): there is no coverage table; `wfactory check` verifies them.
 
