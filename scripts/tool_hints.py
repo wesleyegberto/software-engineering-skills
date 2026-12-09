@@ -6,6 +6,7 @@ tool as a hint in parentheses right after the action:
 
   ask the user (`AskUserQuestion`)            start the `code-reviewer` subagent (`Agent`)
   load the `java-code-review` skill (`Skill`)  stop the agent (`TaskStop`)
+  switch to the worktree (`EnterWorktree`)     return to the original directory (`ExitWorktree`)
 
 A hint may carry details after the tool name: (`Agent`, `subagent_type: "plugin:name"`).
 Two structured forms are also allowed:
@@ -35,13 +36,13 @@ PLUGIN_NAMES = ("architecture", "devops", "docs", "frontend", "java", "node",
 CLAUDE_ONLY = ("plugins/workflow/factory/", "plugins/workflow/skills/workflow-factory-run/",
                "plugins/programming-skills/skills/terminal-monitor/")
 
-HINT = re.compile(r" ?\(`(?:AskUserQuestion|Agent|Skill|TaskStop)`[^()\n]*\)")
+HINT = re.compile(r" ?\(`(?:AskUserQuestion|Agent|Skill|TaskStop|EnterWorktree|ExitWorktree)`[^()\n]*\)")
 PLAN_LINE = re.compile(r"^.*\b(?:EnterPlanMode|ExitPlanMode)\b.*\n", re.M)
 SPEC_HEAD = re.compile(r"^(\s*)Agent:[ \t]*$", re.M)
 SPEC_TYPE = re.compile(r'^(\s*)subagent_type:[ \t]*"?([^"#\n]+?)"?([ \t]*#.*)?$', re.M)
 PREFIX = re.compile(r"(?<=[`\"'])(?:%s):(?=[\w-]+[`\"'])" % "|".join(PLUGIN_NAMES))
 BARE_PREFIX = re.compile(r"\b(?:%s):(?=[\w-])" % "|".join(PLUGIN_NAMES))
-LEFTOVER = re.compile(r"AskUserQuestion|TaskStop|EnterPlanMode|ExitPlanMode|subagent_type"
+LEFTOVER = re.compile(r"AskUserQuestion|TaskStop|EnterPlanMode|ExitPlanMode|EnterWorktree|ExitWorktree|subagent_type"
                       r"|`Agent`|`Skill`|\bAgent tool\b|\bSkill tool\b|\bAgent\(")
 NO_SUBAGENTS = ("If you cannot start subagents, do each subagent step yourself in this session, "
                 "in order, following the prompt the subagent would receive.")

@@ -46,7 +46,7 @@ Then compare the unit's "Scenario tests" lines with its acceptance criteria in `
 
 ## Feature-level gates (Step 5)
 
-Run the gates with the verify script in the `scripts/` folder of `workflow-implement` (resolve it from that skill's base directory), from the project root:
+Run the gates with the verify script in the `scripts/` folder of `workflow-implement` (resolve it from that skill's base directory), from the project root (`WORKTREE_ROOT` in worktree mode):
 
 ```bash
 bash <workflow-implement base dir>/scripts/verify.sh --out .specs/features/<date>-<feature-name>/verification.md

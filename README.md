@@ -408,7 +408,7 @@ The `scripts/` directory contains utilities for maintaining the repository:
   python scripts/validate-skills.py --skill react-expert # single skill
   python scripts/validate-skills.py --format json        # JSON output for CI
   ```
-- `shared/` — canonical copies of the bash scripts that skills run instead of re-deriving deterministic steps: `feature-session.sh` (session state of the `*-feature-development` skills) and `verify.sh` (quality gates with real exit codes, test counts and coverage). Plugins are installed separately, so each skill ships its own copy in `<skill>/scripts/`.
+- `shared/` — canonical copies of the bash scripts that skills run instead of re-deriving deterministic steps: `feature-session.sh` (session state of the `*-feature-development` skills), `verify.sh` (quality gates with real exit codes, test counts and coverage) and `worktree.sh` (the feature worktree of `workflow-implement --worktree`, on any host). Plugins are installed separately, so each skill ships its own copy in `<skill>/scripts/`.
 - `sync-shared.sh` — copies `scripts/shared/` into the skills that use them; `--check` fails when a copy is out of date or a Claude Code tool is named outside the canonical hint forms (`tool_hints.py --check`). Run it after editing anything in `scripts/shared/`. Maintenance guide (commands, state format, gates per stack, how to extend and test): [`scripts/shared/README.md`](scripts/shared/README.md).
 
 - `tool_hints.py` — lints the Claude Code tool hints (`--check`) and strips them for the other hosts (see [Claude Code tools on other hosts](#claude-code-tools-on-other-hosts)).
