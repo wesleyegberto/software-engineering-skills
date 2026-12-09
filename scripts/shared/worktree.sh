@@ -9,16 +9,20 @@
 # subagents. Works the same on every host.
 #
 # Usage:
-#   worktree.sh [--root DIR] create --spec <spec folder>   # create (or reuse) the feature worktree
-#   worktree.sh [--root DIR] status --spec <spec folder>   # print the worktree fields, exists=yes|no
-#   worktree.sh [--root DIR] finish merge|pr|keep --spec <spec folder> [-m "<commit message>"]
+#   worktree.sh [--root DIR] [--tool-dir DIR] create --spec <spec folder>   # create (or reuse) the feature worktree
+#   worktree.sh [--root DIR] [--tool-dir DIR] status --spec <spec folder>   # print the worktree fields, exists=yes|no
+#   worktree.sh [--root DIR] [--tool-dir DIR] finish merge|pr|keep --spec <spec folder> [-m "<commit message>"]
 #       merge  commit, fast-forward the branch the worktree came from, remove worktree and branch
 #              (an uncommitted spec folder in the main checkout is stashed first, never dropped)
 #       pr     commit, push the branch, open a PR (gh) with implementation-status.md as the body
 #       keep   commit and leave branch and worktree for later
 #
 # <spec folder> is .specs/features/<date>-<slug> (relative to the root, or absolute).
-# Branch feature/<date>-<slug>, path <root>/.claude/worktrees/feature-<date>-<slug>, created
+# --tool-dir is the AI tool's project folder that holds the worktrees: .claude (Claude Code),
+# .codex (Codex), .cursor (Cursor), .gemini, .agents, ... Default: $WORKFLOW_TOOL_DIR, else
+# .claude inside Claude Code (CLAUDECODE is set), else .agents. Pass the same value to every
+# command of a feature.
+# Branch feature/<date>-<slug>, path <root>/<tool dir>/worktrees/feature-<date>-<slug>, created
 # from the current HEAD. -m is required by finish when the worktree has changes to commit.
 # Output: key=value lines (path, branch, base, spec_copied, exists, committed, pr_url, ...).
 # Exit codes: 0 ok · 1 usage error · 2 repository state does not allow the command ·
@@ -27,11 +31,12 @@
 set -euo pipefail
 
 ROOT=""
+TOOL_DIR="${WORKFLOW_TOOL_DIR:-}"
 SPEC=""
 MESSAGE=""
 
 die() { echo "error: $1" >&2; exit "${2:-1}"; }
-usage() { sed -n '2,26p' "$0"; exit 1; }
+usage() { sed -n '2,31p' "$0"; exit 1; }
 git_root() { git -C "$ROOT" "$@"; }
 
 resolve() {
@@ -45,9 +50,17 @@ resolve() {
     /*) die "--spec must be inside $ROOT" ;;
   esac
   SPEC=${SPEC%/}
+  if [ -z "$TOOL_DIR" ]; then
+    if [ -n "${CLAUDECODE:-}" ]; then TOOL_DIR=.claude; else TOOL_DIR=.agents; fi
+  fi
+  TOOL_DIR=${TOOL_DIR%/}
+  case "$TOOL_DIR" in
+    ""|/*|*/*|.|..) die "--tool-dir must be a single folder name relative to the root (e.g. .claude)" ;;
+  esac
   NAME=$(basename "$SPEC")
   BRANCH="feature/$NAME"
-  WT="$ROOT/.claude/worktrees/feature-$NAME"
+  WT_DIR="$TOOL_DIR/worktrees"
+  WT="$ROOT/$WT_DIR/feature-$NAME"
 }
 
 base_of() { git_root config --get "branch.$BRANCH.workflowbase" 2>/dev/null || true; }
@@ -64,14 +77,14 @@ print_fields() {
 }
 
 ensure_excluded() {
-  # Keep .claude/worktrees/ out of the main checkout's status (local exclude, never committed).
-  if ! git_root check-ignore -q ".claude/worktrees/feature-$NAME"; then
+  # Keep <tool dir>/worktrees/ out of the main checkout's status (local exclude, never committed).
+  if ! git_root check-ignore -q "$WT_DIR/feature-$NAME"; then
     local common exclude
     common=$(git_root rev-parse --git-common-dir)
     case "$common" in /*) ;; *) common="$ROOT/$common" ;; esac
     exclude="$common/info/exclude"
     mkdir -p "$(dirname "$exclude")"
-    printf '\n# workflow-implement worktrees (scripts/shared/worktree.sh)\n.claude/worktrees/\n' >> "$exclude"
+    printf '\n# workflow-implement worktrees (scripts/shared/worktree.sh)\n/%s/\n' "$WT_DIR" >> "$exclude"
   fi
 }
 
@@ -182,6 +195,7 @@ cmd_finish() {
 while [ $# -gt 0 ]; do
   case "$1" in
     --root) [ $# -ge 2 ] || usage; ROOT=$2; shift 2 ;;
+    --tool-dir) [ $# -ge 2 ] || usage; TOOL_DIR=$2; shift 2 ;;
     -h|--help) usage ;;
     *) break ;;
   esac
