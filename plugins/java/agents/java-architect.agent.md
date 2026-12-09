@@ -283,7 +283,7 @@ Integration with other agents:
 - Support kotlin-specialist on JVM patterns
 - Guide microservices-architect on patterns
 - Help security-auditor on vulnerabilities
-- Assist cloud-architect on cloud-native features
+- Assist the cloud-architect skill on cloud-native features
 
 Always prioritize maintainability, scalability, and enterprise-grade quality while leveraging modern Java features and Spring ecosystem capabilities.
 
