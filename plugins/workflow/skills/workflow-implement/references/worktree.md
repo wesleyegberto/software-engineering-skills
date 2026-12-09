@@ -2,11 +2,11 @@
 
 Used by `workflow-implement` Step 0.5 and the final report.
 
-The session never changes directory. `scripts/worktree.sh` (in this skill's `scripts/` folder; resolve it from the skill's base directory, like `verify.sh`) creates the worktree and prints its path, and every later step works on that path explicitly. Below, `<script>` is `bash <workflow-implement base dir>/scripts/worktree.sh` and `<spec>` is `.specs/features/<date>-<feature-name>`.
+The session never changes directory. `scripts/worktree.sh` (in this skill's `scripts/` folder; resolve it from the skill's base directory, like `verify.sh`) creates the worktree and prints its path, and every later step works on that path explicitly. Below, `<script>` is `bash <workflow-implement base dir>/scripts/worktree.sh --tool-dir <tool dir>` and `<spec>` is `.specs/features/<date>-<feature-name>`. `<tool dir>` is the project folder of the AI tool you run in: `.claude` (Claude Code), `.codex` (Codex), `.cursor` (Cursor), or your tool's own folder (`.gemini`, `.agents`, ...). Use the same value in every command of the feature.
 
 ## Setup
 
-1. From the project root, run `<script> create --spec <spec>`. It creates the branch `feature/<date>-<feature-name>` from the **current HEAD** (the code the plan was written against) in `.claude/worktrees/`, copies the spec folder into it when that folder is untracked or modified, and on a resumed run reuses the existing worktree. Exit 2 or 4: stop and report the error.
+1. From the project root, run `<script> create --spec <spec>`. It creates the branch `feature/<date>-<feature-name>` from the **current HEAD** (the code the plan was written against) in `<tool dir>/worktrees/`, copies the spec folder into it when that folder is untracked or modified, and on a resumed run reuses the existing worktree. Exit 2 or 4: stop and report the error.
 2. Set `WORKTREE_ROOT` to the printed `path`. From now on:
    - run every shell command as `cd "<WORKTREE_ROOT>" && <command>`, and run `verify.sh` from there;
    - read and write files by their path under `<WORKTREE_ROOT>`, including the spec folder `<WORKTREE_ROOT>/<spec>/`, which is the source of truth for status and artifacts;

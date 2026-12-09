@@ -198,14 +198,16 @@ Git worktree of a feature for `workflow-implement --worktree`. It replaces a hos
 ### Commands
 
 ```
-worktree.sh [--root DIR] create --spec <spec folder>
-worktree.sh [--root DIR] status --spec <spec folder>
-worktree.sh [--root DIR] finish merge|pr|keep --spec <spec folder> [-m "<commit message>"]
+worktree.sh [--root DIR] [--tool-dir DIR] create --spec <spec folder>
+worktree.sh [--root DIR] [--tool-dir DIR] status --spec <spec folder>
+worktree.sh [--root DIR] [--tool-dir DIR] finish merge|pr|keep --spec <spec folder> [-m "<commit message>"]
 ```
+
+`--tool-dir` is the project folder of the AI tool running the skill, where the worktrees live: `.claude` (Claude Code), `.codex` (Codex), `.cursor` (Cursor), `.gemini`, `.agents`, ... It must be a single folder name relative to the root. Default: `$WORKFLOW_TOOL_DIR`, else `.claude` inside Claude Code (`CLAUDECODE` is set), else `.agents`. Pass the same value to every command of a feature: `status` and `finish` find the worktree through it.
 
 | Command | Effect | Output / exit |
 |---------|--------|---------------|
-| `create` | Branch `feature/<folder name>` from the current HEAD, worktree at `<root>/.claude/worktrees/feature-<folder name>`. Adds `.claude/worktrees/` to `.git/info/exclude` when it is not ignored. Copies the spec folder into the worktree when it is untracked or modified in the main checkout. Records the base branch in `git config branch.<branch>.workflowbase`. Reuses a registered worktree (resume) without copying again | `path=`, `branch=`, `base=`, `spec_copied=yes\|no`, `resumed=yes\|no`; exit 2 without commits or when the path exists but is not a worktree |
+| `create` | Branch `feature/<folder name>` from the current HEAD, worktree at `<root>/<tool dir>/worktrees/feature-<folder name>`. Adds `/<tool dir>/worktrees/` to `.git/info/exclude` when it is not ignored. Copies the spec folder into the worktree when it is untracked or modified in the main checkout. Records the base branch in `git config branch.<branch>.workflowbase`. Reuses a registered worktree (resume) without copying again | `path=`, `branch=`, `base=`, `spec_copied=yes\|no`, `resumed=yes\|no`; exit 2 without commits or when the path exists but is not a worktree |
 | `status` | Reads the fields | `path=`, `branch=`, `base=`, `exists=yes\|no` |
 | `finish keep` | Commits every change in the worktree (`git add -A`, respects `.gitignore`) | `committed=yes\|no`, `commit=` |
 | `finish merge` | Commits, checks that the main checkout is on the base branch and that the base is an ancestor of the branch, stashes the main checkout's uncommitted copy of the spec folder (kept, never dropped), fast-forwards, removes the worktree and deletes the branch | `spec_stash=` when it stashed, `merged_into=`, `removed=yes`; exit 2 when the main checkout is on another branch, 3 when a fast-forward is not possible (nothing changed besides the commit) |
@@ -215,7 +217,7 @@ worktree.sh [--root DIR] finish merge|pr|keep --spec <spec folder> [-m "<commit 
 
 ### Testing
 
-In a throwaway repository, with `/bin/bash`: `create` with an untracked spec folder (`spec_copied=yes`, the main `git status` does not list `.claude/`), `create` again (`resumed=yes`), `finish keep` without `-m` on a dirty worktree (exit 1), `finish merge` from another branch (exit 2), after a diverging commit on the base (exit 3), and the normal merge (stash listed, worktree and branch gone). `finish pr` needs a GitHub remote and `gh`.
+In a throwaway repository, with `/bin/bash`: `create` with an untracked spec folder (`spec_copied=yes`, the main `git status` does not list `<tool dir>/`; repeat with `--tool-dir .codex`), `create` again (`resumed=yes`), `finish keep` without `-m` on a dirty worktree (exit 1), `finish merge` from another branch (exit 2), after a diverging commit on the base (exit 3), and the normal merge (stash listed, worktree and branch gone). `finish pr` needs a GitHub remote and `gh`.
 
 ---
 
