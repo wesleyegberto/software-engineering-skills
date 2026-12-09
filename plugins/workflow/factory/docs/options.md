@@ -88,7 +88,7 @@ The implementer follows one of two process guides (`--implementer`):
 
 `--context lean` (default) loads only the plugins a role needs; `--context full` loads every plugin you have installed.
 
-Default model per role (Claude Code aliases):
+Default model per role (Claude model IDs):
 
 | Role | Runs | Default |
 |------|------|---------|

@@ -84,6 +84,7 @@ def _node_card(factory: Factory, folder: Path, n: Node, done: set[str], live: st
         flags.append("stale")
         reason = reason or "marked as running, but no process is running (crash?)"
         action = _cmd(folder, "reset", n.id)
+    files = trace_files(folder, factory, n.id)
     return {
         "id": n.id, "type": n.kind, "title": n.title, "stack": n.stack, "status": n.status.value,
         "phase": n.phase if n.status is NodeStatus.RUNNING else None,
@@ -93,7 +94,7 @@ def _node_card(factory: Factory, folder: Path, n: Node, done: set[str], live: st
         "started_at": n.started_at, "finished_at": n.finished_at,
         "reason": reason, "action": action, "flags": flags,
         "tests": _last_test(n.tests), "review": _review(n),
-        "has_trace": bool(trace_files(folder, factory, n.id)), "approve": None,
+        "has_trace": bool(files), "cost_breakdown": cost_breakdown(files), "approve": None,
         "answer": n.status is NodeStatus.NEEDS_HUMAN and bool(n.session_id),
     }
 
@@ -128,6 +129,7 @@ def _stage_card(factory: Factory, folder: Path, s: Stage, prev_done: bool, gate:
         flags.append("stale")
         reason = reason or "marked as running, but no process is running (crash?)"
         action = _cmd(folder, "reset", s.name)
+    files = trace_files(folder, factory, s.name)
     return {
         "id": s.name, "type": "stage", "title": {"readiness": "PRD readiness",
                                                  "spec": "Spec", "plan": "Plan"}[s.name],
@@ -135,7 +137,7 @@ def _stage_card(factory: Factory, folder: Path, s: Stage, prev_done: bool, gate:
         "waiting_on": [], "attempts": s.attempts, "max_attempts": factory.policy.max_attempts,
         "cost_usd": round(s.cost_usd, 4), "started_at": None, "finished_at": None,
         "reason": reason, "action": action, "flags": flags, "tests": None, "review": None,
-        "has_trace": bool(trace_files(folder, factory, s.name)), "approve": approve,
+        "has_trace": bool(files), "cost_breakdown": cost_breakdown(files), "approve": approve,
         "answer": s.status is NodeStatus.NEEDS_HUMAN and bool(s.session_id),
     }
 
@@ -292,6 +294,80 @@ def trace_files(folder: Path, factory: Factory, item: str) -> dict[str, Path]:
             return {}
         candidates = {"implementer": art / "trace.jsonl", "reviewer": art / "review-trace.jsonl"}
     return {who: p for who, p in candidates.items() if p.is_file()}
+
+
+_USAGE_FIELDS = (("input", "input_tokens"), ("cache_write", "cache_creation_input_tokens"),
+                 ("cache_read", "cache_read_input_tokens"), ("output", "output_tokens"))
+# path -> (mtime_ns, size, runs): the dashboard polls, and a finished trace never changes
+_RUNS_CACHE: dict[Path, tuple[int, int, list[dict[str, Any]]]] = {}
+
+
+def _result_run(rec: dict[str, Any]) -> dict[str, Any] | None:
+    """The cost, turns and tokens of one agent run, from its result record (either trace format)."""
+    if rec.get("v") == 1 and rec.get("kind") == "result":
+        turns, cost, usage = rec.get("turns"), rec.get("cost_usd"), rec.get("usage")
+    elif rec.get("type") == "ResultMessage":
+        data = rec.get("data") or {}
+        turns, cost, usage = data.get("num_turns"), data.get("total_cost_usd"), data.get("usage")
+    else:
+        return None
+    tokens = ({name: int(usage.get(key) or 0) for name, key in _USAGE_FIELDS}
+              if isinstance(usage, dict) and usage else None)  # None: the adapter reports no usage
+    return {"turns": int(turns or 0), "cost_usd": float(cost or 0.0), "tokens": tokens}
+
+
+def _runs(path: Path) -> list[dict[str, Any]]:
+    """The agent runs recorded in a trace, in order (one result record per run)."""
+    try:
+        st = path.stat()
+    except OSError:
+        return []
+    hit = _RUNS_CACHE.get(path)
+    if hit and hit[:2] == (st.st_mtime_ns, st.st_size):
+        return hit[2]
+    runs: list[dict[str, Any]] = []
+    try:
+        with path.open(encoding="utf-8", errors="replace") as f:
+            for ln in f:
+                if "ResultMessage" not in ln and '"result"' not in ln:  # skip parsing the rest
+                    continue
+                try:
+                    rec = json.loads(ln)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(rec, dict) and (run := _result_run(rec)):
+                    runs.append(run)
+    except OSError:
+        return []
+    _RUNS_CACHE[path] = (st.st_mtime_ns, st.st_size, runs)
+    return runs
+
+
+def _group(label: str, runs: list[dict[str, Any]]) -> dict[str, Any] | None:
+    if not runs:
+        return None
+    with_usage = [r["tokens"] for r in runs if r["tokens"]]
+    return {"label": label, "runs": len(runs), "turns": sum(r["turns"] for r in runs),
+            "cost_usd": round(sum(r["cost_usd"] for r in runs), 4),
+            "tokens": ({name: sum(t[name] for t in with_usage) for name, _ in _USAGE_FIELDS}
+                       if with_usage else None)}
+
+
+def cost_breakdown(files: dict[str, Path]) -> list[dict[str, Any]]:
+    """Where a card's cost went, from its traces: the implementer's first run, the later runs
+    of the same trace (fix rounds and retries), the reviewer, or a stage's runs. Read from the
+    files, so it also covers runs made before the factory recorded usage."""
+    groups: list[dict[str, Any] | None] = []
+    for who, path in files.items():
+        runs = _runs(path)
+        if who == "implementer":
+            groups += [_group("Implementer, first run", runs[:1]),
+                       _group("Implementer, later runs (fixes, retries)", runs[1:])]
+        elif who == "reviewer":
+            groups.append(_group("Reviewer", runs))
+        else:
+            groups.append(_group("Agent runs", runs))
+    return [g for g in groups if g]
 
 
 def _clip(text: Any, limit: int = 600) -> str:

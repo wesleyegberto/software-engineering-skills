@@ -238,6 +238,17 @@ const hue = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.codePointAt(0
 const tagStyle = (s) => { const h = hue(s);
   return `background:hsl(${h} var(--tag-s) var(--tag-l));color:hsl(${h} 60% var(--tag-text-l))`; };
 const money = (v) => "$" + (v || 0).toFixed(2);
+const tok = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(n);
+// Tooltip text of a cost: where it went, by kind of run, with tokens by billing class when known.
+const costTip = (c) => {
+  const lines = [`Nominal cost ${money(c.cost_usd)}`];
+  for (const g of c.cost_breakdown || []) {
+    lines.push(`${g.label}: ${g.runs} run${g.runs === 1 ? "" : "s"}, ${g.turns} turns, ${money(g.cost_usd)}`);
+    if (g.tokens) lines.push(`    in ${tok(g.tokens.input)} · cache write ${tok(g.tokens.cache_write)}`
+      + ` · cache read ${tok(g.tokens.cache_read)} · out ${tok(g.tokens.output)}`);
+  }
+  return lines.join("\n");
+};
 const RUN_LABEL = {running: "running", dead: "process dead", gate: "waiting for approval",
   attention: "needs attention", complete: "complete", idle: "stopped", orphan: "orphan"};
 const TOKEN = document.querySelector('meta[name="wf-token"]').content;
@@ -309,7 +320,7 @@ function cardHtml(c, lane) {
   const meta = [];
   if (c.started_at) meta.push(`<span title="duration">⏱ ${dur(c.started_at, c.status === "running" ? null : c.finished_at)}</span>`);
   if (c.max_attempts) meta.push(`<span title="attempts">🔁 ${c.attempts}/${c.max_attempts}</span>`);
-  if (c.cost_usd) meta.push(`<span title="nominal cost">💲${c.cost_usd.toFixed(2)}</span>`);
+  if (c.cost_usd) meta.push(`<span title="${esc(costTip(c))}">💲${c.cost_usd.toFixed(2)}</span>`);
   if (c.tests) meta.push(`<span class="badge ${c.tests.passed ? "ok" : "bad"}">tests ${c.tests.passed ? "✓" : "✗"}</span>`);
   if (c.review) meta.push(`<span class="badge ${c.review.approved ? "ok" : "bad"}">review ${c.review.approved ? "✓" : "✗ " + c.review.blocking}</span>`);
   const flags = [];
@@ -689,7 +700,7 @@ function summaryHtml(lane, c) {
   const rows = [["Feature", `${esc(lane.feature)} · ${esc(lane.project)}`], ["Folder", esc(lane.folder)],
     ["Status", `${esc(c.status)} → column ${esc(c.column)}`]];
   if (c.max_attempts) rows.push(["Attempts", `${c.attempts}/${c.max_attempts}`]);
-  if (c.cost_usd) rows.push(["Cost (nominal)", money(c.cost_usd)]);
+  if (c.cost_usd) rows.push(["Cost (nominal)", `<span title="${esc(costTip(c))}">${money(c.cost_usd)}</span>`]);
   if (c.started_at) rows.push(["Started", esc(new Date(c.started_at).toLocaleString())]);
   if (c.finished_at) rows.push(["Finished", esc(new Date(c.finished_at).toLocaleString())]);
   if (c.depends_on.length) rows.push(["Depends on", esc(c.depends_on.join(", "))]);

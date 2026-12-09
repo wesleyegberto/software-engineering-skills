@@ -327,6 +327,66 @@ def test_trace_files_for_unit_and_stage(tmp_path):
     assert board.trace_files(folder, factory, "S9") == {}
 
 
+def _result_v1(turns, cost, usage=None):
+    rec = {"v": 1, "ts": "2026-11-16T10:00:02+00:00", "kind": "result", "blocks": [],
+           "subtype": "success", "is_error": False, "turns": turns, "cost_usd": cost}
+    if usage is not None:
+        rec["usage"] = usage
+    return rec
+
+
+def _legacy_result(turns, cost, usage):
+    return {"ts": "2026-11-16T10:00:02+00:00", "type": "ResultMessage", "data": {
+        "subtype": "success", "num_turns": turns, "total_cost_usd": cost, "usage": usage}}
+
+
+def test_cost_breakdown_splits_first_run_fixes_and_review(tmp_path):
+    node = Node(id="S1", kind="story", title="Export orders", stack="java")
+    folder = _feature(tmp_path, "f", _factory(nodes=[node]))
+    factory = state.load(folder)
+    art = folder / "artifacts" / "java" / "s1-export-orders"
+    usage = {"input_tokens": 20, "cache_creation_input_tokens": 1000,
+             "cache_read_input_tokens": 5000, "output_tokens": 300}
+    _trace(art / "trace.jsonl", [ASSISTANT, _result_v1(30, 2.0, usage),
+                                 _legacy_result(10, 1.0, usage), _result_v1(5, 0.5)])
+    _trace(art / "review-trace.jsonl", [ASSISTANT, _legacy_result(12, 0.4, usage)])
+    groups = board.cost_breakdown(board.trace_files(folder, factory, "S1"))
+    first, later, review = groups
+    assert (first["label"], first["runs"], first["turns"], first["cost_usd"]) == (
+        "Implementer, first run", 1, 30, 2.0)
+    assert first["tokens"] == {"input": 20, "cache_write": 1000, "cache_read": 5000, "output": 300}
+    assert (later["runs"], later["turns"], later["cost_usd"]) == (2, 15, 1.5)
+    # one of the two later runs reports no usage: its tokens are left out, not counted as zero
+    assert later["tokens"]["cache_read"] == 5000
+    assert (review["label"], review["runs"], review["cost_usd"]) == ("Reviewer", 1, 0.4)
+    assert board.cost_breakdown({}) == []
+
+
+def test_cost_breakdown_without_usage_has_no_tokens(tmp_path):
+    p = tmp_path / "trace.jsonl"
+    _trace(p, [_result_v1(3, 0.5)])
+    (group,) = board.cost_breakdown({"implementer": p})
+    assert group["tokens"] is None and group["cost_usd"] == 0.5
+
+
+def test_cost_breakdown_is_refreshed_when_the_trace_grows(tmp_path):
+    p = tmp_path / "trace.jsonl"
+    _trace(p, [_result_v1(3, 0.5)])
+    assert board.cost_breakdown({"implementer": p})[0]["runs"] == 1
+    _trace(p, [_result_v1(4, 0.7)])
+    groups = board.cost_breakdown({"implementer": p})
+    assert [g["runs"] for g in groups] == [1, 1]
+
+
+def test_card_carries_the_cost_breakdown(tmp_path):
+    node = Node(id="S1", kind="story", title="Export orders", stack="java")
+    folder = _feature(tmp_path, "f", _factory(nodes=[node]))
+    art = folder / "artifacts" / "java" / "s1-export-orders"
+    _trace(art / "trace.jsonl", [_result_v1(3, 0.5)])
+    card = _cards(board.feature_lane(folder, state.load(folder), str(tmp_path)))["S1"]
+    assert card["cost_breakdown"][0]["label"] == "Implementer, first run"
+
+
 # --------------------------------------------------------------------------- server
 
 

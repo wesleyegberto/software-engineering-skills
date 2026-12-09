@@ -168,7 +168,9 @@ def _trace_line(msg: Any) -> str:
     if isinstance(msg, ResultMessage):
         return trace.line("result", subtype=msg.subtype, is_error=msg.is_error,
                           turns=msg.num_turns, cost_usd=msg.total_cost_usd,
-                          session=msg.session_id)
+                          session=msg.session_id,
+                          # tokens by billing class (input, cache writes, cache reads, output)
+                          usage=getattr(msg, "usage", None))
     if isinstance(msg, RateLimitEvent):
         info = msg.rate_limit_info
         return trace.line("rate_limit", status=info.status, limit=info.rate_limit_type,
