@@ -29,10 +29,10 @@ class Autonomy(StrEnum):
 # Decisions that hold for the whole feature (spec, plan) go to the deepest reasoning model;
 # implementing and reviewing a small unit, to the coding model.
 DEFAULT_MODELS = {
-    "analyst": "sonnet",      # PRD readiness
-    "planner": "opus",        # spec and plan
-    "implementer": "sonnet",
-    "reviewer": "sonnet",
+    "analyst": "claude-sonnet-5-5",      # PRD readiness
+    "planner": "claude-opus-5-5",        # spec and plan
+    "implementer": "claude-sonnet-5-5",
+    "reviewer": "claude-sonnet-5-5",
 }
 INHERIT = "inherit"  # uses the user's Claude Code default model
 

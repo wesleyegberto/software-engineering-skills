@@ -1174,19 +1174,19 @@ def test_cli_run_reports_result_and_exit_code(project, capsys):
 def test_model_per_role_defaults_and_overrides(project, tmp_path, capsys):
     _, folder = project
     assert {r: Policy().model(r) for r in ("analyst", "planner", "implementer", "reviewer")} == {
-        "analyst": "sonnet", "planner": "opus", "implementer": "sonnet", "reviewer": "sonnet"}
-    assert build_options(role="reviewer", cwd=tmp_path).model == "sonnet"
-    assert build_options(role="planner", cwd=tmp_path).model == "opus"
-    custom = Policy(models={"reviewer": "haiku", "implementer": "inherit"})
-    assert build_options(role="reviewer", cwd=tmp_path, policy=custom).model == "haiku"
+        "analyst": "claude-sonnet-5-5", "planner": "claude-opus-5-5", "implementer": "claude-sonnet-5-5", "reviewer": "claude-sonnet-5-5"}
+    assert build_options(role="reviewer", cwd=tmp_path).model == "claude-sonnet-5-5"
+    assert build_options(role="planner", cwd=tmp_path).model == "claude-opus-5-5"
+    custom = Policy(models={"reviewer": "claude-haiku-5-5", "implementer": "inherit"})
+    assert build_options(role="reviewer", cwd=tmp_path, policy=custom).model == "claude-haiku-5-5"
     assert build_options(role="implementer", cwd=tmp_path, policy=custom).model is None
-    assert build_options(role="analyst", cwd=tmp_path, policy=custom).model == "sonnet"
-    assert main(["init", "--no-verify", str(folder), "--force", "--no-tests", "--model", "all=haiku",
-                 "--model", "planner=opus"]) == 0
+    assert build_options(role="analyst", cwd=tmp_path, policy=custom).model == "claude-sonnet-5-5"
+    assert main(["init", "--no-verify", str(folder), "--force", "--no-tests", "--model", "all=claude-haiku-5-5",
+                 "--model", "planner=claude-opus-5-5"]) == 0
     assert state.load(folder).policy.models == {
-        "analyst": "haiku", "planner": "opus", "implementer": "haiku", "reviewer": "haiku"}
-    assert "Models: analyst haiku, planner opus, implementer haiku, reviewer haiku" in capsys.readouterr().out
-    assert main(["init", "--no-verify", str(folder), "--force", "--model", "tester=haiku"]) == 2
+        "analyst": "claude-haiku-5-5", "planner": "claude-opus-5-5", "implementer": "claude-haiku-5-5", "reviewer": "claude-haiku-5-5"}
+    assert "Models: analyst claude-haiku-5-5, planner claude-opus-5-5, implementer claude-haiku-5-5, reviewer claude-haiku-5-5" in capsys.readouterr().out
+    assert main(["init", "--no-verify", str(folder), "--force", "--model", "tester=claude-haiku-5-5"]) == 2
     assert main(["init", "--no-verify", str(folder), "--force", "--model", "reviewer"]) == 2
 
 
@@ -2400,7 +2400,7 @@ def test_verify_runs_after_the_integration_and_waits_for_the_decision(project):
     assert f"git diff {f.feature_branch}...{worktree.head(Path(f.integration.worktree))}" in prompt
     assert Path(options.cwd) == Path(f.integration.worktree)
     assert "context: clean" in prompt and "Agent" in options.allowed_tools  # may fan out
-    assert not {"Edit", "Write"} & set(options.tools) and options.model == "sonnet"
+    assert not {"Edit", "Write"} & set(options.tools) and options.model == "claude-sonnet-5-5"
     assert "Verification:" in state.render_status(f) and "[high] a.py:3" in state.render_status(f)
     # nothing runs again until the user decides
     assert pipeline.advance(folder, run=agent).code == pipeline.GATE and len(calls) == 1

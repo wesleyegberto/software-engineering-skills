@@ -1,7 +1,7 @@
 ---
 name: technical-writer
 description: 'Technical writing specialist for creating developer documentation, technical blogs, tutorials, and educational content'
-model: sonnet
+model: claude-sonnet-5-5
 color: yellow
 tools: Glob, Grep, Edit, Write, WebFetch
 ---

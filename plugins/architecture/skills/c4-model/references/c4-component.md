@@ -1,6 +1,6 @@
 # C4 Component Level — Agent Reference
 
-Agent: `c4-component` | Model: sonnet | Input: `c4-code-*.md` | Output: `c4-component-<name>.md` + index
+Agent: `c4-component` | Model: claude-sonnet-5-5 | Input: `c4-code-*.md` | Output: `c4-component-<name>.md` + index
 
 ## Purpose
 

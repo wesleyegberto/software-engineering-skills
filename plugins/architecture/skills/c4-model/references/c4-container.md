@@ -1,6 +1,6 @@
 # C4 Container Level — Agent Reference
 
-Agent: `c4-container` | Model: sonnet | Input: Component docs + deployment configs | Output: `c4-container.md` + OpenAPI specs
+Agent: `c4-container` | Model: claude-sonnet-5-5 | Input: Component docs + deployment configs | Output: `c4-container.md` + OpenAPI specs
 
 ## Purpose
 

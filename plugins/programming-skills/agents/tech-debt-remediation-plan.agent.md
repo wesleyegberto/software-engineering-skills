@@ -2,7 +2,7 @@
 name: tech-debt-remediation-plan
 description: 'Generate technical debt remediation plans for code, tests, and documentation.'
 tools: Glob, Grep, Bash, BashOutput, WebFetch
-model: sonnet
+model: claude-sonnet-5-5
 color: blue
 ---
 # Technical Debt Remediation Plan
