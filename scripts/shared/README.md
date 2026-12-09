@@ -1,6 +1,6 @@
 # Shared skill scripts — maintenance guide
 
-Bash scripts that skills run for steps that have exactly one right answer: session bookkeeping and the quality gates. Moving those steps out of the prompt makes them cheaper (no tokens spent working out JSON, timestamps, slugs or which commands to run) and consistent (the same input always gives the same result).
+Bash scripts that skills run for steps that have exactly one right answer: session bookkeeping, the quality gates and the feature worktree. Moving those steps out of the prompt makes them cheaper (no tokens spent working out JSON, timestamps, slugs or which commands to run) and consistent (the same input always gives the same result).
 
 The rule of thumb for what belongs here: **if a step can be written down as an algorithm with no judgment call, it is a script; if it needs judgment (interviews, design, review, deciding what to fix), it stays in the skill.**
 
@@ -11,7 +11,8 @@ scripts/
 ├── shared/                  ← canonical sources (edit only here)
 │   ├── README.md            ← this file
 │   ├── feature-session.sh
-│   └── verify.sh
+│   ├── verify.sh
+│   └── worktree.sh
 └── sync-shared.sh           ← copies shared/ into the skills that use them
 ```
 
@@ -21,6 +22,7 @@ Each plugin is installed on its own, into a versioned cache folder (`~/.claude/p
 |--------|-------------|
 | `feature-session.sh` | `java-feature-development`, `node-feature-development`, `python-feature-development`, `react-feature-development`, `nextjs-feature-development` |
 | `verify.sh` | the five skills above, `java-spring-boot-verification-loop`, `workflow-implement` |
+| `worktree.sh` | `workflow-implement` |
 
 The list lives in the `targets()` function of `sync-shared.sh`. That function is the only place to change when a skill starts or stops using a script.
 
@@ -189,15 +191,43 @@ Only report files newer than the run's start marker (`<logdir>/.start`) are pars
 
 ---
 
+## `worktree.sh`
+
+Git worktree of a feature for `workflow-implement --worktree`. It replaces a host tool that switches the session's directory: the script only creates and finishes the worktree, and prints its path; the skill runs every later command there (`cd "<path>" && …`, `verify.sh` from that folder) and passes the path to its unit agents. The same flow works on every host.
+
+### Commands
+
+```
+worktree.sh [--root DIR] create --spec <spec folder>
+worktree.sh [--root DIR] status --spec <spec folder>
+worktree.sh [--root DIR] finish merge|pr|keep --spec <spec folder> [-m "<commit message>"]
+```
+
+| Command | Effect | Output / exit |
+|---------|--------|---------------|
+| `create` | Branch `feature/<folder name>` from the current HEAD, worktree at `<root>/.claude/worktrees/feature-<folder name>`. Adds `.claude/worktrees/` to `.git/info/exclude` when it is not ignored. Copies the spec folder into the worktree when it is untracked or modified in the main checkout. Records the base branch in `git config branch.<branch>.workflowbase`. Reuses a registered worktree (resume) without copying again | `path=`, `branch=`, `base=`, `spec_copied=yes\|no`, `resumed=yes\|no`; exit 2 without commits or when the path exists but is not a worktree |
+| `status` | Reads the fields | `path=`, `branch=`, `base=`, `exists=yes\|no` |
+| `finish keep` | Commits every change in the worktree (`git add -A`, respects `.gitignore`) | `committed=yes\|no`, `commit=` |
+| `finish merge` | Commits, checks that the main checkout is on the base branch and that the base is an ancestor of the branch, stashes the main checkout's uncommitted copy of the spec folder (kept, never dropped), fast-forwards, removes the worktree and deletes the branch | `spec_stash=` when it stashed, `merged_into=`, `removed=yes`; exit 2 when the main checkout is on another branch, 3 when a fast-forward is not possible (nothing changed besides the commit) |
+| `finish pr` | Commits, pushes the branch, runs `gh pr create --base <base>` with `<spec>/implementation-status.md` as the body (the last commit subject as the title) | `pr_url=`; exit 4 when `gh` is missing or push/PR fails |
+
+`-m` is required by `finish` only when the worktree has changes. Exit codes: `0` ok · `1` usage error · `2` the repository state does not allow the command · `3` fast-forward not possible · `4` a git/gh command failed.
+
+### Testing
+
+In a throwaway repository, with `/bin/bash`: `create` with an untracked spec folder (`spec_copied=yes`, the main `git status` does not list `.claude/`), `create` again (`resumed=yes`), `finish keep` without `-m` on a dirty worktree (exit 1), `finish merge` from another branch (exit 2), after a diverging commit on the base (exit 3), and the normal merge (stash listed, worktree and branch gone). `finish pr` needs a GitHub remote and `gh`.
+
+---
+
 ## Consumers
 
-Search with `grep -rn '\$SESSION\|\$VERIFY\|verify\.sh\|feature-session\.sh' plugins --include=*.md`.
+Search with `grep -rn '\$SESSION\|\$VERIFY\|verify\.sh\|feature-session\.sh\|worktree\.sh' plugins --include=*.md`.
 
 | Skill | Uses |
 |-------|------|
 | `*-feature-development` (5) | `## Scripts` section defines `$SESSION` and `$VERIFY`; Pre-flight (`status`, `resume`, `archive`, `init`); step bookkeeping (`done`, `step`); checkpoints (`pause`); fix loop (`fix-round`, exit 3); verification step (`$VERIFY --stack <stack> --out .<stack>-dev/verification.md`); Completion (`finish`); workflow mode (`step <impl step>`, `finish --dest … --only "implementation.md quality.md"`) |
 | `java-spring-boot-verification-loop` | Phases 1–4 through `verify.sh --stack java` |
-| `workflow-implement` | Step 5 and `references/quality.md` ("Feature-level gates"): `verify.sh --out <feature folder>/verification.md` |
+| `workflow-implement` | Step 5 and `references/quality.md` ("Feature-level gates"): `verify.sh --out <feature folder>/verification.md`; Step 0.5 and the final report, through `references/worktree.md`: `worktree.sh create` / `finish` |
 
 Implementation step per skill (used in workflow mode): Java, Node and Python use `4`; React and Next.js use `3`.
 

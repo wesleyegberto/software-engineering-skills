@@ -30,6 +30,7 @@ targets() {
   done
   echo "verify.sh plugins/java/skills/java-spring-boot-verification-loop"
   echo "verify.sh plugins/workflow/skills/workflow-implement"
+  echo "worktree.sh plugins/workflow/skills/workflow-implement"
 }
 
 mode="${1:-sync}"

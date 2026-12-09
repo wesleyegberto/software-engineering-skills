@@ -48,7 +48,7 @@ Artifacts are grouped **by stack**, then **by unit** (`<slug>` = `e1-<slug>`, `s
 
 ## Step 0.5 — Flags
 
-- `--worktree` (or "in a worktree"): follow `references/worktree.md` (Setup) now. All later steps run inside the worktree.
+- `--worktree` (or "in a worktree"): follow `references/worktree.md` (Setup) now: `scripts/worktree.sh` creates the worktree and you set `WORKTREE_ROOT`. Every later step, and every unit agent, works in that path.
 - `--monitor` (or "with live panes"): set `MONITOR_MODE = true` and follow `references/monitor.md` in Steps 4 and 5. Otherwise `MONITOR_MODE = false` and ignore it.
 
 ---

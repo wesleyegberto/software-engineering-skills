@@ -1,6 +1,6 @@
 # Agent prompt template
 
-Used by `workflow-implement` Steps 3 and 4. Replace `<date>-<feature-name>`, `<Feature Name>`, `<stack>` and `<slug>` with real values before spawning. Pass paths, never paste documents, except the unit block, its scenarios and the "Acceptance scenarios" rule of `quality.md` (below).
+Used by `workflow-implement` Steps 3 and 4. Replace `<date>-<feature-name>`, `<Feature Name>`, `<stack>`, `<slug>` and, in worktree mode, `<WORKTREE_ROOT>` with real values before spawning. Pass paths, never paste documents, except the unit block, its scenarios and the "Acceptance scenarios" rule of `quality.md` (below).
 
 ## Table of contents
 
@@ -38,6 +38,11 @@ Copy from `spec.md`, verbatim, every scenario the unit lists under "Acceptance C
 
 ```
 Implement this <enabler | user story> as part of the <Feature Name> feature.
+
+## Working directory
+<worktree mode only; omit the section otherwise>
+Work only in <WORKTREE_ROOT>: run every command as `cd "<WORKTREE_ROOT>" && <command>` and read and
+write files under it. The paths below are relative to it.
 
 <Unit block heading>
 <unit block>
