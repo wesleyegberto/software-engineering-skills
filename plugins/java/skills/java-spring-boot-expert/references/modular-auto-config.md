@@ -19,7 +19,7 @@ metadata:
 
 Boot 4 split the one giant `spring-boot-autoconfigure` JAR (it had grown to 2MB+ covering Kafka,
 Security, Mongo, Flyway, JPA, …) into **focused modules**. You now get auto-config **only for what's
-explicitly on the classpath**. This is a breaking change, and it's exactly what trips Claude up: it
+explicitly on the classpath**. This is a breaking change, and it's exactly what trips the model up: it
 assumes a raw dependency still "just works" (H2 console, RestClient, Flyway), or uses the old
 `spring-boot-starter-web` name.
 

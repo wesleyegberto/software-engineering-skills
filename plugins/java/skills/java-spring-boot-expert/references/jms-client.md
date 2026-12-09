@@ -18,7 +18,7 @@ metadata:
 **Baseline:** Spring Boot 4.0+, Spring Framework 7.0+, Java 17+ (25 recommended).
 
 `JmsClient` is the modern, fluent, type-safe replacement for `JmsTemplate`: chainable sends, built-in
-conversion, and per-message QoS without juggling `MessageCreator`/`MessagePostProcessor`. Claude gets
+conversion, and per-message QoS without juggling `MessageCreator`/`MessagePostProcessor`. The model gets
 this wrong by defaulting to `JmsTemplate.convertAndSend(...)` and anonymous `MessageCreator` lambdas.
 Prefer `JmsClient` in Boot 4.
 

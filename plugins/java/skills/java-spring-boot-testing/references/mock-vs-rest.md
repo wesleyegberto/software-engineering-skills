@@ -19,7 +19,7 @@ metadata:
 
 Boot 4 gives you two modern controller-test tools: `MockMvcTester` (since FW 6.2) is server-side
 testing with **native AssertJ** integration and handler inspection; `RestTestClient` (new in FW 7)
-is the unified client that runs the same API against mock or real HTTP. Claude gets this wrong by defaulting to raw
+is the unified client that runs the same API against mock or real HTTP. The model gets this wrong by defaulting to raw
 `MockMvc` + `andExpect(...)` matchers; both replacements read far better. This skill is the **decision
 guide** plus the `MockMvcTester` how-to — for RestTestClient's bind modes see `rest-test-client`.
 

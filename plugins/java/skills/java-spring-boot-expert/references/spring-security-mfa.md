@@ -18,7 +18,7 @@ metadata:
 **Baseline:** Spring Boot 4.0+, Spring Security 7.0+, Java 17+ (25 recommended).
 
 Security 7 adds `@EnableMultiFactorAuthentication`: you **declare** the required factors and Spring
-automatically routes a user through any factor they haven't satisfied before granting access. Claude
+automatically routes a user through any factor they haven't satisfied before granting access. The model
 gets this wrong by hand-building session flags, custom filters, and manual redirect logic to fake
 "step 1 then step 2". In Security 7 that orchestration is declarative.
 

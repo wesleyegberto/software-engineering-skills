@@ -17,7 +17,7 @@ metadata:
 
 **Baseline:** Spring Boot 4.0+, Spring Framework 7.0+, Java 17+ (25 recommended).
 
-Boot 4 ships **Jackson 3**. Two things Claude gets wrong: (1) it imports
+Boot 4 ships **Jackson 3**. Two things the model gets wrong: (1) it imports
 `com.fasterxml.jackson.*` and configures a mutable `ObjectMapper` — Jackson 3 moved to the
 **`tools.jackson.*`** packages with an immutable, builder-based `JsonMapper`; (2) it expects numeric
 timestamp dates — Jackson 3 defaults to **ISO-8601 strings**.

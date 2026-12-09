@@ -19,7 +19,7 @@ metadata:
 
 `RestTestClient` is FW 7's unified REST testing client: the **same fluent API** (`.get().uri(...)
 .exchange().expectStatus()...`) from isolated unit tests up to full E2E — only the `bindTo*` factory
-changes. Claude gets this wrong by reaching for the old trio: `MockMvc` for slices,
+changes. The model gets this wrong by reaching for the old trio: `MockMvc` for slices,
 `WebTestClient` for reactive, `TestRestTemplate` for E2E. In Boot 4, one client spans all of them.
 
 ## When to use / not use

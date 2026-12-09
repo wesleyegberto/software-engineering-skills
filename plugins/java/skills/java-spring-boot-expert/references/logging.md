@@ -11,7 +11,7 @@ Effective logging for Java applications with focus on structured, AI-parsable fo
 
 > **Key insight:** JSON logs are better for AI analysis - faster parsing, fewer tokens, direct field access.
 
-### Why JSON for AI/Claude Code?
+### Why JSON for AI agents?
 
 ```
 # Text format - AI must "interpret" the string
@@ -68,7 +68,7 @@ logging:
 - `duration_ms` - identify slow operations
 - `level` - quick filter for errors
 
-### Reading Logs with AI/Claude Code
+### Reading Logs with AI agents
 
 When asking AI to analyze logs:
 

@@ -18,7 +18,7 @@ metadata:
 **Baseline:** Spring Boot 4.0+, Spring Framework 7.0+, Java 17+ (25 recommended).
 
 Spring Data AOT pre-generates repository implementations **at build time** instead of parsing method
-names and queries at startup — 50-70% faster startup, less memory, and native-image-ready. Claude
+names and queries at startup — 50-70% faster startup, less memory, and native-image-ready. The model
 gets this wrong by assuming AOT is automatic (it needs the `process-aot` goal) and by trusting that a
 bad query method fails the build (it doesn't — it silently falls back to reflection at startup).
 

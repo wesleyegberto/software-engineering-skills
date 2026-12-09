@@ -19,7 +19,7 @@ metadata:
 
 Boot 4 adds an **official** `spring-boot-starter-opentelemetry`: one dependency gives automatic
 instrumentation (HTTP server/client, JDBC), trace/span IDs injected into logs, and OTLP export.
-Claude gets this wrong by hand-assembling Micrometer Tracing + an OTel bridge + exporter dependencies
+The model gets this wrong by hand-assembling Micrometer Tracing + an OTel bridge + exporter dependencies
 (often alpha) and bespoke config. In Boot 4 the starter wires that for you — Micrometer is still used
 internally, but you export via OTLP.
 

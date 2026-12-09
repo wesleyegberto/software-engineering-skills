@@ -18,7 +18,7 @@ metadata:
 **Baseline:** Spring Boot 4.0+, Spring Framework 7.0+, Java 17+ (25 recommended).
 
 Framework 7 adds a `version` attribute to request-mapping annotations plus an `ApiVersionConfigurer`
-to pick the versioning strategy. Claude gets this wrong by hand-rolling version routing — separate
+to pick the versioning strategy. The model gets this wrong by hand-rolling version routing — separate
 `/api/v1/...` and `/api/v2/...` paths, manual `Accept`-header parsing, or duplicate controllers. In
 FW 7 the framework resolves the version and routes for you.
 

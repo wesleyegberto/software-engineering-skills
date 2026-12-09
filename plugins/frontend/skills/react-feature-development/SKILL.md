@@ -642,7 +642,7 @@ feat(react): [brief description of the feature]
 - [Key change 2]
 - [Key change 3]
 
-Co-Authored-By: Claude Code
+Co-Authored-By: <name of the AI assistant running this skill>
 ```
 
 4. Confirm the commit succeeded with `git status`.

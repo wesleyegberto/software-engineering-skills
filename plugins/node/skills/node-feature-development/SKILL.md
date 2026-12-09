@@ -793,7 +793,7 @@ feat(<module>): [brief description of the feature]
 - [Key change 3]
 - Add schema/migration: [migration file name if applicable]
 
-Co-Authored-By: Claude Code
+Co-Authored-By: <name of the AI assistant running this skill>
 ```
 
 4. Confirm the commit succeeded with `git status`.

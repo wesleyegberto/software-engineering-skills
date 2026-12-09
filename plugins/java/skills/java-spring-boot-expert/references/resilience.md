@@ -18,7 +18,7 @@ metadata:
 
 **Baseline:** Spring Boot 4.0+, Spring Framework 7.0+, Java 17+ (25 recommended).
 
-Framework 7 brings retry and concurrency control into core — **no external library**. Claude gets
+Framework 7 brings retry and concurrency control into core — **no external library**. The model gets
 this wrong by adding the `org.springframework.retry:spring-retry` dependency and importing
 `@Retryable` from `org.springframework.retry.annotation`. In Boot 4 the annotations live in core
 Spring (`org.springframework.*` resilience support) and are enabled with `@EnableResilientMethods`.

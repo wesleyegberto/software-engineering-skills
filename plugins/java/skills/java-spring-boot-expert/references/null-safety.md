@@ -20,7 +20,7 @@ metadata:
 
 Framework 7 standardized on **JSpecify** (`org.jspecify.annotations.*`) for null safety and
 re-annotated its own API with it. The idiom is *non-null by default, opt into nullable* — declared
-at the **package** level, not per field. This is what Claude gets wrong: it reaches for
+at the **package** level, not per field. This is what the model gets wrong: it reaches for
 `org.springframework.lang.@Nullable`/`@NonNull` (now deprecated) or sprinkles `@Nullable` everywhere
 instead of flipping the package default.
 

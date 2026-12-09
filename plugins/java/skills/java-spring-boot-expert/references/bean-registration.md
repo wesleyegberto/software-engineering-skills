@@ -20,7 +20,7 @@ metadata:
 
 Framework 7 adds the `BeanRegistrar` interface: a clean, AOT-friendly way to register beans in code,
 with access to the `Environment`. It replaces the verbose `BeanDefinitionRegistryPostProcessor` /
-`ImportBeanDefinitionRegistrar` dance. Claude gets this wrong by reaching for those old
+`ImportBeanDefinitionRegistrar` dance. The model gets this wrong by reaching for those old
 post-processor APIs (lots of `BeanDefinitionBuilder`/`RootBeanDefinition` ceremony) when a
 `BeanRegistrar` is a few lines.
 

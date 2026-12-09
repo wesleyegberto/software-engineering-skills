@@ -68,13 +68,13 @@ When user says "create", "implement", "add", or "build" new functionality, **IMM
 <immediate_value>
 **Before anti-duplication skill**:
 User: "Create an API endpoint to update user email"
-Claude: *Writes new endpoint from scratch with different auth, validation, error handling*
+Assistant: *Writes new endpoint from scratch with different auth, validation, error handling*
 Result: 5th variation of similar endpoint, inconsistent patterns
 
 **After anti-duplication skill**:
 User: "Create an API endpoint to update user email"
-Claude: *Searches codebase, finds 4 existing user endpoints with consistent patterns*
-Claude: "Found 4 similar user endpoints. They all use: authMiddleware, validateUserInput, standardErrorHandler. I'll create the new endpoint following this established pattern."
+Assistant: *Searches codebase, finds 4 existing user endpoints with consistent patterns*
+Assistant: "Found 4 similar user endpoints. They all use: authMiddleware, validateUserInput, standardErrorHandler. I'll create the new endpoint following this established pattern."
 Result: Consistent implementation, reused middleware, maintainable code
 </immediate_value>
 </quick_start>
@@ -765,7 +765,7 @@ class EmailService {
 **Bad approach**:
 ```
 User: "Create an API endpoint to update user email"
-Claude: *Immediately writes new endpoint from scratch*
+Assistant: *Immediately writes new endpoint from scratch*
 ```
 
 Result: Duplicate endpoint with different auth, validation, error handling from existing user endpoints.
@@ -773,9 +773,9 @@ Result: Duplicate endpoint with different auth, validation, error handling from 
 **Correct approach**:
 ```
 User: "Create an API endpoint to update user email"
-Claude: "Let me search for existing user endpoints first..."
-Claude: *Finds 3 similar endpoints*
-Claude: "Found existing pattern. I'll follow it for consistency."
+Assistant: "Let me search for existing user endpoints first..."
+Assistant: *Finds 3 similar endpoints*
+Assistant: "Found existing pattern. I'll follow it for consistency."
 ```
 
 **Rule**: ALWAYS search before implementing. Takes 5-10 seconds, prevents hours of refactoring later.
@@ -787,7 +787,7 @@ Claude: "Found existing pattern. I'll follow it for consistency."
 **Bad approach**:
 ```
 Search: Found ProductSummaryCard component
-Claude: "Found ProductSummaryCard, but I'll create ProductDetailCard from scratch"
+Assistant: "Found ProductSummaryCard, but I'll create ProductDetailCard from scratch"
 *Creates duplicate card component with different styling, props, structure*
 ```
 
@@ -796,7 +796,7 @@ Result: Two similar components that should be one, inconsistent UI, double maint
 **Correct approach**:
 ```
 Search: Found ProductSummaryCard component
-Claude: "Found ProductSummaryCard showing basic info. Should we extend it to show full details, or do you need a separate component? The summary version could potentially be enhanced rather than creating a duplicate."
+Assistant: "Found ProductSummaryCard showing basic info. Should we extend it to show full details, or do you need a separate component? The summary version could potentially be enhanced rather than creating a duplicate."
 ```
 
 **Rule**: When search finds similar code, default to reuse/extend. Only create new if justified.
@@ -832,15 +832,15 @@ Searches:
 **Bad approach**:
 ```
 Found: Complex UserDetailCard with 15 props, internal state, side effects
-Claude: *Copies entire component, renames User → Product*
+Assistant: *Copies entire component, renames User → Product*
 Result: Cargo-culted complexity, unnecessary props, confusing code
 ```
 
 **Correct approach**:
 ```
 Found: Complex UserDetailCard
-Claude: "This component is complex (15 props, internal state). Let me analyze what's actually needed for Product use case..."
-Claude: "Product details only need 5 props. I'll create simplified version following the core pattern but without unnecessary complexity."
+Assistant: "This component is complex (15 props, internal state). Let me analyze what's actually needed for Product use case..."
+Assistant: "Product details only need 5 props. I'll create simplified version following the core pattern but without unnecessary complexity."
 ```
 
 **Rule**: Understand existing code before reusing. Don't cargo-cult complexity.
@@ -852,7 +852,7 @@ Claude: "Product details only need 5 props. I'll create simplified version follo
 **Bad approach**:
 ```
 Found: UserDetailCard, ProductDetailCard (2 components)
-Claude: "Let me create DetailCard<T> generic component with 20 configuration options to handle all possible cases..."
+Assistant: "Let me create DetailCard<T> generic component with 20 configuration options to handle all possible cases..."
 ```
 
 Result: Over-engineered abstraction that's harder to use than copying code.
@@ -860,7 +860,7 @@ Result: Over-engineered abstraction that's harder to use than copying code.
 **Correct approach**:
 ```
 Found: UserDetailCard, ProductDetailCard (2 components)
-Claude: "Found 2 similar components. They're simple enough that keeping them separate is fine for now. If we add a 3rd entity (Order), then we'll extract the pattern."
+Assistant: "Found 2 similar components. They're simple enough that keeping them separate is fine for now. If we add a 3rd entity (Order), then we'll extract the pattern."
 ```
 
 **Rule**: Abstraction requires 3+ similar pieces (Rule of Three). Two instances don't justify generic abstraction yet.

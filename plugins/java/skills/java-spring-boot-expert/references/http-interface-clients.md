@@ -19,7 +19,7 @@ metadata:
 **Baseline:** Spring Boot 4.0+, Spring Framework 7.0+, Java 17+ (25 recommended).
 
 Boot 4 adds `@ImportHttpServices`, which registers `@HttpExchange` interfaces as beans for you. You
-define the client as an **interface**; Spring generates the implementation. This is what Claude gets
+define the client as an **interface**; Spring generates the implementation. This is what the model gets
 wrong: it writes `RestTemplate` boilerplate, or hand-wires `RestClientAdapter` + `HttpServiceProxyFactory`
 in a `@Bean` method. In Boot 4 that wiring is gone.
 
