@@ -46,8 +46,8 @@ The feature's documents are versioned with the code, as GitHub Spec Kit and Kiro
     ├── integration/test-output.log  suite runs of the integration
     └── dashboard-run.log            output of runs started from the dashboard
 
-.claude/worktrees/factory-<folder>-<slug>/         working directory of a unit (worktrees only)
-.claude/worktrees/factory-<folder>-integration/    working directory of the integration (worktrees only)
+.wfactory/worktrees/factory-<folder>-<slug>/         working directory of a unit (worktrees only)
+.wfactory/worktrees/factory-<folder>-integration/    working directory of the integration (worktrees only)
 
 ~/.local/state/wfactory/registry.json             features known to the dashboard
 .git/info/exclude                                  run state and factory worktrees, kept out of git
@@ -117,7 +117,7 @@ Stages B and C may only write in the feature folder. A file changed elsewhere in
 | | |
 |---|---|
 | **Input** | The project repository, the integration branch (or the feature branch), the branches of the unit's dependencies |
-| **Does** | Creates the branch `factory/<feature>/<slug>` from the integration branch, which already holds every unit done so far, or from the feature branch when there is none yet (both carry the documents). Checks it out in `.claude/worktrees/factory-<feature>-<slug>` and merges the dependency branches into it, which is a no-op when they are already in. A retry reuses the worktree, after saving the last attempt to a ref. |
+| **Does** | Creates the branch `factory/<feature>/<slug>` from the integration branch, which already holds every unit done so far, or from the feature branch when there is none yet (both carry the documents). Checks it out in `.wfactory/worktrees/factory-<feature>-<slug>` and merges the dependency branches into it, which is a no-op when they are already in. A retry reuses the worktree, after saving the last attempt to a ref. |
 | **Output** | An isolated working directory that already contains the dependencies' work |
 
 In place, the workspace is the checkout itself, which already holds every unit done so far; a retry first saves the last attempt to a ref. With `--no-worktree`, it is the project root and nothing is saved.
@@ -219,6 +219,26 @@ Runs after integration, when the policy allows it (`open_pr`), the project has a
 
 Without an `origin` remote, or with `--no-pr`, the run ends at the integration branch (in place: the feature branch). With `--no-worktree` no pull request is opened.
 
+## Agent CLIs
+
+The orchestrator does not depend on a particular agent CLI: it builds a neutral request (role, working directory, output schema, session to resume) and an adapter in `agents/` runs it.
+
+| What | How it stays CLI-neutral |
+|------|--------------------------|
+| Permissions | Each role has an access intent (`edit_and_shell`, `read_only`, `docs_only`, `docs_and_git_read`); the adapter maps it to its CLI's tools, sandbox or rules |
+| "The agent does not commit" | Enforced by the orchestrator, whatever the CLI allows: after every agent run, commits it made on the unit (or on the feature branch, for a stage) are undone with `git reset` and their changes kept for the orchestrator's own commit, with a warning. Files the agent staged are unstaged before the commit, so only the declared files go in |
+| Skills | Prompts say "load the skill `x` with your Skill tool, otherwise read `<path>/SKILL.md`", so a CLI without skills still follows them. Delegation to subagents is optional |
+| Trace | Every adapter writes the same JSON lines (`agents/trace.py`); the dashboard reads them without knowing the CLI |
+| Usage limits | Adapters report the limit and its reset time; `--wait-on-limit` waits in the factory itself |
+
+Available adapters:
+
+| Adapter | CLI | Notes |
+|---------|-----|-------|
+| `claude` | Claude Code, through the Claude Agent SDK | Native JSON-schema output, session resume, cost in USD, usage-limit events with the reset time; lean context (`context: lean`) loads only the role's plugins |
+
+Choose it with `wfactory init --agent <name>`, or per role with `policy.agents`.
+
 ## Code layout
 
 | Module | Role |
@@ -231,7 +251,11 @@ Without an `origin` remote, or with `--no-pr`, the run ends at the integration b
 | `prompts.py` | Agent prompts and the pull request body |
 | `worktree.py` | Git worktrees, merges, commits, publishing |
 | `tester.py` | Test command detection and suite run |
-| `runner.py` | Agent SDK layer: permission profiles, trace, output repair, timeout |
+| `agents/base.py` | What every CLI shares: `AgentRequest`, `AgentResult`, `AgentError`, access intents per role |
+| `agents/claude.py` | Claude Code adapter: tools per access intent, options, trace, output repair, usage limits, timeout |
+| `agents/trace.py` | Normalized trace lines |
+| `agents/__init__.py` | Adapter registry and `run(prompt, request)` |
+| `runner.py` | Compatibility re-exports of the agent layer |
 | `engine.py` | Lifecycle of one unit, with the test and review loops |
 | `pipeline.py` | Stages, scheduler, gates, integration and pull request |
 | `registry.py` | Global registry of feature folders, `--scan` and `--prune` |

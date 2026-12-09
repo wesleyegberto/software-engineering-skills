@@ -324,6 +324,8 @@ def summarize_trace_line(line: str) -> dict[str, Any] | None:
         rec = json.loads(line)
     except json.JSONDecodeError:
         return None
+    if rec.get("v") == 1:  # normalized trace, written by every adapter (agents/trace.py)
+        return _summarize_v1(rec)
     kind, data, ts = rec.get("type", "?"), rec.get("data") or {}, rec.get("ts")
     if kind == "AssistantMessage":
         return {"ts": ts, "role": "assistant", "blocks": _blocks(data.get("content"))}
@@ -336,9 +338,38 @@ def summarize_trace_line(line: str) -> dict[str, Any] | None:
             text += f", ${cost:.2f}"
         return {"ts": ts, "role": "result", "error": bool(data.get("is_error")),
                 "blocks": [{"kind": "text", "text": text}]}
-    if kind in ("RateLimitEvent",) or "RateLimit" in kind:
+    if "RateLimit" in kind and (data.get("rate_limit_info") or {}).get("status") == "rejected":
         return {"ts": ts, "role": "system", "blocks": [{"kind": "text", "text": "usage limit reached"}]}
-    return None  # SystemMessage and the like: noise for the page
+    return None  # SystemMessage, usage warnings and the like: noise for the page
+
+
+def _summarize_v1(rec: dict[str, Any]) -> dict[str, Any] | None:
+    kind, ts = rec.get("kind"), rec.get("ts")
+    if kind in ("assistant", "user"):
+        blocks = []
+        for b in rec.get("blocks") or []:
+            k = b.get("kind")
+            if k == "text":
+                blocks.append({"kind": "text", "text": _clip(b.get("text", ""))})
+            elif k == "thinking":
+                blocks.append({"kind": "thinking", "text": _clip(b.get("text", ""), 400)})
+            elif k == "tool_use":
+                blocks.append({"kind": "tool_use", "tool": b.get("tool"),
+                               "text": _clip(b.get("input"), 400)})
+            elif k == "tool_result":
+                blocks.append({"kind": "tool_result", "error": bool(b.get("error")),
+                               "text": _clip(b.get("content"), 400)})
+        return {"ts": ts, "role": kind, "blocks": blocks}
+    if kind == "result":
+        cost = rec.get("cost_usd")
+        text = f"end: {rec.get('subtype', '')}, {rec.get('turns', '?')} turns"
+        if cost is not None:
+            text += f", ${cost:.2f}"
+        return {"ts": ts, "role": "result", "error": bool(rec.get("is_error")),
+                "blocks": [{"kind": "text", "text": text}]}
+    if kind == "rate_limit" and rec.get("status") == "rejected":
+        return {"ts": ts, "role": "system", "blocks": [{"kind": "text", "text": "usage limit reached"}]}
+    return None
 
 
 def read_trace(path: Path, offset: int, *, max_bytes: int = 256_000) -> tuple[list[dict], int]:

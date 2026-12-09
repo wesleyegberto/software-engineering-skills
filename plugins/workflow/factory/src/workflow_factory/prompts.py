@@ -9,7 +9,7 @@ from pathlib import Path
 from . import coverage, stacks
 from .models import Factory, Handoff, Node, Review, TestRun
 from .profiles import SECURITY_CHECKLIST, TEST_RULES, StackProfile, profile
-from .stacks import STACKS
+from .stacks import STACKS, skill_path
 
 # Label -> file name (fixed names, conventions.md; old names are migrated by workflow-specify).
 _REFS = (
@@ -101,8 +101,7 @@ def implement_prompt(folder: Path, factory: Factory, node: Node, block: str,
     command = factory.policy.test_command(node.stack) or (stack.test_command if stack else None)
     tests = (f" Run the tests with `{command}`: the orchestrator runs this same command after your "
              "handoff and sends the unit back to you if it fails." if command else "")
-    how = (f"Use the Skill tool to load `{stack.skill}` and follow it, starting at its "
-           f"implementation phase.{tests}"
+    how = (f"{_load(stack.skill)} and follow it, starting at its implementation phase.{tests}"
            if stack else
            f"No stack-specific skill was detected: implement directly, following the project's patterns.{tests}")
     retry = (f"\n## Previous attempt\nA previous attempt ended with: {previous}\n"
@@ -168,8 +167,20 @@ def _bullets(items) -> str:
     return "\n".join(f"- {i}" for i in items)
 
 
+def _load(name: str) -> str:
+    """How to load a skill on any CLI: its Skill tool, or the SKILL.md file itself."""
+    path = skill_path(name)
+    if path is None:
+        return f"Load the skill `{name}` with your Skill tool"
+    return f"Load the skill `{name}` (with your Skill tool if you have one; otherwise read `{path}`)"
+
+
 def _skills(pairs) -> str:
-    return "\n".join(f"- `{name}`: {when}" for name, when in pairs)
+    lines = []
+    for name, when in pairs:
+        path = skill_path(name)
+        lines.append(f"- `{name}`: {when}" + (f" (file: `{path}`)" if path else ""))
+    return "\n".join(lines)
 
 
 def internal_implement_prompt(folder: Path, factory: Factory, node: Node, block: str,
@@ -186,7 +197,8 @@ def internal_implement_prompt(folder: Path, factory: Factory, node: Node, block:
              "The working directory may hold partial work from it: inspect it before changing anything.\n"
              if previous else "")
     refs = "\n".join(_references(folder)) or "- (none found besides the unit block above)"
-    skills = (f"\nKnowledge skills (load with the Skill tool only the ones this unit needs):\n"
+    skills = (f"\nKnowledge skills (load only the ones this unit needs: with your Skill tool, or by "
+              f"reading the file):\n"
               f"{_skills(p.skills)}\n" if p.skills else "")
     test_skills = (f"\nTesting skills (load before writing tests):\n{_skills(p.test_skills)}\n"
                    if p.test_skills else "")
@@ -237,9 +249,9 @@ that something builds or passes unless the command ran. Fix what fails, at most 
 {_bullets(f"{g.name}: {g.how}" for g in p.gates)}{suite}
 
 ## Delegation
-Work in this session by default. For a unit that touches more than about 8 files you may
-delegate with the Task tool, giving the subagent the paths above and the rules of the
-matching section: implementation to `{p.team.developer}`, tests to `{p.team.tester}`.
+Work in this session by default. For a unit that touches more than about 8 files, and if you
+can delegate to subagents, you may give them the paths above and the rules of the matching
+section: implementation to `{p.team.developer}`, tests to `{p.team.tester}`.
 You stay responsible for the result and for the gates.
 
 ## Rules
@@ -310,7 +322,7 @@ Tests the implementer mapped to each acceptance criterion:
 {mapped}
 
 ## How
-Use the Skill tool to load `workflow:workflow-verify` and follow its mode `unit`, with
+{_load("workflow:workflow-verify")} and follow its mode `unit`, with
 `context: clean` (this session exists only to verify this unit). Code review skill: {skill}. You
 are read-only: do not edit files, do not run the tests, do not fix anything. This run is headless:
 do not ask questions.
@@ -357,7 +369,7 @@ def verify_prompt(folder: Path, factory: Factory, base: str, head: str, suite: s
 {mapped}
 
 ## How
-Use the Skill tool to load `workflow:workflow-verify` and follow its mode `feature`, with
+{_load("workflow:workflow-verify")} and follow its mode `feature`, with
 `context: clean` (this session exists only to verify the feature). Above the skill's fan-out
 threshold it splits the work into review lenses run as parallel subagents and merges their
 findings; below it, it runs every check itself. You and the subagents are read-only: do not edit
@@ -479,9 +491,8 @@ data, integrations, NFRs) are not PRD items: the next stage covers them.
 """
     if name == "spec":
         return f"""{_tag(name)}
-Write the technical spec of this feature. Use the Skill tool to load `workflow:workflow-specify`
-and follow it for the feature folder below.
-
+Write the technical spec of this feature. {_load("workflow:workflow-specify")} and follow it
+for the feature folder below.
 Feature folder: {folder}
 The PRD (`prd.md`) was already assessed as mature.
 
@@ -511,9 +522,8 @@ scenario (`← VC-n`); a PRD item deliberately left out goes to "Not Covered" wi
 """
     if name == "plan":
         return f"""{_tag(name)}
-Write the implementation plan of this feature. Use the Skill tool to load
-`workflow:workflow-plan` and follow it for the feature folder below.
-
+Write the implementation plan of this feature. {_load("workflow:workflow-plan")} and follow it
+for the feature folder below.
 Feature folder: {folder}
 The spec (`spec.md`, and `architecture.md` for L/XL) is approved.
 

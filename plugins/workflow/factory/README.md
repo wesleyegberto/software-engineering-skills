@@ -1,10 +1,10 @@
 # workflow-factory
 
-Deterministic orchestrator for the `workflow` plugin. It takes a feature from a PRD (or from a technical spec, or from an approved plan) to a pull request, keeps all state in `factory.json`, and drives headless Claude Code agents through the Claude Agent SDK. The agents run on the local `claude` binary, so the logged-in subscription is used.
+Deterministic orchestrator for the `workflow` plugin. It takes a feature from a PRD (or from a technical spec, or from an approved plan) to a pull request, keeps all state in `factory.json`, and drives headless agents through an adapter per agent CLI (see [Agent CLIs](docs/internals.md#agent-clis)). Claude Code is the adapter available today: it runs on the local `claude` binary, through the Claude Agent SDK, so the logged-in subscription is used.
 
 The order of the work, the retries, the tests, the merges and the approvals are plain code. Models are called only to write documents, implement units and review them.
 
-> **Claude Code only.** The factory runs its agents through the Claude Agent SDK, so it needs Claude Code installed and logged in (`claude`), whatever tool you use to write the documents. Its agent options (tool permissions, structured output, session resume, usage-limit events, plugin loading) and the `/workflow-factory-run` skill are specific to Claude Code. On Codex, Cursor, Antigravity or another host, use `/workflow-implement`, which runs on any supported CLI. The PRD, spec and plan written there are the same documents, so the factory can pick them up later from a machine with Claude Code.
+> **Claude Code is the only agent CLI available today.** The factory needs Claude Code installed and logged in (`claude`), whatever tool you use to write the documents; the `/workflow-factory-run` skill is specific to Claude Code. The orchestrator itself is CLI-neutral and other CLIs plug in as adapters. On Codex, Cursor, Antigravity or another host, use `/workflow-implement`, which runs on any supported CLI. The PRD, spec and plan written there are the same documents, so the factory can pick them up later from a machine with Claude Code.
 
 ## Documentation
 
@@ -274,7 +274,7 @@ A unit only starts on a clean checkout; otherwise `run` stops with `attention` a
 
 ## Limits
 
-- Claude Code only.
+- One agent adapter for now: Claude Code (see [Agent CLIs](docs/internals.md#agent-clis)).
 - No sandbox: the implementer runs shell commands with the user's permissions. It is told to stay in its workspace, and commit, publish, `gh` and `sudo` are denied. In place and with `--no-worktree` that workspace is your checkout: leave it alone during the run.
 - The integration step has no agent: a merge conflict or a failing suite on the integrated branch is reported for a person to fix.
 - Parallel units need worktrees and share the subscription's usage limit and may be slowed by rate limits.

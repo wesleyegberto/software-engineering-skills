@@ -23,12 +23,15 @@ A long run can reach the subscription's 5-hour or weekly usage limit. The factor
 - The stage or unit goes back to the state it had before the attempt, and the attempt is not counted. The cost already spent and the workspace are kept.
 - `run` stops with `rate_limit` (exit code 5) and the reset time, e.g. `account usage limit reached (five_hour); resets at 04:50`. Retrying before that time would only fail again.
 
-How it resumes depends on how the run was started:
+How it resumes:
 
 | Started with | Resumes |
 |--------------|---------|
-| `/workflow-factory-run` in Claude Code | On its own. Claude Code waits for the same limit (*continuing automatically at …*) and, once it resets, continues the session; the skill then runs `wfactory run` again, which picks up at the paused unit. The session must stay open and the machine awake: a machine that sleeps resumes when it wakes up |
-| `wfactory run` in a terminal | When you run `wfactory run` again after the reset time. Nothing is lost in between |
+| `wfactory run --wait-on-limit` (also `answer --then-run --wait-on-limit`) | On its own, with any agent CLI. The process waits until the reset time the CLI reported, plus a minute (in 15-minute steps when it reported none), and goes on from the paused unit. It waits at most `--max-wait` hours in total (default 6, enough for the 5-hour limit; a weekly limit usually exceeds it and the run stops with `rate_limit`). The heartbeat keeps running, so the dashboard shows the run as alive. The dashboard's *Resume run* and *Send answers* use it |
+| `/workflow-factory-run` in Claude Code | On its own: the skill starts `wfactory run --wait-on-limit` |
+| `wfactory run` in a terminal, without the option | When you run `wfactory run` again after the reset time. Nothing is lost in between |
+
+The machine must stay awake while waiting: a machine that sleeps resumes when it wakes up.
 
 ## When the run stops with `attention`
 

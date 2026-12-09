@@ -63,6 +63,12 @@ class Policy(BaseModel):
     # feature branch (the one checked out at init), each committed there once done. Needs
     # `worktree` False.
     in_place: bool = False
+    # where the worktrees go, relative to the project root; init writes .wfactory/worktrees,
+    # the default keeps the path of factories created before it was configurable
+    worktrees_dir: str = ".claude/worktrees"
+    # agent CLI that runs the roles (see workflow_factory.agents), and per-role overrides
+    agent: str = "claude"
+    agents: dict[str, str] = Field(default_factory=dict)
     context: Literal["lean", "full"] = "lean"  # lean: only the role's plugins
     # role -> model; overrides DEFAULT_MODELS. "inherit" uses the Claude Code default.
     models: dict[str, str] = Field(default_factory=dict)
@@ -111,6 +117,9 @@ class Policy(BaseModel):
 
     def test_command(self, stack: str | None) -> str | None:
         return self.test_commands.get(stack or "") or self.test_commands.get("*")
+
+    def agent_for(self, role: str) -> str:
+        return self.agents.get(role, self.agent)
 
     def model(self, role: str) -> str | None:
         chosen = self.models.get(role) or DEFAULT_MODELS.get(role)

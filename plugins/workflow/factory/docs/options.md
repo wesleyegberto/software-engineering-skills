@@ -46,7 +46,7 @@ wfactory init <folder> --no-worktree  # no worktrees, no branches, no commits (a
 
 | Aspect | Worktrees (default) | `--in-place` | `--no-worktree` |
 |---|---|---|---|
-| Where a unit runs | `.claude/worktrees/factory-<folder>-<slug>` | The project checkout | The project checkout |
+| Where a unit runs | `.wfactory/worktrees/factory-<folder>-<slug>` | The project checkout | The project checkout |
 | Feature branch | `feature/<folder>` created on the base branch (else the current branch) | Same as the default | None: the current branch, untouched |
 | Documents commits (after `init` and each stage) | Yes | Yes, on the feature branch | No |
 | Unit branch | `factory/<folder>/<unit>` | None | None |
@@ -120,6 +120,7 @@ The cost shown by `wfactory status` is the nominal API price reported by Claude 
 | Tests | `--no-tests` | Turn the test step off | `test_commands: {}` |
 | Tests | `--e2e-command "<cmd>"` | End-to-end suite, run once on the final integration (the spec's `[e2e]` scenarios); default: not run | `e2e_command` |
 | Agents | `--model <role>=<model>` | Model for a role (`analyst`, `planner`, `implementer`, `reviewer` or `all`); repeatable | `models` |
+| Agents | `--agent <cli>` | Agent CLI that runs the roles (default `claude`; see [Agent CLIs](internals.md#agent-clis)). `init` warns when its binary is missing | `agent`, `agents` |
 | Agents | `--implementer skill\|internal` | `skill` (default): the stack's `*-feature-development` skill; `internal`: the built-in stack profiles (`profiles.py`) | `implementer` |
 | Agents | `--context lean\|full` | `lean` (default) loads only the plugins a role needs; `full` loads everything the user has installed | `context` |
 | Delivery | `--no-pr` | Do not publish the branch or open the pull request | `open_pr: false` |
@@ -157,6 +158,7 @@ The cost shown by `wfactory status` is the nominal API price reported by Claude 
 |-------|---------|---------|-------------|
 | `worktree` | true | One git worktree per unit | `--in-place`, `--no-worktree` |
 | `in_place` | false | With `worktree` false: units run one by one in the checkout, committed on the feature branch | `--in-place` |
+| `worktrees_dir` | `.wfactory/worktrees` | Where the worktrees go, relative to the project root (factories created before this setting keep `.claude/worktrees`) | — |
 | `parallel` | 1 | Units running at the same time; needs worktrees (ignored with `in_place`) | `--parallel` |
 | `commit_undeclared` | false | Also commit what a unit left in its worktree that its handoff did not declare (outside the feature folder and `.claude/`; git-ignored files stay out). Off, only the declared files are committed and the rest is reported as `left out of the commit`. Turn it on for large refactors, where the implementer forgets files and the integration then fails to compile | `--commit-undeclared` |
 | `commit_docs` | true | Commit the feature documents: on the feature branch after `init` and each stage, and the final ones on the integration branch (in place: the feature branch) | — |
@@ -181,6 +183,8 @@ The cost shown by `wfactory status` is the nominal API price reported by Claude 
 |-------|---------|---------|-------------|
 | `implementer` | `skill` | `skill`: follows stack's `*-feature-development` skill; `internal`: uses built-in stack profiles (`profiles.py`) | `--implementer` |
 | `context` | `lean` | Which plugins the agents load | `--context` |
+| `agent` | `claude` | Agent CLI that runs the roles | `--agent` |
+| `agents` | none | Agent CLI per role, overriding `agent` (e.g. `{"reviewer": "claude"}`) | none |
 | `models` | see [Models and implementer](#models-and-implementer) | Model per role; overrides the defaults. `"inherit"` uses the user's Claude Code default | `--model` |
 | `max_attempts` | 2 | Runs per unit or stage before `reset` is required | — |
 | `max_turns_per_unit` | 80 | Turn limit **per agent run**, not per unit: a unit with fix rounds and a review makes several runs | — |

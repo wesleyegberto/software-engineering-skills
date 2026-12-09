@@ -219,6 +219,8 @@ def render_status(factory: Factory, folder: Path | None = None) -> str:
     lines.append("Models: " + ", ".join(
         f"{role} {factory.policy.model(role) or 'Claude Code default'}" for role in DEFAULT_MODELS))
     lines.append(f"Implementer: {factory.policy.implementer}")
+    overrides = ", ".join(f"{r} {a}" for r, a in sorted(factory.policy.agents.items()))
+    lines.append(f"Agent: {factory.policy.agent}" + (f" ({overrides})" if overrides else ""))
     if factory.feature_branch:
         lines.append(f"Branches: documents on `{factory.feature_branch}`; pull request into "
                      f"`{factory.base_branch}`")
