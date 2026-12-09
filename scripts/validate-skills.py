@@ -216,6 +216,29 @@ COUNT_FILES = [
     "assets/social-preview.html",
 ]
 
+# Model IDs that agent files (plugins/*/agents/*.md) may pin in their `model:` frontmatter.
+# Source: the "Current Models" table of the claude-api skill. On a new model release, add the
+# new ID to CURRENT_MODEL_IDS and move the old one to SUPERSEDED_MODEL_IDS with its replacement:
+# the agents check then warns on every agent still pinned to the old ID.
+INHERIT_MODEL = "inherit"
+CURRENT_MODEL_IDS = {
+    "claude-fable-5-2",
+    "claude-opus-5-5",
+    "claude-sonnet-5-5",
+    "claude-haiku-5-5",
+}
+SUPERSEDED_MODEL_IDS = {
+    "claude-fable-5-1": "claude-fable-5-2",
+    "claude-fable-5": "claude-fable-5-2",
+    "claude-opus-5": "claude-opus-5-5",
+    "claude-opus-4-8": "claude-opus-5-5",
+    "claude-opus-4-7": "claude-opus-5-5",
+    "claude-opus-4-6": "claude-opus-5-5",
+    "claude-sonnet-5": "claude-sonnet-5-5",
+    "claude-sonnet-4-6": "claude-sonnet-5-5",
+    "claude-haiku-4-5": "claude-haiku-5-5",
+}
+
 
 
 # =============================================================================
@@ -316,6 +339,7 @@ class ValidationReport:
     count_issues: list[ValidationIssue] = field(default_factory=list)
     workflow_issues: list[ValidationIssue] = field(default_factory=list)
     crossref_issues: list[ValidationIssue] = field(default_factory=list)
+    agent_issues: list[ValidationIssue] = field(default_factory=list)
 
     @property
     def has_errors(self) -> bool:
@@ -324,6 +348,7 @@ class ValidationReport:
             or any(i.severity == Severity.ERROR for i in self.count_issues)
             or any(i.severity == Severity.ERROR for i in self.workflow_issues)
             or any(i.severity == Severity.ERROR for i in self.crossref_issues)
+            or any(i.severity == Severity.ERROR for i in self.agent_issues)
         )
 
     @property
@@ -332,6 +357,7 @@ class ValidationReport:
         count += sum(1 for i in self.count_issues if i.severity == Severity.ERROR)
         count += sum(1 for i in self.workflow_issues if i.severity == Severity.ERROR)
         count += sum(1 for i in self.crossref_issues if i.severity == Severity.ERROR)
+        count += sum(1 for i in self.agent_issues if i.severity == Severity.ERROR)
         return count
 
     @property
@@ -340,6 +366,7 @@ class ValidationReport:
         count += sum(1 for i in self.count_issues if i.severity == Severity.WARNING)
         count += sum(1 for i in self.workflow_issues if i.severity == Severity.WARNING)
         count += sum(1 for i in self.crossref_issues if i.severity == Severity.WARNING)
+        count += sum(1 for i in self.agent_issues if i.severity == Severity.WARNING)
         return count
 
     def to_dict(self) -> dict:
@@ -348,6 +375,7 @@ class ValidationReport:
             "count_issues": [i.to_dict() for i in self.count_issues],
             "workflow_issues": [i.to_dict() for i in self.workflow_issues],
             "crossref_issues": [i.to_dict() for i in self.crossref_issues],
+            "agent_issues": [i.to_dict() for i in self.agent_issues],
             "summary": {
                 "total_skills": len(self.results),
                 "total_errors": self.total_errors,
@@ -1199,6 +1227,66 @@ class CrossRefChecker:
 
 
 # =============================================================================
+# Agent Model Checker
+# =============================================================================
+
+
+class AgentModelChecker:
+    """Checks the `model:` pinned in agent frontmatter (plugins/*/agents/*.md).
+
+    Agents pin an exact model ID on purpose (an alias would move on its own). The cost is that a
+    pin goes stale silently when a new model ships, so this check makes it visible:
+      - an ID that is not `inherit` or a known model ID (alias, typo, date suffix) is an error;
+      - a known ID that a newer model has superseded is a warning naming its replacement.
+    Agents with no `model:` line use the session model and are not checked.
+    """
+
+    name = "agents"
+    MODEL_LINE = re.compile(r"^model:[ \t]*['\"]?([^'\"#\s]*)", re.MULTILINE)
+
+    def check(self, plugins_dir: Path) -> list[ValidationIssue]:
+        issues: list[ValidationIssue] = []
+        for agent_md in sorted(plugins_dir.glob("*/agents/*.md")):
+            text = agent_md.read_text(encoding="utf-8", errors="replace")
+            if not text.startswith("---"):
+                continue
+            parts = text.split("---", 2)
+            if len(parts) < 3:
+                continue
+            match = self.MODEL_LINE.search(parts[1])
+            if not match:
+                continue
+            model = match.group(1)
+            line = text[: len(parts[0]) + 3 + match.start()].count("\n") + 1
+            where = f"{agent_md}:{line}"
+            agent = agent_md.name.removesuffix(".md").removesuffix(".agent")
+            if model == INHERIT_MODEL or model in CURRENT_MODEL_IDS:
+                continue
+            if model in SUPERSEDED_MODEL_IDS:
+                issues.append(
+                    ValidationIssue(
+                        skill=agent,
+                        check="agent-model",
+                        severity=Severity.WARNING,
+                        message=f"pinned to {model}, superseded by {SUPERSEDED_MODEL_IDS[model]}",
+                        file=where,
+                    )
+                )
+            else:
+                known = ", ".join(sorted(CURRENT_MODEL_IDS | {INHERIT_MODEL}))
+                issues.append(
+                    ValidationIssue(
+                        skill=agent,
+                        check="agent-model",
+                        severity=Severity.ERROR,
+                        message=f"model '{model}' is not a known model ID (use one of: {known})",
+                        file=where,
+                    )
+                )
+        return issues
+
+
+# =============================================================================
 # Formatters
 # =============================================================================
 
@@ -1246,6 +1334,16 @@ class TableFormatter:
             for issue in report.crossref_issues:
                 icon = "ERROR" if issue.severity == Severity.ERROR else "WARN "
                 lines.append(f"  [{icon}] {issue.message}")
+
+        # Agent model issues
+        if report.agent_issues:
+            lines.append("")
+            lines.append("AGENT MODEL ISSUES:")
+            lines.append("-" * 80)
+            for issue in report.agent_issues:
+                icon = "ERROR" if issue.severity == Severity.ERROR else "WARN "
+                file_info = f" ({issue.file})" if issue.file else ""
+                lines.append(f"  [{icon}] {issue.skill}: {issue.message}{file_info}")
 
         # Count issues
         if report.count_issues:
@@ -1384,12 +1482,13 @@ Check categories:
   yaml        - YAML frontmatter validation (parsing, required fields, format)
   references  - Reference file validation (directory, count, headers)
   crossrefs   - Bidirectional related-skills validation, orphan detection
+  agents      - Agent `model:` pins: unknown IDs fail, superseded IDs warn
 """,
     )
 
     parser.add_argument(
         "--check",
-        choices=["yaml", "references", "crossrefs"],
+        choices=["yaml", "references", "crossrefs", "agents"],
         help="Run only checks in the specified category",
     )
 
@@ -1415,8 +1514,8 @@ Check categories:
 
     report = ValidationReport()
 
-    # Run skill validation (unless --check crossrefs)
-    if args.check != "crossrefs":
+    # Run skill validation (unless --check crossrefs or agents)
+    if args.check not in ("crossrefs", "agents"):
         validator = SkillValidator(
             skills_dir=args.skills_dir,
             check_category=args.check,
@@ -1428,6 +1527,10 @@ Check categories:
     if args.check == "crossrefs" or (args.check is None and not args.skill):
         crossref_checker = CrossRefChecker()
         report.crossref_issues = crossref_checker.check(Path(args.skills_dir))
+
+    # Run the agent model check (unless filtering to a single skill or another category)
+    if args.check == "agents" or (args.check is None and not args.skill):
+        report.agent_issues = AgentModelChecker().check(Path(args.skills_dir))
 
     # Format and output
     formatter = JsonFormatter() if args.format == "json" else TableFormatter()
