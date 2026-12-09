@@ -99,6 +99,7 @@ Which lookup for a **class**, in order:
 ### Mistakes to avoid
 
 - `ja compile`/`ja test` on a Maven project → error. Use `./mvnw`.
+- To **run tests and read the result**, prefer the `java-test-log` skill over `./mvnw test` / `ja test`: it keeps the raw log out of the context and prints only the summary and the failures.
 - `ja jig|jfmt|jist|jdocserver` → do not exist. Use `ja fmt`, `ja doc/source/describe/find`, or call the tool directly.
 - Reading `.jar` files or digging through `~/.m2` by hand → use `ja source`/`ja describe` or `java-jackknife`.
 - `ja` at a multi-module **root** → needs `-p` or a `cd <module>`.

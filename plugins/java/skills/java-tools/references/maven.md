@@ -178,6 +178,8 @@ java -jar app/target/app-1.0.0-SNAPSHOT.jar                       # after packag
 | Expected profile is not active                      | `help:active-profiles`; activate with `-P name`          |
 | Dependency resolves locally but not in CI           | `-U`, mirror/credentials in `settings.xml`, private repo |
 
+To run tests and read only the result (summary, plus details of failed tests), use the `java-test-log` skill instead of piping `mvn test` through `grep`.
+
 Scan a long log for errors without dumping all of it:
 
 ```bash

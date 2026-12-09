@@ -88,7 +88,7 @@ mvn verify -q
 ./gradlew check                              # Gradle equivalent
 ./mvnw checkstyle:check                      # style
 ./mvnw spotbugs:check                        # static analysis
-./mvnw test                                  # unit tests
+./mvnw test                                  # unit tests (prefer the java-test-log skill: result only, no raw log)
 ./mvnw dependency-check:check                # CVE scan (OWASP plugin)
 grep -rn "@Autowired" src/main/java --include="*.java"
 grep -rn "FetchType.EAGER" src/main/java --include="*.java"

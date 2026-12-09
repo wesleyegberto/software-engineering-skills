@@ -52,6 +52,8 @@ Gradle (if configured):
 
 ## Phase 3: Tests + Coverage
 
+When re-running tests by hand, use the `java-test-log` skill (`scripts/test_summary.py`) instead of raw `mvn test` / `gradle test`: it prints a one-line result and only expands the failures.
+
 ```bash
 mvn -T 4 test
 mvn jacoco:report   # informational: look for untested branches of real logic, no threshold

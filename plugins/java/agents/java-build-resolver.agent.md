@@ -26,7 +26,7 @@ Run these in order:
 
 ```bash
 ./mvnw compile -q 2>&1 || mvn compile -q 2>&1
-./mvnw test -q 2>&1 || mvn test -q 2>&1
+./mvnw test -q 2>&1 || mvn test -q 2>&1   # prefer the java-test-log skill: it prints only the result and the failed tests
 ./gradlew build 2>&1
 ./mvnw dependency:tree 2>&1 | head -100
 ./gradlew dependencies --configuration runtimeClasspath 2>&1 | head -100
@@ -41,7 +41,7 @@ Run these in order:
 2. Read affected file                 -> Understand context
 3. Apply minimal fix                  -> Only what's needed
 4. ./mvnw compile OR ./gradlew build  -> Verify fix
-5. ./mvnw test OR ./gradlew test      -> Ensure nothing broke
+5. ./mvnw test OR ./gradlew test      -> Ensure nothing broke (run it through the `java-test-log` skill)
 ```
 
 ## Common Fix Patterns

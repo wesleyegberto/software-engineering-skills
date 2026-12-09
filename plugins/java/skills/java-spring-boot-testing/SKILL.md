@@ -37,6 +37,10 @@ Guide to testing strategies and examples for Spring Boot applications.
 | REST Test Client | `references/rest-test-client.md` | RestTestClient bind modes, integration testing across the pyramid (Framework 7) |
 | Stress Testing | `references/stress-testing.md` | Thread pool starvation with JMeter, JMH micro-benchmarks |
 
+## Running Tests
+
+Run tests through the `java-test-log` skill, not raw `mvn test` / `gradle test`: it writes the full build log to a file and prints only the result and the failed tests (message, trimmed stack trace, captured output). Re-run only the failing tests while fixing, then the full suite once.
+
 ## Testing Best Practices
 
 - **Fewest tests that catch a real regression.** Coverage is a report, never a target. No coverage threshold.
