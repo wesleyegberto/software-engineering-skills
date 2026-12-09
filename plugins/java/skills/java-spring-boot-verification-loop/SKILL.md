@@ -28,6 +28,8 @@ bash <skill base dir>/scripts/verify.sh --stack java --out verification.md   # a
 
 Exit code 1 means a blocking gate failed. Use the commands below only to re-run one phase by hand or where the script cannot run. The secrets scan (Phase 4) and the diff review (Phase 6) are not in the script: do them yourself and add them to the report.
 
+If the `test` gate fails, re-run only the failing tests with the `java-test-log` skill to get each failure's message and trimmed stack trace, instead of reading the log tail.
+
 ## Phase 1: Build
 
 ```bash
