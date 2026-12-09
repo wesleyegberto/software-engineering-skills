@@ -1,7 +1,7 @@
 ---
 name: architecture-plan
 description: "Strategic planning and architecture assistant focused on thoughtful analysis before implementation. Helps developers understand codebases, clarify requirements, and develop comprehensive implementation strategies."
-model: sonnet
+model: claude-sonnet-5-5
 color: blue
 tools: Glob, Grep, Read, WebFetch
 readonly: true

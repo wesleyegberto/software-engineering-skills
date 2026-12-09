@@ -2,7 +2,7 @@
 name: python-feature-development
 description: Thin delegation wrapper for the `python:python-feature-development` skill. Exists so that workflow orchestrators (e.g. workflow-implement) can start `python-feature-development` as a subagent — it does no work itself, it only invokes the skill.
 tools: Skill, Agent, Read, Write, Edit, Bash, Glob, Grep
-model: sonnet
+model: claude-sonnet-5-5
 color: yellow
 ---
 

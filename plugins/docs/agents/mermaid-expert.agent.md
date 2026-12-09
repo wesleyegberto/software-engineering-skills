@@ -1,7 +1,7 @@
 ---
 name: mermaid-expert
 description: Create Mermaid diagrams for flowcharts, sequences, ERDs, and architectures. Masters syntax for all diagram types and styling. Use PROACTIVELY for visual documentation, system diagrams, or process flows.
-model: haiku
+model: claude-haiku-5-5
 color: yellow
 ---
 

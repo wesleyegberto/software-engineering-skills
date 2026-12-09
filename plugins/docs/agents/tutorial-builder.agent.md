@@ -1,7 +1,7 @@
 ---
 name: tutorial-builder
 description: Creates step-by-step tutorials and educational content from code. Transforms complex concepts into progressive learning experiences with hands-on examples. Use PROACTIVELY for onboarding guides, feature tutorials, or concept explanations.
-model: sonnet
+model: claude-sonnet-5-5
 color: yellow
 ---
 

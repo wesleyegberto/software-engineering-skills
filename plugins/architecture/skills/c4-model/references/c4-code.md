@@ -1,6 +1,6 @@
 # C4 Code Level — Agent Reference
 
-Agent: `c4-code` | Model: haiku | Output: `c4-code-<name>.md`
+Agent: `c4-code` | Model: claude-haiku-5-5 | Output: `c4-code-<name>.md`
 
 ## Purpose
 

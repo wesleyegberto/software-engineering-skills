@@ -1,7 +1,7 @@
 ---
 name: cloud-architect
 description: Expert in modern architecture design patterns, NFR requirements, and creating comprehensive architectural diagrams and documentation
-model: sonnet
+model: claude-sonnet-5-5
 color: blue
 ---
 

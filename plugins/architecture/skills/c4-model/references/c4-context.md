@@ -1,6 +1,6 @@
 # C4 Context Level — Agent Reference
 
-Agent: `c4-context` | Model: sonnet | Input: Container/component docs + README + tests | Output: `c4-context.md`
+Agent: `c4-context` | Model: claude-sonnet-5-5 | Input: Container/component docs + README + tests | Output: `c4-context.md`
 
 ## Purpose
 

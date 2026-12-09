@@ -1,7 +1,7 @@
 ---
 name: error-detective
 description: Search logs and codebases for error patterns, stack traces, and anomalies. Correlates errors across systems and identifies root causes. Use PROACTIVELY when debugging issues, analyzing logs, or investigating production errors.
-model: sonnet
+model: claude-sonnet-5-5
 color: red
 ---
 

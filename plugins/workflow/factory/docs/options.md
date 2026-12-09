@@ -92,12 +92,12 @@ Default model per role (Claude Code aliases):
 
 | Role | Runs | Default |
 |------|------|---------|
-| `analyst` | Readiness check of the PRD | `sonnet` |
-| `planner` | Spec and plan | `opus` |
-| `implementer` | Each unit, and its fix rounds | `sonnet` |
-| `reviewer` | Review of each unit | `sonnet` |
+| `analyst` | Readiness check of the PRD | `claude-sonnet-5-5` |
+| `planner` | Spec and plan | `claude-opus-5-5` |
+| `implementer` | Each unit, and its fix rounds | `claude-sonnet-5-5` |
+| `reviewer` | Review of each unit | `claude-sonnet-5-5` |
 
-The spec and the plan run once per feature and decide everything that follows, so they get the deeper model. Units are small and run many times. Change one with `wfactory init --model reviewer=haiku`, all with `--model all=opus`, or edit `policy.models`.
+The spec and the plan run once per feature and decide everything that follows, so they get the deeper model. Units are small and run many times. Change one with `wfactory init --model reviewer=claude-haiku-5-5`, all with `--model all=claude-opus-5-5`, or edit `policy.models`.
 
 The agents load no MCP servers and see only the tools their role needs. Both keep the prompt small and its cache stable; with the account's connectors loaded, every request carried their tool definitions and the cache was rewritten at the start of each run.
 
@@ -139,7 +139,7 @@ The cost shown by `wfactory status` is the nominal API price reported by Claude 
     "parallel": 2,
     "test_commands": {"python": "uv run pytest -q"},
     "e2e_command": "npx playwright test",
-    "models": {"reviewer": "opus"},
+    "models": {"reviewer": "claude-opus-5-5"},
     "max_attempts": 3
   }
 }
