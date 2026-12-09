@@ -58,7 +58,7 @@ What the script runs per stack:
 
 | Stack | Gates |
 |-------|-------|
-| Java | wrapper or `mvn`/`gradle`: build (`clean verify -DskipTests` / `assemble`); Checkstyle, SpotBugs, PMD if configured; tests (+ JaCoCo if configured); OWASP Dependency-Check if configured |
+| Java | wrapper or `mvn`/`gradle`: build (`clean verify -DskipTests` / `assemble`); Checkstyle, SpotBugs, PMD if configured; tests (+ JaCoCo if configured); OWASP Dependency-Check if configured; heuristic secrets scan of `src/` (informational, `src/test` ignored) |
 | Node.js / NestJS / React | package manager from the lockfile; `typecheck` script or `tsc --noEmit`; `lint`, `build` and `test` scripts; `npm audit --omit=dev` (pnpm/yarn equivalent) |
 | Next.js | as Node.js; the `build` script is the `next build` gate |
 | Python | via `uv run`/`poetry run` when used; `ruff check` and `ruff format --check`, `mypy`/`pyright` if configured, `pytest` (+ `--cov` with pytest-cov), `pip-audit`/`bandit` if available |

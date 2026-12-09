@@ -18,12 +18,12 @@
 #   --root      project root (default: current directory).
 #   --out       also write the Markdown report to FILE (e.g. .java-dev/verification.md).
 #   --log-dir   where the full output of each gate goes (default: a new temp dir).
-#   --skip      gates to skip: build, typecheck, static, lint, format, test, security.
+#   --skip      gates to skip: build, typecheck, static, lint, format, test, security, secrets.
 #   --security  Java only: run OWASP Dependency-Check even when the build does not declare it
 #               (slow: downloads the NVD database on first use).
 #
 # Gate kinds: blocker gates (build, typecheck, static, lint, format, test) fail the run;
-# informational gates (security) only report findings.
+# informational gates (security, secrets) only report findings.
 # Exit codes: 0 every blocker gate passed or is not configured · 1 a blocker gate failed · 2 usage error.
 
 set -uo pipefail
@@ -142,6 +142,14 @@ java_test_details() {
   echo "$c${cov:+; $cov}"
 }
 
+# Java only: hardcoded credentials in main sources and resources (src/test is ignored; ${VAR}
+# placeholders are not findings). Heuristic: it reports candidates, a human decides.
+java_secrets_scan() {
+  skipped secrets && { row java secrets "-" "SKIPPED" "--skip" "-"; return; }
+  [ -d src ] || { not_configured java secrets "no src/ folder"; return; }
+  run_gate java secrets info - 'hits=$(grep -rnIiE "(password|passwd|secret|api[_-]?key|token)[a-z_.-]*[[:space:]]*[=:][[:space:]]*[\"'"'"']?[A-Za-z0-9/+_.-]{8,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}" src --include="*.java" --include="*.yml" --include="*.yaml" --include="*.properties" --exclude-dir=test | grep -v "\${"); [ -z "$hits" ] || { echo "$hits"; exit 1; }'
+}
+
 verify_java() {
   local build_files mvn="" gradle=""
   if [ -f pom.xml ]; then
@@ -189,6 +197,7 @@ verify_java() {
       run_gate java security info - "$gradle dependencyCheckAnalyze"
     else not_configured java security "Dependency-Check plugin not in the build (use --security to force)"; fi
   fi
+  java_secrets_scan
 }
 
 # ---------- Node.js / React / Next.js ----------
