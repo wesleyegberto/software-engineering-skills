@@ -20,13 +20,13 @@ Run before PRs, after major changes, and pre-deploy.
 
 ## Run Phases 1–4 with the script
 
-`scripts/verify.sh` (in this skill's base directory) runs Phases 1–4 and reads their real results: it picks `./mvnw`, `mvn`, `./gradlew` or `gradle`, runs static analysis only for the plugins the build declares, takes test counts from the JUnit XML reports and line coverage from the JaCoCo CSV, and records each gate as PASS, FAIL, NOT CONFIGURED, NOT INSTALLED or FINDINGS, with the tail of every failing log:
+`scripts/verify.sh` (in this skill's base directory) runs Phases 1–4 (including a heuristic secrets scan of `src/` that ignores `src/test` and `${VAR}` placeholders) and reads their real results: it picks `./mvnw`, `mvn`, `./gradlew` or `gradle`, runs static analysis only for the plugins the build declares, takes test counts from the JUnit XML reports and line coverage from the JaCoCo CSV, and records each gate as PASS, FAIL, NOT CONFIGURED, NOT INSTALLED or FINDINGS, with the tail of every failing log:
 
 ```bash
 bash <skill base dir>/scripts/verify.sh --stack java --out verification.md   # add --security to force Dependency-Check
 ```
 
-Exit code 1 means a blocking gate failed. Use the commands below only to re-run one phase by hand or where the script cannot run. The secrets scan (Phase 4) and the diff review (Phase 6) are not in the script: do them yourself and add them to the report.
+Exit code 1 means a blocking gate failed. Use the commands below only to re-run one phase by hand or where the script cannot run. The diff review (Phase 6) and the git-history secrets scan (`git secrets`) are not in the script: do them yourself and add them to the report. Treat `secrets` findings as candidates to check, not as proof.
 
 If the `test` gate fails, re-run only the failing tests with the `java-test-log` skill to get each failure's message and trimmed stack trace, instead of reading the log tail.
 

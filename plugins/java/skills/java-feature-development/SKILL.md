@@ -249,7 +249,7 @@ It detects what the project configures (the Maven or Gradle wrapper: build, Chec
 
 If the project has a gate the script does not run (a Makefile target, a custom `check` or `verify` script), run it yourself and append a row with its command and real result.
 
-Then run the two checks the script does not cover, from the `java-spring-boot-verification-loop` skill: the secrets scan (Phase 4) and the diff review (Phase 6). Append their results to the same file.
+Then run the check the script does not cover, from the `java-spring-boot-verification-loop` skill: the diff review (Phase 6). Append its result to the same file. The script already runs the secrets scan of `src/` (gate `secrets`).
 
 ### Consolidate
 
