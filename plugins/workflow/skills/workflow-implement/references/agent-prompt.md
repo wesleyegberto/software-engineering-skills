@@ -79,7 +79,9 @@ tests, run them yourself and run the verification step: the handoff must carry r
 - Quality is mandatory, not optional: run the skill's testing and verification (build, lint, tests, audit)
   steps, and fix failed tests and gates (at most 2 fix rounds). The code review is not yours: it happens
   once, on the whole feature, after every unit. Never state that something builds or passes unless a
-  command ran.
+  command ran.<verification line, Java only: " Run the `java:java-spring-boot-verification-loop` skill for
+  the verification step (build, static analysis, tests with coverage, security and secrets scan); the diff
+  review is covered by the feature review." Omit for every other stack.>
 - You run unattended: do not ask the user questions, do not commit, push or open a PR. The orchestrator
   owns approval and delivery.
 - <Rules line of the unit type>

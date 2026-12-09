@@ -44,6 +44,8 @@ Run these in order:
 5. ./mvnw test OR ./gradlew test      -> Ensure nothing broke (run it through the `java-test-log` skill)
 ```
 
+After the last fix, when the build was broken by a larger change (dependency upgrade, migration, refactor), confirm with `java-spring-boot-verification-loop` (build, static analysis, tests with coverage, security scan) instead of stopping at a green compile.
+
 ## Common Fix Patterns
 
 | Error | Cause | Fix |
