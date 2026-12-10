@@ -4,6 +4,7 @@ description: Code review for Java and Spring Boot changes — security, error ha
 metadata:
   scope: review
   version: "2.1.0"
+  related-skills: java-feature-development
 ---
 
 # Java Code Review

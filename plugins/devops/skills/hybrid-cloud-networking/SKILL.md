@@ -233,5 +233,5 @@ az network vpn-connection show-device-config-script
 
 ## Related Skills
 
-- `multi-cloud-architecture` - For architecture decisions
+- `architecture:cloud-architect` - For architecture decisions (multi-cloud reference)
 - `terraform-module-library` - For IaC implementation

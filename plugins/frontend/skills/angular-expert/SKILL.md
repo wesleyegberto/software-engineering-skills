@@ -1,10 +1,10 @@
 ---
 name: angular-expert
-description: Generates Angular code and provides architectural guidance. Trigger when creating projects, components, or services, or for best practices on reactivity (signals, linkedSignal, resource), forms, dependency injection, routing, SSR, accessibility (ARIA), animations, styling (component styles, Tailwind CSS), testing, or CLI tooling.
+description: Generates Angular code and provides architectural guidance for Angular 17+ (standalone, signals). Use when creating a new Angular app/project (ng new), components, or services, or for best practices on reactivity (signals, linkedSignal, resource), RxJS patterns, NgRx state management, enterprise app structure, forms, dependency injection, routing, SSR, accessibility (ARIA), animations, styling (component styles, Tailwind CSS), performance (OnPush, lazy loading), testing, or CLI tooling.
 license: MIT
 metadata:
   author: Copyright 2026 Google LLC
-  version: '1.0'
+  version: '2.0'
   scope: implementation
 ---
 
@@ -29,18 +29,35 @@ When asked to create a new Angular project, you must determine the correct execu
 **Step 1: Check for an explicit user version.**
 
 - **IF** the user requests a specific version (e.g., Angular 15), bypass local installations and strictly use `npx`.
-- **Command:** `npx @angular/cli@<requested_version> ng new <project-name>`
+- **Command:** `npx @angular/cli@<requested_version> new <project-name> --interactive=false --ai-config=<agents|claude|copilot|cursor|gemini|jetbrains|windsurf|none>`
 
 **Step 2: Check for an existing Angular installation.**
 
 - **IF** no specific version is requested, run `ng version` in the terminal to check if the Angular CLI is already installed on the system.
 - **IF** the command succeeds and returns an installed version, use the local/global installation directly.
-- **Command:** `ng new <project-name>`
+- **Command:** `ng new <project-name> --interactive=false --ai-config=<agents|claude|copilot|cursor|gemini|jetbrains|windsurf|none>`
 
 **Step 3: Fallback to Latest.**
 
 - **IF** no specific version is requested AND the `ng version` command fails (indicating no Angular installation exists), you must use `npx` to fetch the latest version.
-- **Command:** `npx @angular/cli@latest ng new <project-name>`
+- **Command:** `npx @angular/cli@latest new <project-name> --interactive=false --ai-config=<agents|claude|copilot|cursor|gemini|jetbrains|windsurf|none>`
+
+**After `ng new`:**
+
+- Pick the `--ai-config` value matching the user's tool (else `agents`), then read the generated AI config file and follow it. Ensure the Angular CLI exists first (`which ng` / `where ng`); if missing, ask before `npm install -g @angular/cli`.
+- Best practices are also available from the CLI's MCP server (`ng mcp`, tool `get_best_practices`): see [mcp.md](references/mcp.md).
+- Generate components, services, pipes, directives and interfaces with `ng generate` and note the printed paths, then edit the generated files.
+- Do not start the dev server until some features exist (ask the user); use `ng build` to check for errors.
+- Tailwind: `ng add tailwindcss` is enough; use v4 conventions (see [tailwind-css.md](references/tailwind-css.md)).
+
+## Enterprise architecture, RxJS and NgRx
+
+Defaults for apps beyond a small CRUD: standalone components, signals for local/derived state, `OnPush`, strict TypeScript, feature folders with lazy-loaded routes, smart (container) vs presentational components.
+
+- **State choice**: component/local state -> signals; shared feature state with simple needs -> a signal-based service store; complex cross-feature state, strict audit/devtools or an existing NgRx codebase -> NgRx (store, effects, selectors, entity adapter, SignalStore). Do not add NgRx by default. Read [ngrx.md](references/ngrx.md).
+- **RxJS**: use for event streams and async orchestration (switchMap/concatMap/exhaustMap/mergeMap choice, error handling with `catchError` inside the inner stream, `takeUntilDestroyed()` or the `async` pipe/`toSignal` instead of manual subscribe/unsubscribe); use `resource`/signals for simple fetch-and-display. Read [rxjs.md](references/rxjs.md).
+- Never mutate NgRx state, never leave async streams without error handling, `trackBy`/`@for ... track` is required, avoid `any` without justification.
+- Testing observables and NgRx: [testing-rxjs-ngrx.md](references/testing-rxjs-ngrx.md).
 
 ## Components
 

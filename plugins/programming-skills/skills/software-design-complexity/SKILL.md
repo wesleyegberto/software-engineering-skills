@@ -1,6 +1,6 @@
 ---
 name: software-design-complexity
-description: 'Manage software complexity through deep modules, information hiding, and strategic programming. Use when the user mentions "module design", "API too complex", "shallow class", "complexity budget", or "strategic vs tactical". Covers deep vs shallow modules, red flags for complexity, and comments as design documentation. For code quality, see clean-code. For boundaries, see clean-architecture.'
+description: 'Manage software complexity through deep modules, information hiding, and strategic programming. Use when the user mentions "module design", "API too complex", "shallow class", "complexity budget", or "strategic vs tactical". Covers deep vs shallow modules, red flags for complexity, and comments as design documentation. For named principles such as SOLID and GRASP, see software-design-principles. For line-level code quality, see clean-code. For boundaries, see clean-architecture.'
 license: MIT
 metadata:
   author: wondelai

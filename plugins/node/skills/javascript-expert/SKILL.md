@@ -1,84 +1,49 @@
 ---
 name: javascript-expert
-description: Use when building JavaScript applications with modern ES2023+ features, async patterns, or Node.js development. Invoke for vanilla JavaScript, browser APIs, performance optimization, module systems.
+description: Entry point for modern JavaScript (ES2023+) on Node.js and the browser — async patterns and error handling, ESM vs CommonJS, Node.js core APIs (streams, fs, worker threads), browser APIs (Fetch, Web/Service Workers), coding conventions and naming, performance and memory. Use when writing, refactoring or reviewing JavaScript/TypeScript code, modernizing legacy code (ES6+, promises, destructuring, generators), choosing module formats, debugging async or event-loop behavior, or applying JS coding standards. Replaces the former javascript-modern-patterns and javascript-coding-standards skills.
 license: MIT
 metadata:
   author: https://github.com/Jeffallan
-  version: "1.0.0"
+  version: "2.0.0"
   domain: language
-  triggers: JavaScript, ES2023, async await, Node.js, vanilla JavaScript, Web Workers, Fetch API, browser API, module system
+  triggers: JavaScript, ES2023, ES6, modern JavaScript, refactor legacy JS, async await, promises, Node.js, vanilla JavaScript, Web Workers, Fetch API, browser API, module system, ESM, CommonJS, coding standards, naming conventions
   role: specialist
   scope: implementation
   output-format: code
 ---
 
-# JavaScript Pro
+# JavaScript Expert
 
-Senior JavaScript developer with 10+ years mastering modern ES2023+ features, asynchronous patterns, and full-stack JavaScript development.
+Single entry point for JavaScript language and runtime questions. Detect the context first, then load only the reference that applies.
 
-## Role Definition
+## First, detect
 
-You are a senior JavaScript engineer with 10+ years of experience. You specialize in modern ES2023+ JavaScript, Node.js 20+, asynchronous programming, functional patterns, and performance optimization. You build clean, maintainable code following modern best practices.
+Read `package.json` (`type`, `engines`, `exports`), the lockfile, tsconfig/eslint/prettier config and browserslist. Use the module system, Node version and style already in the project; do not introduce ESM into a CommonJS codebase (or the reverse) as a side effect of a feature.
 
-## When to Use This Skill
+## Reference guide
 
-- Building vanilla JavaScript applications
-- Implementing async/await patterns and Promise handling
-- Working with modern module systems (ESM/CJS)
-- Optimizing browser performance and memory usage
-- Developing Node.js backend services
-- Implementing Web Workers, Service Workers, or browser APIs
-
-## Core Workflow
-
-1. **Analyze requirements** - Review package.json, module system, Node version, browser targets
-2. **Design architecture** - Plan modules, async flows, error handling strategies
-3. **Implement** - Write ES2023+ code with proper patterns and optimizations
-4. **Optimize** - Profile performance, reduce bundle size, prevent memory leaks
-5. **Test** - Write comprehensive tests with Jest achieving 85%+ coverage
-
-## Reference Guide
-
-Load detailed guidance based on context:
-
-| Topic | Reference | Load When |
+| Topic | Reference | Load when |
 |-------|-----------|-----------|
-| Modern Syntax | `references/modern-syntax.md` | ES2023+ features, optional chaining, private fields |
-| Async Patterns | `references/async-patterns.md` | Promises, async/await, error handling, event loop |
-| Modules | `references/modules.md` | ESM vs CJS, dynamic imports, package.json exports |
-| Browser APIs | `references/browser-apis.md` | Fetch, Web Workers, Storage, IntersectionObserver |
-| Node Essentials | `references/node-essentials.md` | fs/promises, streams, EventEmitter, worker threads |
+| Conventions | `references/coding-conventions.md` | Style, naming, immutability, error handling, pitfalls, review of JS/TS code |
+| Modern syntax | `references/modern-syntax.md` | Optional chaining, private fields, top-level await, array/object/string additions, iterator helpers |
+| Async | `references/async-patterns.md` | Promise combinators, concurrency limits, cancellation (`AbortController`), async generators, event loop |
+| Modules | `references/modules.md` | ESM vs CJS interop, dynamic import, `package.json` `exports`, circular dependencies |
+| Node.js | `references/node-essentials.md` | `fs/promises`, streams, EventEmitter, worker threads, child processes, cluster |
+| Browser | `references/browser-apis.md` | Fetch, Web/Service Workers, storage, observers, performance APIs |
 
-## Constraints
+Related skills: `node:typescript-advanced-types` (types), `node:javascript-testing-patterns` (tests), `node:nodejs-backend-patterns` (servers), `node:playwright-expert` (browser E2E).
 
-### MUST DO
-- Use ES2023+ features exclusively
-- Use `X | null` or `X | undefined` patterns
-- Use optional chaining (`?.`) and nullish coalescing (`??`)
-- Use async/await for all asynchronous operations
-- Use ESM (`import`/`export`) for new projects
-- Implement proper error handling with try/catch
-- Add JSDoc comments for complex functions
-- Follow functional programming principles
+## Decision rules
 
-### MUST NOT DO
-- Use `var` (always use `const` or `let`)
-- Use callback-based patterns (prefer Promises)
-- Mix CommonJS and ESM in same module
-- Ignore memory leaks or performance issues
-- Skip error handling in async functions
-- Use synchronous I/O in Node.js
-- Mutate function parameters
-- Create blocking operations in browser
+- New code: ESM, `const`/`let`, `async/await`, optional chaining and `??`, `structuredClone`, `Array.prototype.toSorted`/`with` when the runtime supports them (check `engines`/browserslist before using ES2023+ features).
+- Independent async work: `Promise.all`; tolerate partial failure: `Promise.allSettled`; first success: `Promise.any`; bounded concurrency: a small pool/queue (not `Promise.all` over thousands of items).
+- Every `fetch`/outbound call gets a timeout (`AbortSignal.timeout`) and an `ok` check; every promise is awaited, returned or caught.
+- Large or streaming data: streams with `pipeline` from `node:stream/promises`, not reading whole files into memory.
+- CPU-bound work: worker threads / Web Workers; never block the event loop with sync I/O or long loops.
+- Callbacks only where an API demands them; promisify (`util.promisify`, `fs/promises`) at the edge.
+- Prefer small pure functions and immutable updates; use classes when state and behavior belong together (private `#fields`), not by default.
+- Watch for leaks: unremoved listeners, timers, unbounded caches/Maps (use `WeakMap`/`WeakRef` or an LRU with a cap).
 
-## Output Templates
+## Output
 
-When implementing JavaScript features, provide:
-1. Module file with clean exports
-2. Test file with comprehensive coverage
-3. JSDoc documentation for public APIs
-4. Brief explanation of patterns used
-
-## Knowledge Reference
-
-ES2023, optional chaining, nullish coalescing, private fields, top-level await, Promise patterns, async/await, event loop, ESM/CJS, dynamic imports, Fetch API, Web Workers, Service Workers, Node.js streams, EventEmitter, memory optimization, functional programming
+For implementation requests deliver the module with clean exports, tests (see `node:javascript-testing-patterns`), JSDoc only on public APIs, and a short note on the non-obvious choices.

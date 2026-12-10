@@ -10,6 +10,7 @@ metadata:
   author: "Wesley Egberto"
   scope: tooling
   version: "2.0.0"
+  related-skills: java-tools
 ---
 
 # Jackknife

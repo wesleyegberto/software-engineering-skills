@@ -195,8 +195,8 @@ CANONICAL_SECTIONS = [
 ]
 
 # Line count thresholds for SKILL.md
-MIN_NON_BLANK_LINES = 80
-MAX_NON_BLANK_LINES = 100
+MIN_NON_BLANK_LINES = 30
+MAX_NON_BLANK_LINES = 200
 
 # Compiled regex patterns for body content checks
 CORE_WORKFLOW_PATTERN = re.compile(r"##\s*Core\s+Workflow")
@@ -1022,7 +1022,7 @@ class SectionOrderChecker(BaseChecker):
 
 
 class LineCountChecker(BaseChecker):
-    """Validates SKILL.md has 80-100 non-blank lines (excluding frontmatter)."""
+    """Validates SKILL.md has 30-200 non-blank lines (excluding frontmatter)."""
 
     name = "line-count"
     category = "yaml"

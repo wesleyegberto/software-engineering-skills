@@ -1,291 +1,34 @@
 ---
 name: cost-optimization
-description: Optimize cloud costs through resource rightsizing, tagging strategies, reserved instances, and spending analysis. Use when reducing cloud expenses, analyzing infrastructure costs, or implementing cost governance policies.
+description: Reduce and govern cloud spend on AWS, Azure and GCP - cost allocation tagging, rightsizing, commitment purchasing (Reserved Instances, Savings Plans, committed use), spot/preemptible capacity, storage tiering, budgets and anomaly detection. Use when analyzing infrastructure costs, cutting cloud expenses, planning reserved capacity, or implementing FinOps cost governance and tagging policies.
 metadata:
   scope: optimization
-  version: "1.0.0"
+  version: "2.0.0"
 ---
 
 # Cloud Cost Optimization
 
-Strategies and patterns for optimizing cloud costs across AWS, Azure, and GCP.
+Work the levers in this order; each step makes the next cheaper and safer.
 
-## Purpose
+1. **Visibility first.** Enforce allocation tags (owner, team, environment, service, cost-center) at provisioning time (policy or Terraform default tags), budgets with alerts at 50/80/100% and forecast, anomaly detection. Untagged spend is the first backlog item.
+2. **Delete waste.** Unattached disks/EIPs/load balancers, old snapshots, idle non-prod environments (schedule off-hours), orphaned data transfer paths.
+3. **Right-size on measured utilisation.** At least 2 weeks of CPU/memory/IO data (include month-end peaks); use provider recommenders (Compute Optimizer, Azure Advisor, GCP Recommender); in Kubernetes right-size requests (VPA recommendations, OpenCost/Kubecost) before buying nodes.
+4. **Elasticity.** Auto-scaling on a real signal, scale-to-zero for dev, serverless for spiky/low-duty workloads (serverless is not cheaper for steady high load: compare).
+5. **Commit only the stable baseline, after right-sizing.** Cover steady-state minimum with Savings Plans/Reserved/CUDs (prefer flexible compute commitments over instance-specific ones unless the shape is certain), leave the variable tail on-demand or spot. Never commit before right-sizing.
+6. **Spot/preemptible for interruptible work.** Batch, CI runners, stateless workers with diversified instance types, checkpointing and graceful termination handling; not for stateful or single-replica critical paths.
+7. **Storage and data transfer.** Lifecycle policies and tiering (S3 Intelligent-Tiering/Glacier, Azure cool/archive, GCS classes), delete incomplete multipart uploads, keep traffic in-region/in-zone, use CDN and VPC endpoints/private links to avoid NAT and egress charges.
+8. **Architecture.** Managed services over self-run when ops cost dominates, caching, right-sized databases (read replicas vs larger instance), multi-tier storage.
 
-Implement systematic cost optimization strategies to reduce cloud spending while maintaining performance and reliability.
+## Governance
 
-## When to Use
+Review weekly (spend by tag, top movers, anomalies), monthly commitment coverage and utilisation (target high utilisation of commitments; under-used commitments are waste), unit-cost metrics (cost per request/tenant) rather than only totals.
 
-- Reduce cloud spending
-- Right-size resources
-- Implement cost governance
-- Optimize multi-cloud costs
-- Meet budget constraints
+## Which reference to load
 
-## Cost Optimization Framework
+| Need | Reference |
+|------|-----------|
+| AWS: Reserved Instances, Savings Plans, Spot, S3 lifecycle | `references/aws.md` |
+| Azure (reserved VMs, Hybrid Benefit, Advisor) and GCP (CUD, sustained use, preemptible) | `references/azure-gcp.md` |
+| Tagging policy, budget alerts, anomaly detection, serverless-first / right-sized DB / tiered storage / autoscaling patterns | `references/tagging-monitoring-patterns.md` |
 
-### 1. Visibility
-
-- Implement cost allocation tags
-- Use cloud cost management tools
-- Set up budget alerts
-- Create cost dashboards
-
-### 2. Right-Sizing
-
-- Analyze resource utilization
-- Downsize over-provisioned resources
-- Use auto-scaling
-- Remove idle resources
-
-### 3. Pricing Models
-
-- Use reserved capacity
-- Leverage spot/preemptible instances
-- Implement savings plans
-- Use committed use discounts
-
-### 4. Architecture Optimization
-
-- Use managed services
-- Implement caching
-- Optimize data transfer
-- Use lifecycle policies
-
-## AWS Cost Optimization
-
-### Reserved Instances
-
-```
-Savings: 30-72% vs On-Demand
-Term: 1 or 3 years
-Payment: All/Partial/No upfront
-Flexibility: Standard or Convertible
-```
-
-### Savings Plans
-
-```
-Compute Savings Plans: 66% savings
-EC2 Instance Savings Plans: 72% savings
-Applies to: EC2, Fargate, Lambda
-Flexible across: Instance families, regions, OS
-```
-
-### Spot Instances
-
-```
-Savings: Up to 90% vs On-Demand
-Best for: Batch jobs, CI/CD, stateless workloads
-Risk: 2-minute interruption notice
-Strategy: Mix with On-Demand for resilience
-```
-
-### S3 Cost Optimization
-
-```hcl
-resource "aws_s3_bucket_lifecycle_configuration" "example" {
-  bucket = aws_s3_bucket.example.id
-
-  rule {
-    id     = "transition-to-ia"
-    status = "Enabled"
-
-    transition {
-      days          = 30
-      storage_class = "STANDARD_IA"
-    }
-
-    transition {
-      days          = 90
-      storage_class = "GLACIER"
-    }
-
-    expiration {
-      days = 365
-    }
-  }
-}
-```
-
-## Azure Cost Optimization
-
-### Reserved VM Instances
-
-- 1 or 3 year terms
-- Up to 72% savings
-- Flexible sizing
-- Exchangeable
-
-### Azure Hybrid Benefit
-
-- Use existing Windows Server licenses
-- Up to 80% savings with RI
-- Available for Windows and SQL Server
-
-### Azure Advisor Recommendations
-
-- Right-size VMs
-- Delete unused resources
-- Use reserved capacity
-- Optimize storage
-
-## GCP Cost Optimization
-
-### Committed Use Discounts
-
-- 1 or 3 year commitment
-- Up to 57% savings
-- Applies to vCPUs and memory
-- Resource-based or spend-based
-
-### Sustained Use Discounts
-
-- Automatic discounts
-- Up to 30% for running instances
-- No commitment required
-- Applies to Compute Engine, GKE
-
-### Preemptible VMs
-
-- Up to 80% savings
-- 24-hour maximum runtime
-- Best for batch workloads
-
-## Tagging Strategy
-
-### AWS Tagging
-
-```hcl
-locals {
-  common_tags = {
-    Environment = "production"
-    Project     = "my-project"
-    CostCenter  = "engineering"
-    Owner       = "team@example.com"
-    ManagedBy   = "terraform"
-  }
-}
-
-resource "aws_instance" "example" {
-  ami           = "ami-12345678"
-  instance_type = "t3.medium"
-
-  tags = merge(
-    local.common_tags,
-    {
-      Name = "web-server"
-    }
-  )
-}
-```
-
-## Cost Monitoring
-
-### Budget Alerts
-
-```hcl
-# AWS Budget
-resource "aws_budgets_budget" "monthly" {
-  name              = "monthly-budget"
-  budget_type       = "COST"
-  limit_amount      = "1000"
-  limit_unit        = "USD"
-  time_period_start = "2024-01-01_00:00"
-  time_unit         = "MONTHLY"
-
-  notification {
-    comparison_operator        = "GREATER_THAN"
-    threshold                  = 80
-    threshold_type            = "PERCENTAGE"
-    notification_type         = "ACTUAL"
-    subscriber_email_addresses = ["team@example.com"]
-  }
-}
-```
-
-### Cost Anomaly Detection
-
-- AWS Cost Anomaly Detection
-- Azure Cost Management alerts
-- GCP Budget alerts
-
-## Architecture Patterns
-
-### Pattern 1: Serverless First
-
-- Use Lambda/Functions for event-driven
-- Pay only for execution time
-- Auto-scaling included
-- No idle costs
-
-### Pattern 2: Right-Sized Databases
-
-```
-Development: t3.small RDS
-Staging: t3.large RDS
-Production: r6g.2xlarge RDS with read replicas
-```
-
-### Pattern 3: Multi-Tier Storage
-
-```
-Hot data: S3 Standard
-Warm data: S3 Standard-IA (30 days)
-Cold data: S3 Glacier (90 days)
-Archive: S3 Deep Archive (365 days)
-```
-
-### Pattern 4: Auto-Scaling
-
-```hcl
-resource "aws_autoscaling_policy" "scale_up" {
-  name                   = "scale-up"
-  scaling_adjustment     = 2
-  adjustment_type        = "ChangeInCapacity"
-  cooldown              = 300
-  autoscaling_group_name = aws_autoscaling_group.main.name
-}
-
-resource "aws_cloudwatch_metric_alarm" "cpu_high" {
-  alarm_name          = "cpu-high"
-  comparison_operator = "GreaterThanThreshold"
-  evaluation_periods  = "2"
-  metric_name         = "CPUUtilization"
-  namespace           = "AWS/EC2"
-  period              = "60"
-  statistic           = "Average"
-  threshold           = "80"
-  alarm_actions       = [aws_autoscaling_policy.scale_up.arn]
-}
-```
-
-## Cost Optimization Checklist
-
-- [ ] Implement cost allocation tags
-- [ ] Delete unused resources (EBS, EIPs, snapshots)
-- [ ] Right-size instances based on utilization
-- [ ] Use reserved capacity for steady workloads
-- [ ] Implement auto-scaling
-- [ ] Optimize storage classes
-- [ ] Use lifecycle policies
-- [ ] Enable cost anomaly detection
-- [ ] Set budget alerts
-- [ ] Review costs weekly
-- [ ] Use spot/preemptible instances
-- [ ] Optimize data transfer costs
-- [ ] Implement caching layers
-- [ ] Use managed services
-- [ ] Monitor and optimize continuously
-
-## Tools
-
-- **AWS:** Cost Explorer, Cost Anomaly Detection, Compute Optimizer
-- **Azure:** Cost Management, Advisor
-- **GCP:** Cost Management, Recommender
-- **Multi-cloud:** CloudHealth, Cloudability, Kubecost
-
-## Related Skills
-
-- `terraform-module-library` - For resource provisioning
-- `multi-cloud-architecture` - For cloud selection
+Tools: Cost Explorer, Cost Anomaly Detection, Compute Optimizer (AWS); Cost Management, Advisor (Azure); Billing reports, Recommender (GCP); Kubecost/OpenCost (Kubernetes); `terraform-module-library` for tag-enforcing modules; `architecture:cloud-architect` for provider selection.

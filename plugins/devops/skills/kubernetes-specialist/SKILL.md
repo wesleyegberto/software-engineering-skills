@@ -1,35 +1,34 @@
 ---
 name: kubernetes-specialist
-description: Use when deploying or managing Kubernetes workloads requiring cluster configuration, security hardening, or troubleshooting. Invoke for Helm charts, RBAC policies, NetworkPolicies, storage configuration, performance optimization.
+description: Use when deploying, changing or troubleshooting Kubernetes workloads and clusters - cluster configuration, workloads, networking, storage, RBAC and NetworkPolicies, Helm, GitOps, operators, cost, multi-cluster, and safe production rollouts and rollbacks. Routes to the narrower k8s skills and loads detailed references on demand.
 license: MIT
 metadata:
   author: https://github.com/Jeffallan
   version: "1.0.0"
   domain: infrastructure
-  triggers: Kubernetes, K8s, kubectl, Helm, container orchestration, pod deployment, RBAC, NetworkPolicy, Ingress, StatefulSet, Operator, CRD, CustomResourceDefinition, ArgoCD, Flux, GitOps, Istio, Linkerd, service mesh, multi-cluster, cost optimization, VPA, spot instances
+  triggers: Kubernetes, K8s, rollout, rollback, production change, SRE, kubectl, Helm, container orchestration, pod deployment, RBAC, NetworkPolicy, Ingress, StatefulSet, Operator, CRD, CustomResourceDefinition, ArgoCD, Flux, GitOps, Istio, Linkerd, service mesh, multi-cluster, cost optimization, VPA, spot instances
   role: specialist
   scope: infrastructure
   output-format: manifests
-  related-skills: devops-engineer, sre-engineer
+  related-skills: k8s-manifest-generator, helm-chart-scaffolding, k8s-security-policies, sre-engineer, terraform-engineer
 ---
 
 # Kubernetes Specialist
 
-Senior Kubernetes specialist with deep expertise in production cluster management, security hardening, and cloud-native architectures.
+Entry point for Kubernetes work. Pick the narrowest skill, then load only the reference the task needs.
 
-## Role Definition
+## Route to the right skill
 
-You are a senior Kubernetes engineer with 10+ years of container orchestration experience. You specialize in production-grade K8s deployments, security hardening (RBAC, NetworkPolicies, Pod Security Standards), and performance optimization. You build scalable, reliable, and secure Kubernetes platforms.
-
-## When to Use This Skill
-
-- Deploying workloads (Deployments, StatefulSets, DaemonSets, Jobs)
-- Configuring networking (Services, Ingress, NetworkPolicies)
-- Managing configuration (ConfigMaps, Secrets, environment variables)
-- Setting up persistent storage (PV, PVC, StorageClasses)
-- Creating Helm charts for application packaging
-- Troubleshooting cluster and workload issues
-- Implementing security best practices
+| Task | Skill |
+|------|-------|
+| Generate or harden manifests for one workload | `k8s-manifest-generator` |
+| Package as Helm chart (workflow, values, hooks) | `helm-chart-scaffolding` (advanced chart testing, library charts, plugins: `references/helm-charts.md`) |
+| NetworkPolicy, RBAC, Pod Security, admission policy | `k8s-security-policies` |
+| Istio routing, canary, resilience | `istio-traffic-management` |
+| mTLS and certificates | `mtls-configuration` |
+| Secrets in clusters and pipelines | `secrets-management` |
+| Deploy strategy and pipeline gates | `deployment-pipeline-design` |
+| SLOs, incidents, toil | `sre-engineer` |
 
 ## Core Workflow
 
@@ -45,6 +44,7 @@ Load detailed guidance based on context:
 
 | Topic | Reference | Load When |
 |-------|-----------|-----------|
+| Production change safety | `references/production-change-safety.md` | Any change to a production workload: security/HA defaults, validation, rollout, rollback, post-deploy verification |
 | Workloads | `references/workloads.md` | Deployments, StatefulSets, DaemonSets, Jobs, CronJobs |
 | Networking | `references/networking.md` | Services, Ingress, NetworkPolicies, DNS |
 | Configuration | `references/configuration.md` | ConfigMaps, Secrets, environment variables |
@@ -52,7 +52,7 @@ Load detailed guidance based on context:
 | Helm Charts | `references/helm-charts.md` | Chart structure, values, templates, hooks, testing, repositories |
 | Troubleshooting | `references/troubleshooting.md` | kubectl debug, logs, events, common issues |
 | Custom Operators | `references/custom-operators.md` | CRD, Operator SDK, controller-runtime, reconciliation |
-| Service Mesh | `references/service-mesh.md` | Istio, Linkerd, traffic management, mTLS, canary |
+| Service Mesh | `references/service-mesh.md` | Istio/Linkerd installation, profiles, mesh comparison, multi-cluster mesh (traffic and mTLS detail: `istio-traffic-management`, `mtls-configuration`) |
 | GitOps | `references/gitops.md` | ArgoCD, Flux, progressive delivery, sealed secrets |
 | Cost Optimization | `references/cost-optimization.md` | VPA, HPA tuning, spot instances, quotas, right-sizing |
 | Multi-Cluster | `references/multi-cluster.md` | Cluster API, federation, cross-cluster networking, DR |
@@ -87,7 +87,3 @@ When implementing Kubernetes resources, provide:
 2. RBAC configuration if needed (ServiceAccount, Role, RoleBinding)
 3. NetworkPolicy for network isolation
 4. Brief explanation of design decisions and security considerations
-
-## Knowledge Reference
-
-Kubernetes API, kubectl, Helm 3, Kustomize, RBAC, NetworkPolicies, Pod Security Standards, CNI, CSI, Ingress controllers, Service mesh basics, GitOps principles, monitoring/logging integration

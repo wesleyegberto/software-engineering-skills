@@ -59,12 +59,12 @@ Check the project root. The first matching row wins; if signals from more than o
 
 | Signal | Stack | Agent | Temp dir | Artifacts folder | Test command |
 |--------|-------|-------|----------|------------------|--------------|
-| `pom.xml` or `build.gradle*` | Java / Spring Boot | `java:java-feature-development` | `.java-dev` | `java` | `./mvnw test` / `./gradlew test` |
-| `package.json` + `nest-cli.json` | NestJS | `node:node-feature-development` | `.node-dev` | `node` | `npm test` |
-| `package.json` + `next.config.*` | Next.js | `frontend:nextjs-feature-development` | `.nextjs-dev` | `nextjs` | `npm test` |
-| `package.json` + `src/App.tsx` | React (SPA) | `frontend:react-feature-development` | `.react-dev` | `react` | `npm test` |
-| other `package.json` | Node.js | `node:node-feature-development` | `.node-dev` | `node` | `npm test` |
-| `pyproject.toml`, `Pipfile` or `requirements.txt` | Python | `python:python-feature-development` | `.python-dev` | `python` | `pytest` |
+| `pom.xml` or `build.gradle*` | Java / Spring Boot | `java:java-developer` | `.java-dev` | `java` | `./mvnw test` / `./gradlew test` |
+| `package.json` + `nest-cli.json` | NestJS | `node:node-developer` | `.node-dev` | `node` | `npm test` |
+| `package.json` + `next.config.*` | Next.js | `frontend:frontend-developer` | `.nextjs-dev` | `nextjs` | `npm test` |
+| `package.json` + `src/App.tsx` | React (SPA) | `frontend:frontend-developer` | `.react-dev` | `react` | `npm test` |
+| other `package.json` | Node.js | `node:node-developer` | `.node-dev` | `node` | `npm test` |
+| `pyproject.toml`, `Pipfile` or `requirements.txt` | Python | `python:python-developer` | `.python-dev` | `python` | `pytest` |
 
 Tell the user which stack(s) and agents were detected. In fullstack projects, stories marked `[Backend]` / `[Frontend]` go to the matching agent; a story spanning both layers is split into two sub-tasks.
 

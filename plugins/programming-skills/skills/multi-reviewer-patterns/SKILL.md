@@ -41,6 +41,8 @@ Patterns for coordinating parallel code reviews across multiple quality dimensio
 | Authentication changes | Security, Testing                            |
 | Full feature review    | Security, Performance, Architecture, Testing |
 
+Per-dimension checklists (security, performance and other review dimensions) are in [references/review-dimensions.md](references/review-dimensions.md); hand the matching section to each reviewer.
+
 ## Finding Deduplication
 
 When multiple reviewers report issues at the same location:

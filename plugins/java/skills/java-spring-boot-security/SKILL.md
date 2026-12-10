@@ -4,6 +4,7 @@ description: Spring Security best practices for authn/authz, validation, CSRF, s
 metadata:
   scope: implementation
   version: "1.0.0"
+  related-skills: java-spring-boot-expert, java-feature-development
 ---
 
 # Spring Boot Security Review

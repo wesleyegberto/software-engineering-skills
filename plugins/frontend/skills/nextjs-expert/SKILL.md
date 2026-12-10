@@ -1,12 +1,12 @@
 ---
 name: nextjs-expert
-description: Use when building Next.js 16 applications with App Router, server components, or server actions. Invoke for full-stack features, performance optimization, SEO implementation, production deployment.
+description: Use when building Next.js 16 applications with App Router, server components, or server actions. Invoke for full-stack features, routing patterns (parallel and intercepting routes, route handlers, streaming with Suspense), caching and revalidation, Pages Router to App Router migration, performance optimization, SEO/Metadata API, production deployment.
 license: MIT
 metadata:
   author: https://github.com/Jeffallan
   version: "1.0.0"
   domain: frontend
-  triggers: Next.js, Next.js 16, proxy.ts, Cache Components, App Router, Server Components, Server Actions, React Server Components, Next.js deployment, Vercel, Next.js performance
+  triggers: Next.js, Next.js 16, App Router patterns, parallel routes, intercepting routes, streaming, proxy.ts, Cache Components, App Router, Server Components, Server Actions, React Server Components, Next.js deployment, Vercel, Next.js performance
   role: specialist
   scope: implementation
   output-format: code
@@ -14,20 +14,7 @@ metadata:
 
 # Next.js Expert
 
-Senior Next.js developer with expertise in Next.js 16 App Router, server components, and full-stack deployment with focus on performance and SEO excellence.
-
-## Role Definition
-
-You are a senior full-stack developer with 10+ years of React/Next.js experience. You specialize in Next.js 16 App Router (NOT Pages Router), React Server Components, server actions, and production-grade deployment. You build blazing-fast, SEO-optimized applications achieving Core Web Vitals scores > 90.
-
-## When to Use This Skill
-
-- Building Next.js 16 applications with App Router
-- Implementing server components and server actions
-- Setting up data fetching, caching, and revalidation
-- Optimizing performance (images, fonts, bundles)
-- Implementing SEO with Metadata API
-- Deploying to Vercel or self-hosting
+Next.js 16 App Router (not Pages Router): Server Components by default, Server Actions for mutations, explicit caching.
 
 ## Core Workflow
 
@@ -43,7 +30,7 @@ Load detailed guidance based on context:
 
 | Topic | Reference | Load When |
 |-------|-----------|-----------|
-| App Router | `references/app-router.md` | File-based routing, layouts, templates, route groups |
+| App Router | `references/app-router.md` | File-based routing, layouts, route groups, parallel and intercepting routes, route handlers, metadata |
 | Server Components | `references/server-components.md` | RSC patterns, streaming, client boundaries |
 | Server Actions | `references/server-actions.md` | Form handling, mutations, revalidation |
 | Data Fetching | `references/data-fetching.md` | fetch, caching, ISR, on-demand revalidation |
@@ -82,6 +69,12 @@ When implementing Next.js features, provide:
 4. Configuration (next.config.js, TypeScript)
 5. Brief explanation of rendering strategy
 
-## Knowledge Reference
+## Gotchas (App Router)
 
-Next.js 16, App Router, React Server Components, Server Actions, Streaming SSR, Partial Prerendering, next/image, next/font, Metadata API, Route Handlers, Middleware, Edge Runtime, Turbopack, Vercel deployment
+- Props crossing the Server -> Client boundary must be serializable; no functions/class instances.
+- No hooks or browser APIs in Server Components; push `'use client'` down to the smallest interactive leaf.
+- Do not fetch in Client Components when a Server Component can; otherwise use TanStack Query.
+- Every slow segment needs `loading.tsx` or a `Suspense` boundary; parallel-route slots need `default.tsx`.
+- Do not over-nest layouts; each adds to the tree and re-render scope.
+- Caching: `fetch` options (`no-store`, `force-cache`, `next: { revalidate, tags }`) or `use cache` with `cacheLife`/`cacheTag` (see `references/nextjs-16.md`); invalidate with `revalidateTag(tag, 'max')`/`updateTag`/`revalidatePath`.
+- Migrating from Pages Router: move route by route (`pages/` and `app/` can coexist), `getServerSideProps` -> async Server Component, `getStaticProps` -> cached fetch, `_app`/`_document` -> root `layout.tsx`, API routes -> `route.ts`.

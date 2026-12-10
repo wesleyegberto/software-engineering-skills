@@ -4,6 +4,7 @@ description: "Java coding standards for Spring Boot services: naming, immutabili
 metadata:
   scope: implementation
   version: "1.0.0"
+  related-skills: java-tools
 ---
 
 # Java Coding Standards

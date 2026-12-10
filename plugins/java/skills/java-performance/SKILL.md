@@ -4,6 +4,7 @@ description: 'JVM performance tuning guide — heap size configuration, GC selec
 metadata:
   scope: optimization
   version: "1.0.0"
+  related-skills: java-spring-boot-expert
 ---
 
 # JVM Performance

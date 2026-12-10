@@ -145,7 +145,7 @@ PROFILES = {
         key="java",
         persona="a senior Spring Boot engineer",
         structure="controller, service, repository, entities, DTOs and database migrations",
-        team=Team(_EXPLORER, "java:java-architect", "java:java-spring-boot", _TESTER, _REVIEWER),
+        team=Team(_EXPLORER, "java:java-architect", "java:java-developer", _TESTER, _REVIEWER),
         instructions=(
             "Match the existing package naming, class structure, annotation usage, DTO "
             "conventions and error handling style.",
@@ -240,7 +240,7 @@ PROFILES = {
         structure="router or controller, service, repository, model or schema, DTOs, "
                   "middleware and migrations",
         team=Team(_EXPLORER, "programming-skills:principal-software-engineer",
-                  "node:typescript-developer", _TESTER, _REVIEWER),
+                  "node:node-developer", _TESTER, _REVIEWER),
         instructions=(
             "Match the existing folder structure, naming, module style (CommonJS or ESM), "
             "error handling, middleware composition and async patterns.",
@@ -254,14 +254,12 @@ PROFILES = {
         skills=(
             ("node:nodejs-backend-patterns", "service architecture, middleware and error handling"),
             ("node:typescript-advanced-types", "type design, in TypeScript projects"),
-            ("node:javascript-modern-patterns", "modern async and ES module patterns"),
-            ("node:javascript-coding-standards", "code style and naming"),
+            ("node:javascript-expert", "modern JavaScript, async and ES module patterns, code style and naming"),
             ("node:auth-implementation-patterns", "when the unit involves authentication or authorization"),
         ),
         test_rules="backend",
         test_skills=(
-            ("node:javascript-testing-patterns", "Jest or Vitest patterns, mocking and fixtures"),
-            ("node:node-tests", "Node.js test setup and Supertest patterns"),
+            ("node:javascript-testing-patterns", "Jest or Vitest patterns, mocking, fixtures and Supertest"),
         ),
         gates=_NODE_GATES,
         review_focus=(
@@ -276,16 +274,14 @@ PROFILES = {
         key="react",
         persona="a senior React engineer",
         structure="components, hooks, services (API client) and routing",
-        team=Team(_EXPLORER, "frontend:ui-ux-designer", "frontend:react-developer", _TESTER, _REVIEWER),
+        team=Team(_EXPLORER, "frontend:ui-ux-designer", "frontend:frontend-developer", _TESTER, _REVIEWER),
         instructions=(
             "Match the existing naming, file structure, state management approach, API "
             "integration style and styling method.",
             *_FRONTEND_INSTRUCTIONS,
         ),
         skills=(
-            ("frontend:react-expert", "React patterns and hooks"),
-            ("frontend:react-patterns", "reusable component patterns"),
-            ("frontend:react-state-management", "state management decisions"),
+            ("frontend:react-expert", "React patterns, hooks, component patterns and state management decisions"),
         ),
         test_rules="frontend",
         test_skills=(("frontend:e2e-testing-patterns", "end-to-end test guidance"),),
@@ -301,7 +297,7 @@ PROFILES = {
         key="nextjs",
         persona="a senior Next.js engineer",
         structure="routes, layouts, Server and Client Components and Server Actions",
-        team=Team(_EXPLORER, "frontend:ui-ux-designer", "frontend:nextjs-developer", _TESTER, _REVIEWER),
+        team=Team(_EXPLORER, "frontend:ui-ux-designer", "frontend:frontend-developer", _TESTER, _REVIEWER),
         instructions=(
             "Match the existing naming, file structure, Server/Client Component boundaries, "
             "data fetching style and styling method.",
@@ -312,10 +308,8 @@ PROFILES = {
             *_FRONTEND_INSTRUCTIONS,
         ),
         skills=(
-            ("frontend:nextjs-expert", "App Router, Cache Components"),
-            ("frontend:nextjs-app-router-patterns", "routing, layouts and data fetching"),
-            ("frontend:react-expert", "React patterns and hooks"),
-            ("frontend:react-patterns", "reusable component patterns"),
+            ("frontend:nextjs-expert", "App Router, routing and layouts, data fetching, Cache Components"),
+            ("frontend:react-expert", "React patterns, hooks and component patterns"),
         ),
         test_rules="frontend",
         test_skills=(("frontend:e2e-testing-patterns", "end-to-end test guidance"),),

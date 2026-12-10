@@ -4,6 +4,7 @@ description: Build reusable Terraform modules for AWS, Azure, and GCP infrastruc
 metadata:
   scope: infrastructure
   version: "1.0.0"
+  related-skills: terraform-engineer
 ---
 
 # Terraform Module Library
@@ -57,6 +58,8 @@ module-name/
 └── tests/           # Terratest files
     └── module_test.go
 ```
+
+Other AWS module patterns beyond the VPC below: [references/aws-modules.md](references/aws-modules.md).
 
 ## AWS VPC Module Example
 
@@ -243,5 +246,6 @@ func TestVPCModule(t *testing.T) {
 
 ## Related Skills
 
-- `multi-cloud-architecture` - For architectural decisions
+- `terraform-engineer` - For Terraform workflow, state and CI/CD conventions
+- `architecture:cloud-architect` - For architectural decisions (multi-cloud reference)
 - `cost-optimization` - For cost-effective designs

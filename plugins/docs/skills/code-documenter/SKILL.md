@@ -1,12 +1,12 @@
 ---
 name: code-documenter
-description: Generates, formats, and validates technical documentation — including docstrings, OpenAPI/Swagger specs, JSDoc annotations, doc portals, and user guides. Use when adding docstrings to functions or classes, creating API documentation, building documentation sites, or writing tutorials and user guides. Invoke for OpenAPI/Swagger specs, JSDoc, doc portals, getting started guides.
+description: Generates, formats, and validates technical documentation — docstrings, OpenAPI/Swagger specs, JSDoc, API docs and developer portals, exhaustive reference docs, step-by-step tutorials, long-form architecture docs, Mermaid diagrams, user guides, ADRs and technical blog posts. Use when adding docstrings, creating API documentation or a developer portal, building documentation sites, writing configuration/API references, tutorials, onboarding guides, system documentation, architecture guides, technical deep-dives, Mermaid diagrams (flowchart, sequence, ERD), or technical blogs. Invoke for OpenAPI/Swagger specs, JSDoc, doc portals, getting started guides.
 license: MIT
 metadata:
   author: https://github.com/Jeffallan
   version: "1.1.0"
   domain: quality
-  triggers: documentation, docstrings, OpenAPI, Swagger, JSDoc, comments, API docs, tutorials, user guides, doc site
+  triggers: documentation, docstrings, OpenAPI, Swagger, JSDoc, comments, API docs, tutorials, user guides, doc site, reference docs, architecture docs, mermaid, diagrams, ADR, technical blog
   role: specialist
   scope: implementation
   output-format: code
@@ -113,6 +113,14 @@ Load detailed guidance based on context:
 | Documentation Systems | `references/documentation-systems.md` | Doc sites, static generators, search, testing |
 | Interactive API Docs | `references/interactive-api-docs.md` | OpenAPI 3.1, portals, GraphQL, WebSocket, gRPC, SDKs |
 | User Guides & Tutorials | `references/user-guides-tutorials.md` | Getting started, tutorials, troubleshooting, FAQs |
+| API documentation workflow | `references/api-documentation.md` | API docs/portal/SDK workflow, OpenAPI 3.1 rules, webhooks, deprecation |
+| Reference docs | `references/reference-docs.md` | Exhaustive API/config/schema references, entry template |
+| Tutorials (pedagogy) | `references/tutorials.md` | Step-by-step tutorials, onboarding, exercises, quality bar |
+| Architecture docs | `references/architecture-docs.md` | Long-form system documentation, manuals, deep-dives from a codebase |
+| Mermaid diagrams | `references/diagrams-mermaid.md` | Flowchart, sequence, ERD, state diagrams; syntax gotchas |
+| Developer docs, ADRs, blogs | `references/developer-docs-and-blogs.md` | Technical blogs, user guides, ADRs, style and audience rules |
+
+Task router: docstrings/JSDoc -> language reference; API docs -> `api-documentation.md` + framework/interactive reference; "reference"/"complete parameter list" -> `reference-docs.md`; tutorial/onboarding -> `tutorials.md`; system documentation -> `architecture-docs.md`; diagram -> `diagrams-mermaid.md`; blog/user guide/ADR -> `developer-docs-and-blogs.md`. Mixed tasks: load each relevant reference.
 
 ## Constraints
 

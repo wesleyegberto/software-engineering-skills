@@ -59,9 +59,10 @@ await expect(page.getByRole('menu')).toBeVisible();
 await page.goto('/dashboard');
 expect(await page.textContent('.user-name')).toBe('John');
 
-// ✅ Good: Wait for network
+// ✅ Good: start waiting BEFORE the action that triggers the request
+const userResponse = page.waitForResponse('**/api/user');
 await page.goto('/dashboard');
-await page.waitForResponse('**/api/user');
+await userResponse;
 await expect(page.getByTestId('user-name')).toHaveText('John');
 ```
 
@@ -92,11 +93,21 @@ await page.waitForURL(/dashboard/);
 // Wait for response
 await page.waitForResponse(r => r.url().includes('/api/data'));
 
-// Wait for load state
-await page.waitForLoadState('networkidle');
+// Prefer web-first assertions (above) over waiting for load state;
+// 'networkidle' is discouraged (flaky with polling/websockets)
 
 // AVOID arbitrary waits
 await page.waitForTimeout(3000); // ❌ BAD
+```
+
+## Visual snapshots
+
+```typescript
+await expect(page).toHaveScreenshot('dashboard.png', {
+  mask: [page.getByTestId('clock')],  // hide dynamic regions
+  animations: 'disabled',
+});
+// Update baselines on purpose: npx playwright test --update-snapshots
 ```
 
 ## Retry Strategies

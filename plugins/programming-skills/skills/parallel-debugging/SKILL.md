@@ -69,6 +69,8 @@ Generate hypotheses across 6 failure mode categories:
 - Permission or access control issue
 - Timezone or locale-related behavior
 
+The hypothesis task template and the evidence report template are in [references/hypothesis-testing.md](references/hypothesis-testing.md); give one filled-in task to each investigator.
+
 ## Evidence Collection Standards
 
 ### What Constitutes Evidence

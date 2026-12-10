@@ -10,7 +10,7 @@ metadata:
   role: specialist
   scope: implementation
   output-format: code
-  related-skills: cloud-architect, devops-engineer, kubernetes-specialist
+  related-skills: terraform-module-library, kubernetes-specialist, deployment-pipeline-design
 ---
 
 # Terraform Engineer

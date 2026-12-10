@@ -320,8 +320,8 @@ Agent:
     - Known constraints or trade-offs
 
     Load the following skills to guide your design decisions (`Skill`):
-    - "software-architecture" — for architectural styles, patterns, and ADR guidance
-    - "architecture-system-design" — for distributed systems and scalability decisions
+    - "architecture:system-design-architect" — for architectural styles, patterns, distributed systems and scalability decisions
+    - "architecture:architecture-decision-records" — for ADR guidance
     - "microservices-architect" — if this feature touches service boundaries or integrations
 
     Write your architecture as a single structured markdown document.
@@ -366,11 +366,11 @@ Read `.node-dev/requirements.md`, `.node-dev/codebase-analysis.md`, and `.node-d
 
 use skill `programming-skills:terminal-monitor` with: `mode: subagent`, `label: 🟢 Node.js Developer`, `pane-name: 🟢 node`, `output-file: .node-dev/implementation.md`
 
-Then launch the implementation agent — use `node:typescript-developer` if the project uses TypeScript, or `node:javascript-developer` if it uses plain JavaScript (check the codebase analysis):
+Then launch the implementation agent (`node:node-developer`; the prompt below is a step of this flow, so it implements directly and does not start the flow again):
 
 ```
 Agent:
-  subagent_type: "node:typescript-developer"   # or node:javascript-developer
+  subagent_type: "node:node-developer"
   description: "Implement Node.js feature: $FEATURE"
   prompt: |
     You are a senior Node.js backend engineer. Implement this feature based on the
@@ -414,8 +414,7 @@ Agent:
     Load the following skills as needed (`Skill`):
     - "node:nodejs-backend-patterns" — for Node.js service architecture, middleware, error handling
     - "node:typescript-advanced-types" — for TypeScript type design (if TypeScript project)
-    - "node:javascript-modern-patterns" — for modern async/await and ES module patterns
-    - "node:javascript-coding-standards" — for code style and naming conventions
+    - "node:javascript-expert" — for modern JS/TS idioms, async patterns, ES modules and code conventions
     - "node:auth-implementation-patterns" — if the feature involves auth or authorization
 
     Write all code files directly to the project directory.
@@ -553,7 +552,7 @@ Agent:
 
     Load these skills (`Skill`):
     - "node:javascript-testing-patterns" — for Jest/Vitest patterns, mocking, fixtures
-    - "node:node-tests" — for Node.js-specific test setup and Supertest patterns
+    - "node:javascript-testing-patterns" — for test setup, mocking and Supertest patterns
     - "node:playwright-expert" — if E2E browser tests are required
 
     Write all test files directly to the project directory.
@@ -629,7 +628,7 @@ Agent:
 
     Load these skills (`Skill`):
     - "node:nodejs-backend-patterns" — for Node.js-specific review patterns and anti-patterns
-    - "node:javascript-modern-patterns" — for async patterns and modern JS/TS idioms
+    - "node:javascript-expert" — for async patterns and modern JS/TS idioms
     - "node:auth-implementation-patterns" — for security review of auth-related code
 
     Provide an overall assessment: Approved / Approved with minor fixes / Requires changes.
@@ -666,7 +665,7 @@ Write `.node-dev/quality.md` from the three files:
 
 If there are Critical or High review findings, or failed gates (build, type-check, lint, tests; coverage is informational, not a gate):
 1. Run `$SESSION fix-round` first. Exit code 3 means both rounds were already used: do not start another one.
-2. Fix them (directly, or with a focused `node:typescript-developer (or node:javascript-developer)` agent).
+2. Fix them (directly, or with a focused `node:node-developer` agent).
 3. Update `.node-dev/implementation.md` with any additional files changed.
 4. Re-run verification (5c) and re-review only the changed files.
 

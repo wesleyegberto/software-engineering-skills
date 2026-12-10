@@ -4,7 +4,7 @@ Launch with `$FEATURE` replaced. The agent reads the files itself; do not paste 
 
 ```
 Agent:
-  subagent_type: "java:java-spring-boot"
+  subagent_type: "java:java-developer"
   description: "Implement Spring Boot feature: $FEATURE"
   prompt: |
     You are a senior Spring Boot engineer. Implement this feature based on the

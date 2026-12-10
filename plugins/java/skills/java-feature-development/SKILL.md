@@ -260,7 +260,7 @@ Write `.java-dev/quality.md` from 05a, 05b and 05c (skeleton in `references/temp
 If there are Critical or High review findings, or failed verification gates (coverage is informational, not a gate):
 
 1. Run `$SESSION fix-round` first. Exit code 3 means both rounds were already used: do not start another one.
-2. Fix them (directly, or with a focused `java:java-spring-boot` agent).
+2. Fix them (directly, or with a focused `java:java-developer` agent).
 3. Update `.java-dev/implementation.md` with any additional files changed.
 4. Re-run verification (5c) and re-review only the changed files.
 

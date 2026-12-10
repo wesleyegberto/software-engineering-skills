@@ -1,330 +1,54 @@
 ---
 name: istio-traffic-management
-description: Configure Istio traffic management including routing, load balancing, circuit breakers, and canary deployments. Use when implementing service mesh traffic policies, progressive delivery, or resilience patterns.
+description: Configure Istio traffic management - VirtualService routing, DestinationRule subsets, canary and blue-green traffic splitting, circuit breakers and outlier detection, retries and timeouts, mirroring, fault injection, ingress Gateway, load balancing, and istioctl debugging. Use when implementing service mesh traffic policy, progressive delivery on Istio, resilience policies, or debugging mesh routing that does not behave as expected.
 metadata:
   scope: infrastructure
-  version: "1.0.0"
+  version: "2.0.0"
 ---
 
 # Istio Traffic Management
 
-Comprehensive guide to Istio traffic management for production service mesh deployments.
+Security (mTLS, AuthorizationPolicy): `mtls-configuration`. Kubernetes-native edge routing without a mesh: Gateway API (see `kubernetes-specialist` networking reference). Rollout strategy choice: `deployment-pipeline-design`.
 
-## When to Use This Skill
+## Resource model
 
-- Configuring service-to-service routing
-- Implementing canary or blue-green deployments
-- Setting up circuit breakers and retries
-- Load balancing configuration
-- Traffic mirroring for testing
-- Fault injection for chaos engineering
+Client -> Gateway -> VirtualService (routing: match, weight, retry, timeout, mirror, fault) -> DestinationRule (policy after routing: subsets, load balancing, connection pool, outlier detection, TLS) -> Service/pods. ServiceEntry adds external hosts to the mesh.
 
-## Core Concepts
+## Decisions
 
-### 1. Traffic Management Resources
+| Goal | Use |
+|------|-----|
+| Version split / canary | DestinationRule `subsets` by `version` label + VirtualService weighted routes; shift 1 -> 5 -> 25 -> 50 -> 100 while watching error rate and latency; automate with Argo Rollouts or Flagger |
+| Header-based dark launch / testers | VirtualService `match` on header, default route to stable |
+| Protect a failing dependency | `outlierDetection` (ejects bad endpoints) plus `connectionPool` limits; this is Istio's circuit breaker |
+| Transient failures | `retries` (attempts 2-3, `perTryTimeout`, `retryOn: 5xx,connect-failure,reset`) only for idempotent calls |
+| Bound latency | `timeout` on the route; client timeout must exceed the sum of retry budget |
+| Test with real traffic | `mirror` + `mirrorPercentage` to a shadow service (responses discarded; make sure the shadow has no side effects) |
+| Chaos | `fault.delay` / `fault.abort` on a percentage of requests, in test environments |
+| Sticky sessions | `consistentHash` (header, cookie, source IP) |
+| Edge | Gateway + VirtualService bound by `gateways:`; TLS termination via credentialName secret |
 
-| Resource            | Purpose                       | Scope         |
-| ------------------- | ----------------------------- | ------------- |
-| **VirtualService**  | Route traffic to destinations | Host-based    |
-| **DestinationRule** | Define policies after routing | Service-based |
-| **Gateway**         | Configure ingress/egress      | Cluster edge  |
-| **ServiceEntry**    | Add external services         | Mesh-wide     |
+## Rules and pitfalls
 
-### 2. Traffic Flow
+- Subset labels must exist on pods before the VirtualService references them, otherwise 503 (`NR`/`UH` flags). Keep the DestinationRule apply before or together with the VirtualService.
+- Retry multiplication: app retries x sidecar retries x upstream retries cascade into overload; set retries in one place and cap them.
+- Always set timeouts; the default route timeout is disabled (0s).
+- One DestinationRule per host (conflicting rules are merged unpredictably); a VirtualService host must match the Service or Gateway host.
+- Canary percentages apply per request, not per user; use header or cookie hashing for user-consistent canaries.
+- Start simple, add policy incrementally, validate with `istioctl analyze` before apply.
 
-```
-Client → Gateway → VirtualService → DestinationRule → Service
-                   (routing)        (policies)        (pods)
-```
-
-## Templates
-
-### Template 1: Basic Routing
-
-```yaml
-apiVersion: networking.istio.io/v1beta1
-kind: VirtualService
-metadata:
-  name: reviews-route
-  namespace: bookinfo
-spec:
-  hosts:
-    - reviews
-  http:
-    - match:
-        - headers:
-            end-user:
-              exact: jason
-      route:
-        - destination:
-            host: reviews
-            subset: v2
-    - route:
-        - destination:
-            host: reviews
-            subset: v1
----
-apiVersion: networking.istio.io/v1beta1
-kind: DestinationRule
-metadata:
-  name: reviews-destination
-  namespace: bookinfo
-spec:
-  host: reviews
-  subsets:
-    - name: v1
-      labels:
-        version: v1
-    - name: v2
-      labels:
-        version: v2
-    - name: v3
-      labels:
-        version: v3
-```
-
-### Template 2: Canary Deployment
-
-```yaml
-apiVersion: networking.istio.io/v1beta1
-kind: VirtualService
-metadata:
-  name: my-service-canary
-spec:
-  hosts:
-    - my-service
-  http:
-    - route:
-        - destination:
-            host: my-service
-            subset: stable
-          weight: 90
-        - destination:
-            host: my-service
-            subset: canary
-          weight: 10
----
-apiVersion: networking.istio.io/v1beta1
-kind: DestinationRule
-metadata:
-  name: my-service-dr
-spec:
-  host: my-service
-  trafficPolicy:
-    connectionPool:
-      tcp:
-        maxConnections: 100
-      http:
-        h2UpgradePolicy: UPGRADE
-        http1MaxPendingRequests: 100
-        http2MaxRequests: 1000
-  subsets:
-    - name: stable
-      labels:
-        version: stable
-    - name: canary
-      labels:
-        version: canary
-```
-
-### Template 3: Circuit Breaker
-
-```yaml
-apiVersion: networking.istio.io/v1beta1
-kind: DestinationRule
-metadata:
-  name: circuit-breaker
-spec:
-  host: my-service
-  trafficPolicy:
-    connectionPool:
-      tcp:
-        maxConnections: 100
-      http:
-        http1MaxPendingRequests: 100
-        http2MaxRequests: 1000
-        maxRequestsPerConnection: 10
-        maxRetries: 3
-    outlierDetection:
-      consecutive5xxErrors: 5
-      interval: 30s
-      baseEjectionTime: 30s
-      maxEjectionPercent: 50
-      minHealthPercent: 30
-```
-
-### Template 4: Retry and Timeout
-
-```yaml
-apiVersion: networking.istio.io/v1beta1
-kind: VirtualService
-metadata:
-  name: ratings-retry
-spec:
-  hosts:
-    - ratings
-  http:
-    - route:
-        - destination:
-            host: ratings
-      timeout: 10s
-      retries:
-        attempts: 3
-        perTryTimeout: 3s
-        retryOn: connect-failure,refused-stream,unavailable,cancelled,retriable-4xx,503
-        retryRemoteLocalities: true
-```
-
-### Template 5: Traffic Mirroring
-
-```yaml
-apiVersion: networking.istio.io/v1beta1
-kind: VirtualService
-metadata:
-  name: mirror-traffic
-spec:
-  hosts:
-    - my-service
-  http:
-    - route:
-        - destination:
-            host: my-service
-            subset: v1
-      mirror:
-        host: my-service
-        subset: v2
-      mirrorPercentage:
-        value: 100.0
-```
-
-### Template 6: Fault Injection
-
-```yaml
-apiVersion: networking.istio.io/v1beta1
-kind: VirtualService
-metadata:
-  name: fault-injection
-spec:
-  hosts:
-    - ratings
-  http:
-    - fault:
-        delay:
-          percentage:
-            value: 10
-          fixedDelay: 5s
-        abort:
-          percentage:
-            value: 5
-          httpStatus: 503
-      route:
-        - destination:
-            host: ratings
-```
-
-### Template 7: Ingress Gateway
-
-```yaml
-apiVersion: networking.istio.io/v1beta1
-kind: Gateway
-metadata:
-  name: my-gateway
-spec:
-  selector:
-    istio: ingressgateway
-  servers:
-    - port:
-        number: 443
-        name: https
-        protocol: HTTPS
-      tls:
-        mode: SIMPLE
-        credentialName: my-tls-secret
-      hosts:
-        - "*.example.com"
----
-apiVersion: networking.istio.io/v1beta1
-kind: VirtualService
-metadata:
-  name: my-vs
-spec:
-  hosts:
-    - "api.example.com"
-  gateways:
-    - my-gateway
-  http:
-    - match:
-        - uri:
-            prefix: /api/v1
-      route:
-        - destination:
-            host: api-service
-            port:
-              number: 8080
-```
-
-## Load Balancing Strategies
-
-```yaml
-apiVersion: networking.istio.io/v1beta1
-kind: DestinationRule
-metadata:
-  name: load-balancing
-spec:
-  host: my-service
-  trafficPolicy:
-    loadBalancer:
-      simple: ROUND_ROBIN # or LEAST_CONN, RANDOM, PASSTHROUGH
----
-# Consistent hashing for sticky sessions
-apiVersion: networking.istio.io/v1beta1
-kind: DestinationRule
-metadata:
-  name: sticky-sessions
-spec:
-  host: my-service
-  trafficPolicy:
-    loadBalancer:
-      consistentHash:
-        httpHeaderName: x-user-id
-        # or: httpCookie, useSourceIp, httpQueryParameterName
-```
-
-## Best Practices
-
-### Do's
-
-- **Start simple** - Add complexity incrementally
-- **Use subsets** - Version your services clearly
-- **Set timeouts** - Always configure reasonable timeouts
-- **Enable retries** - But with backoff and limits
-- **Monitor** - Use Kiali and Jaeger for visibility
-
-### Don'ts
-
-- **Don't over-retry** - Can cause cascading failures
-- **Don't ignore outlier detection** - Enable circuit breakers
-- **Don't mirror to production** - Mirror to test environments
-- **Don't skip canary** - Test with small traffic percentage first
-
-## Debugging Commands
+## Debugging
 
 ```bash
-# Check VirtualService configuration
-istioctl analyze
-
-# View effective routes
-istioctl proxy-config routes deploy/my-app -o json
-
-# Check endpoint discovery
-istioctl proxy-config endpoints deploy/my-app
-
-# Debug traffic
-istioctl proxy-config log deploy/my-app --level debug
+istioctl analyze -n <ns>                        # config problems
+istioctl proxy-status                           # xDS sync state
+istioctl proxy-config routes deploy/<app> -o json
+istioctl proxy-config clusters|endpoints deploy/<app>
+istioctl proxy-config log deploy/<app> --level debug
 ```
 
-## Resources
+Envoy response flags in access logs: `UH` no healthy upstream, `NR` no route, `UF` upstream failure, `URX` retry limit, `UO` overflow (circuit breaker).
 
-- [Istio Traffic Management](https://istio.io/latest/docs/concepts/traffic-management/)
-- [Virtual Service Reference](https://istio.io/latest/docs/reference/config/networking/virtual-service/)
-- [Destination Rule Reference](https://istio.io/latest/docs/reference/config/networking/destination-rule/)
+## Which reference to load
+
+`references/templates.md` for full YAML: basic routing, canary, circuit breaker, retry/timeout, mirroring, fault injection, ingress Gateway, load balancing.

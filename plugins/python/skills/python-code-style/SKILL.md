@@ -1,363 +1,54 @@
 ---
 name: python-code-style
-description: Python code style, linting, formatting, naming conventions, and documentation standards. Use when writing new code, reviewing style, configuring linters, writing docstrings, or establishing project standards.
+description: Python style tooling and conventions — ruff and mypy/pyright configuration, naming, import ordering, docstring format (Google style), line breaking, README/CHANGELOG templates. Use when setting up or tuning linting/formatting/type-check config, writing or reviewing docstrings and names, or settling a style disagreement. For structure/abstraction decisions use python:python-design-patterns; for mistakes to avoid use python:python-anti-patterns; for typing depth use python:python-type-safety.
 metadata:
   scope: implementation
-  version: "1.0.0"
+  version: "2.0.0"
 ---
 
 # Python Code Style & Documentation
 
-Consistent code style and clear documentation make codebases maintainable and collaborative. This skill covers modern Python tooling, naming conventions, and documentation standards.
+Style is whatever the tools enforce; humans only decide what tools cannot (names, docstrings). Config blocks and templates are in `references/config-and-docs.md`.
 
-## When to Use This Skill
+## References
 
-- Setting up linting and formatting for a new project
-- Writing or reviewing docstrings
-- Establishing team coding standards
-- Configuring ruff, mypy, or pyright
-- Reviewing code for style consistency
-- Creating project documentation
+| Load | When |
+|------|------|
+| `references/config-and-docs.md` | Creating or changing the `pyproject.toml` ruff/mypy/pyright sections, or you need the docstring, README or CHANGELOG template |
 
-## Core Concepts
+## Rules
 
-### 1. Automated Formatting
+**Follow the project first.** Read `pyproject.toml`, `ruff.toml`, `.pre-commit-config.yaml` and nearby files; match their line length, quotes and rule set. Apply the defaults below only when the project has no convention (new project).
 
-Let tools handle formatting debates. Configure once, enforce automatically.
+**Defaults for a new project**
+- `ruff` for lint + format (replaces flake8, isort, black); rule groups `E W F I B C4 UP SIM`; line length 120; `target-version` equal to the minimum supported Python.
+- `mypy --strict` (or pyright strict) for application code; relax `disallow_untyped_defs` only for `tests.*`.
+- Run in CI as check-only; locally via pre-commit. Do not hand-format.
 
-### 2. Consistent Naming
+**Naming**
+- Modules `snake_case`, descriptive, no abbreviations (`user_repository.py`, not `usr_repo.py`).
+- Classes `PascalCase`, acronyms stay upper (`HTTPClient`); functions/variables `snake_case`; constants `SCREAMING_SNAKE_CASE`.
+- Booleans read as predicates (`is_active`, `has_access`); functions are verbs, classes are nouns.
+- Private by single underscore; reserve `__all__` for package public APIs (see `python:python-project-structure`).
 
-Follow PEP 8 conventions with meaningful, descriptive names.
+**Imports**: stdlib, third party, local, each group separated (ruff `I` enforces). Absolute imports only; ban relative imports with ruff `TID252`.
 
-### 3. Documentation as Code
+**Docstrings**: Google style. Required on public modules, classes and functions; one line for trivial ones. Add `Args`/`Returns`/`Raises` only when they add information beyond the signature. Do not repeat types that annotations carry. Comments explain why, never what.
 
-Docstrings should be maintained alongside the code they describe.
+**Types**: annotate all public signatures; `X | None` not `Optional[X]`; builtin generics (`list[str]`). Deeper typing questions go to `python:python-type-safety`.
 
-### 4. Type Annotations
+## Gotchas
 
-Modern Python code should include type hints for all public APIs.
+- Do not turn on `E501` together with the formatter; the formatter cannot break long strings and the rule only produces noise.
+- `ruff format` and `ruff check --fix` can both change files; run `check --fix` first, then `format`.
+- Adding `strict` mypy to an existing codebase: enable per-module via `[[tool.mypy.overrides]]` and ratchet, do not suppress with blanket `# type: ignore`; keep `warn_unused_ignores`.
+- Do not mix black/isort with ruff format in one project; pick ruff and delete the others from config and pre-commit.
+- Reformatting unrelated files in a feature PR hides the real diff; format in a separate commit.
 
-## Quick Start
+## Checklist
 
-```bash
-# Install modern tooling
-pip install ruff mypy
-
-# Configure in pyproject.toml
-[tool.ruff]
-line-length = 120
-target-version = "py312"  # Adjust based on your project's minimum Python version
-
-[tool.mypy]
-strict = true
-```
-
-## Fundamental Patterns
-
-### Pattern 1: Modern Python Tooling
-
-Use `ruff` as an all-in-one linter and formatter. It replaces flake8, isort, and black with a single fast tool.
-
-```toml
-# pyproject.toml
-[tool.ruff]
-line-length = 120
-target-version = "py312"  # Adjust based on your project's minimum Python version
-
-[tool.ruff.lint]
-select = [
-    "E",    # pycodestyle errors
-    "W",    # pycodestyle warnings
-    "F",    # pyflakes
-    "I",    # isort
-    "B",    # flake8-bugbear
-    "C4",   # flake8-comprehensions
-    "UP",   # pyupgrade
-    "SIM",  # flake8-simplify
-]
-ignore = ["E501"]  # Line length handled by formatter
-
-[tool.ruff.format]
-quote-style = "double"
-indent-style = "space"
-```
-
-Run with:
-
-```bash
-ruff check --fix .  # Lint and auto-fix
-ruff format .       # Format code
-```
-
-### Pattern 2: Type Checking Configuration
-
-Configure strict type checking for production code.
-
-```toml
-# pyproject.toml
-[tool.mypy]
-python_version = "3.12"
-strict = true
-warn_return_any = true
-warn_unused_ignores = true
-disallow_untyped_defs = true
-disallow_incomplete_defs = true
-
-[[tool.mypy.overrides]]
-module = "tests.*"
-disallow_untyped_defs = false
-```
-
-Alternative: Use `pyright` for faster checking.
-
-```toml
-[tool.pyright]
-pythonVersion = "3.12"
-typeCheckingMode = "strict"
-```
-
-### Pattern 3: Naming Conventions
-
-Follow PEP 8 with emphasis on clarity over brevity.
-
-**Files and Modules:**
-
-```python
-# Good: Descriptive snake_case
-user_repository.py
-order_processing.py
-http_client.py
-
-# Avoid: Abbreviations
-usr_repo.py
-ord_proc.py
-http_cli.py
-```
-
-**Classes and Functions:**
-
-```python
-# Classes: PascalCase
-class UserRepository:
-    pass
-
-class HTTPClientFactory:  # Acronyms stay uppercase
-    pass
-
-# Functions and variables: snake_case
-def get_user_by_email(email: str) -> User | None:
-    retry_count = 3
-    max_connections = 100
-```
-
-**Constants:**
-
-```python
-# Module-level constants: SCREAMING_SNAKE_CASE
-MAX_RETRY_ATTEMPTS = 3
-DEFAULT_TIMEOUT_SECONDS = 30
-API_BASE_URL = "https://api.example.com"
-```
-
-### Pattern 4: Import Organization
-
-Group imports in a consistent order: standard library, third-party, local.
-
-```python
-# Standard library
-import os
-from collections.abc import Callable
-from typing import Any
-
-# Third-party packages
-import httpx
-from pydantic import BaseModel
-from sqlalchemy import Column
-
-# Local imports
-from myproject.models import User
-from myproject.services import UserService
-```
-
-Use absolute imports exclusively:
-
-```python
-# Preferred
-from myproject.utils import retry_decorator
-
-# Avoid relative imports
-from ..utils import retry_decorator
-```
-
-## Advanced Patterns
-
-### Pattern 5: Google-Style Docstrings
-
-Write docstrings for all public classes, methods, and functions.
-
-**Simple Function:**
-
-```python
-def get_user(user_id: str) -> User:
-    """Retrieve a user by their unique identifier."""
-    ...
-```
-
-**Complex Function:**
-
-```python
-def process_batch(
-    items: list[Item],
-    max_workers: int = 4,
-    on_progress: Callable[[int, int], None] | None = None,
-) -> BatchResult:
-    """Process items concurrently using a worker pool.
-
-    Processes each item in the batch using the configured number of
-    workers. Progress can be monitored via the optional callback.
-
-    Args:
-        items: The items to process. Must not be empty.
-        max_workers: Maximum concurrent workers. Defaults to 4.
-        on_progress: Optional callback receiving (completed, total) counts.
-
-    Returns:
-        BatchResult containing succeeded items and any failures with
-        their associated exceptions.
-
-    Raises:
-        ValueError: If items is empty.
-        ProcessingError: If the batch cannot be processed.
-
-    Example:
-        >>> result = process_batch(items, max_workers=8)
-        >>> print(f"Processed {len(result.succeeded)} items")
-    """
-    ...
-```
-
-**Class Docstring:**
-
-```python
-class UserService:
-    """Service for managing user operations.
-
-    Provides methods for creating, retrieving, updating, and
-    deleting users with proper validation and error handling.
-
-    Attributes:
-        repository: The data access layer for user persistence.
-        logger: Logger instance for operation tracking.
-
-    Example:
-        >>> service = UserService(repository, logger)
-        >>> user = service.create_user(CreateUserInput(...))
-    """
-
-    def __init__(self, repository: UserRepository, logger: Logger) -> None:
-        """Initialize the user service.
-
-        Args:
-            repository: Data access layer for users.
-            logger: Logger for tracking operations.
-        """
-        self.repository = repository
-        self.logger = logger
-```
-
-### Pattern 6: Line Length and Formatting
-
-Set line length to 120 characters for modern displays while maintaining readability.
-
-```python
-# Good: Readable line breaks
-def create_user(
-    email: str,
-    name: str,
-    role: UserRole = UserRole.MEMBER,
-    notify: bool = True,
-) -> User:
-    ...
-
-# Good: Chain method calls clearly
-result = (
-    db.query(User)
-    .filter(User.active == True)
-    .order_by(User.created_at.desc())
-    .limit(10)
-    .all()
-)
-
-# Good: Format long strings
-error_message = (
-    f"Failed to process user {user_id}: "
-    f"received status {response.status_code} "
-    f"with body {response.text[:100]}"
-)
-```
-
-### Pattern 7: Project Documentation
-
-**README Structure:**
-
-```markdown
-# Project Name
-
-Brief description of what the project does.
-
-## Installation
-
-\`\`\`bash
-pip install myproject
-\`\`\`
-
-## Quick Start
-
-\`\`\`python
-from myproject import Client
-
-client = Client(api_key="...")
-result = client.process(data)
-\`\`\`
-
-## Configuration
-
-Document environment variables and configuration options.
-
-## Development
-
-\`\`\`bash
-pip install -e ".[dev]"
-pytest
-\`\`\`
-```
-
-**CHANGELOG Format (Keep a Changelog):**
-
-```markdown
-# Changelog
-
-## [Unreleased]
-
-### Added
-- New feature X
-
-### Changed
-- Modified behavior of Y
-
-### Fixed
-- Bug in Z
-```
-
-## Best Practices Summary
-
-1. **Use ruff** - Single tool for linting and formatting
-2. **Enable strict mypy** - Catch type errors before runtime
-3. **120 character lines** - Modern standard for readability
-4. **Descriptive names** - Clarity over brevity
-5. **Absolute imports** - More maintainable than relative
-6. **Google-style docstrings** - Consistent, readable documentation
-7. **Document public APIs** - Every public function needs a docstring
-8. **Keep docs updated** - Treat documentation as code
-9. **Automate in CI** - Run linters on every commit
-10. **Target Python 3.10+** - For new projects, Python 3.12+ is recommended for modern language features
+- [ ] Lint, format and type-check pass with the project's own configuration
+- [ ] Names describe intent; no abbreviations or single-letter names outside tiny scopes
+- [ ] Public API has docstrings that add information, in the project's style
+- [ ] Absolute imports, grouped and sorted by the tool
+- [ ] No new `# noqa` / `# type: ignore` without a reason in the comment

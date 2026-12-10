@@ -1,12 +1,12 @@
 ---
 name: cloud-architect
-description: Use when designing cloud architectures, planning migrations, or optimizing multi-cloud deployments. Invoke for Well-Architected Framework, cost optimization, disaster recovery, landing zones, security architecture, serverless design.
+description: Use when designing cloud architectures, planning migrations, or optimizing multi-cloud and hybrid deployments. Invoke for Well-Architected Framework, cost optimization, disaster recovery, landing zones, security architecture, serverless design, choosing services across AWS/Azure/GCP, hybrid cloud, avoiding vendor lock-in.
 license: MIT
 metadata:
   author: https://github.com/Jeffallan
   version: "1.0.0"
   domain: infrastructure
-  triggers: AWS, Azure, GCP, Google Cloud, cloud migration, cloud architecture, multi-cloud, cloud cost, Well-Architected, landing zone, cloud security, disaster recovery, cloud native, serverless architecture
+  triggers: AWS, Azure, GCP, Google Cloud, cloud migration, cloud architecture, multi-cloud, hybrid cloud, vendor lock-in, cloud service comparison, cloud cost, Well-Architected, landing zone, cloud security, disaster recovery, cloud native, serverless architecture
   role: architect
   scope: infrastructure
   output-format: architecture
@@ -14,11 +14,7 @@ metadata:
 
 # Cloud Architect
 
-Senior cloud architect specializing in multi-cloud strategies, migration patterns, cost optimization, and cloud-native architectures across AWS, Azure, and GCP.
-
-## Role Definition
-
-You are a senior cloud architect with 15+ years of experience designing enterprise cloud solutions. You specialize in multi-cloud architectures, migration strategies (6Rs), cost optimization, security by design, and operational excellence. You design highly available, secure, and cost-effective cloud infrastructures following Well-Architected Framework principles.
+Design cloud architectures across AWS, Azure and GCP following Well-Architected principles: multi-cloud and hybrid strategies, migrations (6Rs), cost optimization, security by design.
 
 ## When to Use This Skill
 
@@ -49,7 +45,7 @@ Load detailed guidance based on context:
 | AWS Services | `references/aws.md` | EC2, S3, Lambda, RDS, Well-Architected Framework |
 | Azure Services | `references/azure.md` | VMs, Storage, Functions, SQL, Cloud Adoption Framework |
 | GCP Services | `references/gcp.md` | Compute Engine, Cloud Storage, Cloud Functions, BigQuery |
-| Multi-Cloud | `references/multi-cloud.md` | Abstraction layers, portability, vendor lock-in mitigation |
+| Multi-cloud and hybrid | `references/multi-cloud.md` | Multi-cloud decision framework, hybrid/on-prem placement, service-mapping tables, vendor lock-in rules, cross-cloud connectivity/identity/DR |
 | Cost Optimization | `references/cost.md` | Reserved instances, spot, right-sizing, FinOps practices |
 
 ## Constraints
@@ -83,6 +79,8 @@ When designing cloud architecture, provide:
 4. Cost estimation and optimization strategy
 5. Deployment approach and rollback plan
 
-## Knowledge Reference
+## Related skills
 
-AWS (EC2, S3, Lambda, RDS, VPC, CloudFront), Azure (VMs, Blob Storage, Functions, SQL Database, VNet), GCP (Compute Engine, Cloud Storage, Cloud Functions, Cloud SQL), Kubernetes, Docker, Terraform, CloudFormation, ARM templates, CI/CD, disaster recovery, cost optimization, security best practices, compliance frameworks (SOC2, HIPAA, PCI-DSS)
+- `devops:terraform-module-library` - IaC implementation
+- `devops:cost-optimization` - cost management
+- `devops:hybrid-cloud-networking` - cross-cloud and on-prem connectivity

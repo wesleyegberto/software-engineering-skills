@@ -10,7 +10,7 @@ metadata:
   role: specialist
   scope: implementation
   output-format: code
-  related-skills: database-optimizer, microservices-architect
+  related-skills: java-spring-boot-security, java-spring-boot-testing, java-spring-boot-verification-loop, java-feature-development, java-performance
 ---
 
 # Spring Boot Engineer

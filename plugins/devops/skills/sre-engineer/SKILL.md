@@ -10,7 +10,7 @@ metadata:
   role: specialist
   scope: implementation
   output-format: code
-  related-skills: devops-engineer, kubernetes-specialist
+  related-skills: kubernetes-specialist, deployment-pipeline-design, release-it
 ---
 
 # SRE Engineer

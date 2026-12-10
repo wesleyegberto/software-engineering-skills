@@ -10,7 +10,7 @@ metadata:
   role: orchestrator
   scope: implementation
   output-format: code + summary
-  related-skills: nextjs-expert, nextjs-app-router-patterns, react-expert, react-patterns, frontend-design, e2e-testing-patterns, terminal-monitor
+  related-skills: nextjs-expert, react-expert, frontend-design, e2e-testing-patterns, terminal-monitor
 ---
 
 # Next.js Feature Development Orchestrator
@@ -306,7 +306,7 @@ Then launch the Next.js developer agent:
 
 ```
 Agent:
-  subagent_type: "frontend:nextjs-developer"
+  subagent_type: "frontend:frontend-developer"
   description: "Implement Next.js feature: $FEATURE"
   prompt: |
     You are a senior Next.js developer. Implement this feature based on the approved
@@ -335,9 +335,7 @@ Agent:
 
     Load the following skills as needed (`Skill`):
     - "frontend:nextjs-expert" — for Next.js 16 App Router, Cache Components, Turbopack
-    - "frontend:nextjs-app-router-patterns" — for routing, layouts, and data-fetching patterns
     - "frontend:react-expert" — for React 19+ patterns and hooks
-    - "frontend:react-patterns" — for reusable component patterns
 
     Write all code files directly to the project directory.
     After implementation, report a complete summary as a markdown document listing:
@@ -547,7 +545,7 @@ Write `.nextjs-dev/quality.md` from the three files:
 
 If there are Critical or High review findings, or failed gates (build, type-check, lint, tests; coverage is informational, not a gate):
 1. Run `$SESSION fix-round` first. Exit code 3 means both rounds were already used: do not start another one.
-2. Fix them (directly, or with a focused `frontend:nextjs-developer` agent).
+2. Fix them (directly, or with a focused `frontend:frontend-developer` agent).
 3. Update `.nextjs-dev/implementation.md` with any additional files changed.
 4. Re-run verification (4c) and re-review only the changed files.
 

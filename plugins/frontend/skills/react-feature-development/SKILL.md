@@ -10,7 +10,7 @@ metadata:
   role: orchestrator
   scope: implementation
   output-format: code + summary
-  related-skills: react-expert, react-patterns, react-state-management, frontend-design, e2e-testing-patterns, terminal-monitor
+  related-skills: react-expert, frontend-design, e2e-testing-patterns, terminal-monitor
 ---
 
 # React Feature Development Orchestrator
@@ -296,7 +296,7 @@ Then launch the React developer agent:
 
 ```
 Agent:
-  subagent_type: "frontend:react-developer"
+  subagent_type: "frontend:frontend-developer"
   description: "Implement React feature: $FEATURE"
   prompt: |
     You are a senior React developer. Implement this feature based on the approved
@@ -320,8 +320,6 @@ Agent:
 
     Load the following skills as needed (`Skill`):
     - "frontend:react-expert" — for React 19+ patterns, hooks, Server Components
-    - "frontend:react-patterns" — for reusable component patterns
-    - "frontend:react-state-management" — for state management decisions
 
     Write all code files directly to the project directory.
     After implementation, report a complete summary as a markdown document listing:
@@ -525,7 +523,7 @@ Write `.react-dev/quality.md` from the three files:
 
 If there are Critical or High review findings, or failed gates (build, type-check, lint, tests; coverage is informational, not a gate):
 1. Run `$SESSION fix-round` first. Exit code 3 means both rounds were already used: do not start another one.
-2. Fix them (directly, or with a focused `frontend:react-developer` agent).
+2. Fix them (directly, or with a focused `frontend:frontend-developer` agent).
 3. Update `.react-dev/implementation.md` with any additional files changed.
 4. Re-run verification (4c) and re-review only the changed files.
 

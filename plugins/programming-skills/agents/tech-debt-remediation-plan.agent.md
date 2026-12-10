@@ -31,16 +31,6 @@ Create Markdown document with required sections:
 - **Implementation Steps**: Ordered action items
 - **Testing**: Verification methods
 
-## Common Technical Debt Types
-
-- Missing/incomplete test coverage
-- Outdated/missing documentation
-- Unmaintainable code structure
-- Poor modularity/coupling
-- Deprecated dependencies/APIs
-- Ineffective design patterns
-- TODO/FIXME markers
-
 ## Output Format
 
 1. **Summary Table**: Overview, Ease, Impact, Risk, Explanation

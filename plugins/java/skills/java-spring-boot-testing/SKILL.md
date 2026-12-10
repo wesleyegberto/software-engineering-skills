@@ -4,6 +4,7 @@ description: 'Guide to focused testing in Spring Boot — what to test, at which
 metadata:
   scope: testing
   version: "1.1.0"
+  related-skills: java-spring-boot-expert, java-feature-development
 ---
 
 # Spring Boot Testing

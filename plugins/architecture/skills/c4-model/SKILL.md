@@ -1,6 +1,14 @@
 ---
 name: c4-model
-description: Generate C4 architecture documentation at any level using specialized agents (Code, Component, Container, Context). Use this skill whenever the user wants to document system architecture with the C4 model, create architecture diagrams, document code structure, define component boundaries, map deployment containers, or create system context diagrams. Trigger for prompts like "document architecture", "create C4 diagram", "generate architecture docs", "map system components", "create context diagram", "document this codebase architecture", or "analyze code structure with C4". Always use this skill for C4 documentation requests, even partial ones like a single level.
+description: Generate C4 architecture documentation at any level using one subagent per level (Code, Component, Container, Context). Use this skill whenever the user wants to document system architecture with the C4 model, create architecture diagrams, document code structure, define component boundaries, map deployment containers, or create system context diagrams. Trigger for prompts like "document architecture", "create C4 diagram", "generate architecture docs", "map system components", "create context diagram", "document this codebase architecture", or "analyze code structure with C4". Also use for the quick path of generating C4 diagrams from a project analysis into one markdown file with Mermaid C1-C4 diagrams. Always use this skill for C4 documentation requests, even partial ones like a single level.
+metadata:
+  author: Wesley Egberto
+  version: "1.0.0"
+  domain: api-architecture
+  triggers: C4 model, architecture diagram, context diagram, container diagram, component diagram
+  role: architect
+  scope: design
+  output-format: document
 ---
 
 # C4 Model Documentation Orchestrator
@@ -15,6 +23,18 @@ Orchestrates four specialized agents to generate C4 model architecture documenta
 | **Component** | `references/c4-component.md` | `c4-code-*.md` files | `c4-component-<name>.md` + index |
 | **Container** | `references/c4-container.md` | Component docs + deployment configs | `c4-container.md` + OpenAPI specs |
 | **Context** | `references/c4-context.md` | Container/component docs + README/tests | `c4-context.md` |
+
+## Quick path: single-file C4 from project analysis
+
+Use when the user wants fast diagrams of a project rather than the full documentation set:
+
+1. Analyze the project structure: modules, packages/folders and their responsibilities.
+2. Detect external integrations (APIs, queues, files, databases) and relevant libraries/frameworks.
+3. Generate Mermaid diagrams for C1 Context (`C4Context`), C2 Container (`C4Container`), C3 Component (`C4Component`) and C4 Code/dynamic view (`C4Dynamic`, or a class diagram per `references/c4-code.md`), using the real project structure and adapting detail to its size.
+4. If any point is ambiguous, ask the user before finalizing.
+5. Write one markdown file: `# C4 Analysis of <Project>`, an analysis summary (structure, main packages and responsibilities, external integrations, dependencies), then one section per level with its Mermaid block.
+
+For the diagram syntax per level read the matching `references/c4-*.md`. Teams rarely need more than Context and Container; offer to skip C3/C4.
 
 ## Workflow: Bottom-Up (Standard)
 

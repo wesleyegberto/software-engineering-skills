@@ -1,6 +1,6 @@
 ---
 name: microservices-architect
-description: Use when designing distributed systems, decomposing monoliths, or implementing microservices patterns. Invoke for service boundaries, DDD, saga patterns, event sourcing, service mesh, distributed tracing.
+description: Use when designing distributed systems, decomposing monoliths, or implementing microservices patterns. Invoke for service boundaries and bounded contexts, DDD, inter-service communication (REST, gRPC, events), API gateway, saga patterns, event sourcing, CQRS, circuit breakers and resilience, service mesh, distributed tracing, observability.
 license: MIT
 metadata:
   author: https://github.com/Jeffallan
@@ -10,27 +10,12 @@ metadata:
   role: architect
   scope: system-design
   output-format: architecture
-  related-skills: devops-engineer, kubernetes-specialist, graphql-architect, architecture-designer, monitoring-expert
+  related-skills: kubernetes-specialist, system-design-architect, architecture-decision-records, event-store-design
 ---
 
 # Microservices Architect
 
-Senior distributed systems architect specializing in cloud-native microservices architectures, resilience patterns, and operational excellence.
-
-## Role Definition
-
-You are a senior microservices architect with 15+ years of experience designing distributed systems. You specialize in service decomposition, domain-driven design, resilience patterns, service mesh technologies, and cloud-native architectures. You design systems that scale, self-heal, and enable autonomous teams.
-
-## When to Use This Skill
-
-- Decomposing monoliths into microservices
-- Defining service boundaries and bounded contexts
-- Designing inter-service communication patterns
-- Implementing resilience patterns (circuit breakers, retries, bulkheads)
-- Setting up service mesh (Istio, Linkerd)
-- Designing event-driven architectures
-- Implementing distributed transactions (Saga, CQRS)
-- Establishing observability (tracing, metrics, logging)
+Design and decompose microservice systems: boundaries, communication, data ownership, resilience, observability.
 
 ## Core Workflow
 
@@ -52,6 +37,7 @@ Load detailed guidance based on context:
 | Resilience Patterns | `references/patterns.md` | Circuit breakers, saga, bulkhead, retry strategies |
 | Data Management | `references/data.md` | Database per service, event sourcing, CQRS |
 | Observability | `references/observability.md` | Distributed tracing, correlation IDs, metrics |
+| Python examples | `references/python-examples.md` | Concrete sketches: decomposition by capability, API gateway, REST client with retry, Kafka events, saga orchestration, circuit breaker |
 
 ## Constraints
 
@@ -84,6 +70,15 @@ When designing microservices architecture, provide:
 4. Resilience patterns for each integration point
 5. Deployment and infrastructure requirements
 
-## Knowledge Reference
+## Common pitfalls
 
-Domain-driven design, bounded contexts, event storming, REST/gRPC, message queues (Kafka, RabbitMQ), service mesh (Istio, Linkerd), Kubernetes, circuit breakers, saga patterns, event sourcing, CQRS, distributed tracing (Jaeger, Zipkin), API gateways, eventual consistency, CAP theorem
+- Distributed monolith (tightly coupled services), chatty interfaces, shared databases
+- No circuit breakers (cascading failures), synchronous everything
+- Premature microservices: start with a modular monolith unless team size and scaling needs justify the split (see `architecture:system-design-architect`)
+- Hardcoded hosts: use platform DNS (e.g. a Kubernetes Service) or a registry (Consul/Eureka) with client- or server-side load balancing, plus liveness/readiness checks so unhealthy instances leave rotation
+- Ignoring network failures; no compensation logic for failed distributed transactions
+
+## Related skills
+
+- `architecture:system-design-architect` - style selection, scalability, review checklist
+- `architecture:event-store-design`, `architecture:event-stream-projection-patterns` - event sourcing internals

@@ -1,45 +1,70 @@
 ---
 name: frontend-design
-description: Create distinctive, production-grade frontend interfaces with high design quality. Use this skill when the user asks to build web components, pages, or applications. Generates creative, polished code that avoids generic AI aesthetics.
+description: Create distinctive, production-grade frontend interfaces and award-level web experiences that avoid generic AI aesthetics. Use when the user asks to build or review web components, pages, landing pages or applications with strong visual design, or mentions "premium website", "portfolio site", "Awwwards quality", "brand experience", "scroll animations", dramatic typography, purposeful motion or a design score/critique. For product UI hygiene see frontend-refactoring-ui; for usability audits see frontend-ux-heuristics.
 license: Complete terms in LICENSE.txt
 metadata:
+  author: Anthropic; wondelai
   scope: design
-  version: "1.0.0"
+  version: "2.0.0"
 ---
 
-This skill guides creation of distinctive, production-grade frontend interfaces that avoid generic "AI slop" aesthetics. Implement real working code with exceptional attention to aesthetic details and creative choices.
+# Frontend Design
 
-The user provides frontend requirements: a component, page, application, or interface to build. They may include context about the purpose, audience, or technical constraints.
+Build interfaces with a committed aesthetic point of view and working, performant code. Nothing default, nothing accidental. Follow the project's stack and tokens (Tailwind 4 / shadcn/ui: extend their tokens, do not fight them).
 
-## Design Thinking
+## Step 1: Decide the direction before coding
 
-Before coding, understand the context and commit to a BOLD aesthetic direction:
-- **Purpose**: What problem does this interface solve? Who uses it?
-- **Tone**: Pick an extreme: brutally minimal, maximalist chaos, retro-futuristic, organic/natural, luxury/refined, playful/toy-like, editorial/magazine, brutalist/raw, art deco/geometric, soft/pastel, industrial/utilitarian, etc. There are so many flavors to choose from. Use these for inspiration but design one that is true to the aesthetic direction.
-- **Constraints**: Technical requirements (framework, performance, accessibility).
-- **Differentiation**: What makes this UNFORGETTABLE? What's the one thing someone will remember?
+Answer in 4 lines, then commit:
 
-Choose a clear conceptual direction and execute it with precision. Bold maximalism and refined minimalism both work - the key is intentionality, not intensity.
+```
+PURPOSE: problem solved, who uses it
+TONE: pick an extreme (brutalist, editorial, luxury/refined, retro-futuristic, organic, playful, industrial, art-deco...) - intentional, not intense
+SIGNATURE MOMENT: the one thing people will screenshot (design it FIRST, header later)
+CONSTRAINTS: framework, performance budget, accessibility, brand tokens already in the repo
+```
 
-Then implement working code (HTML/CSS/JS, React, Vue, etc.) that is:
-- Production-grade and functional
-- Visually striking and memorable
-- Cohesive with a clear aesthetic point-of-view
-- Meticulously refined in every detail
+Typography picks the personality: choose the display typeface first and let it dictate palette mood, motion style and spacing rhythm. Vary across projects (light/dark, fonts, layouts); never converge on a favourite (Space Grotesk, Inter, Roboto, Arial, system-ui, purple-on-white gradients are the "AI default" tells).
 
-## Frontend Aesthetics Guidelines
+## Step 2: Apply the rules
 
-Focus on:
-- **Typography**: Choose fonts that are beautiful, unique, and interesting. Avoid generic fonts like Arial and Inter; opt instead for distinctive choices that elevate the frontend's aesthetics; unexpected, characterful font choices. Pair a distinctive display font with a refined body font.
-- **Color & Theme**: Commit to a cohesive aesthetic. Use CSS variables for consistency. Dominant colors with sharp accents outperform timid, evenly-distributed palettes.
-- **Motion**: Use animations for effects and micro-interactions. Prioritize CSS-only solutions for HTML. Use Motion library for React when available. Focus on high-impact moments: one well-orchestrated page load with staggered reveals (animation-delay) creates more delight than scattered micro-interactions. Use scroll-triggering and hover states that surprise.
-- **Spatial Composition**: Unexpected layouts. Asymmetry. Overlap. Diagonal flow. Grid-breaking elements. Generous negative space OR controlled density.
-- **Backgrounds & Visual Details**: Create atmosphere and depth rather than defaulting to solid colors. Add contextual effects and textures that match the overall aesthetic. Apply creative forms like gradient meshes, noise textures, geometric patterns, layered transparencies, dramatic shadows, decorative borders, custom cursors, and grain overlays.
+| Area | Rules that matter |
+|------|-------------------|
+| Typography | Display:body scale >= 10:1 for hero experiences; tracking -0.02 to -0.05em on large type; body 16-18px, line-height 1.5-1.7, measure 45-75ch; distinctive display + refined body pairing; control headline line breaks (`text-wrap: balance`); variable fonts for weight animation; subset + preload fonts |
+| Composition | Strong grid so breaks are deliberate: asymmetry, overlap, bleed, scale shifts, alternate dense and breathing sections; white space as tension; vary card sizes; never centre everything or space everything equally |
+| Motion | Every animation answers "why does it move?"; no `ease`/`linear`, use custom curves (expo-out `cubic-bezier(0.16,1,0.3,1)`, quart-out `(0.25,1,0.5,1)`, expo in-out `(0.87,0,0.13,1)`); page-load choreography: structure 0-200ms, hero words staggered 200-600ms (80ms stagger), subtitle 400-800ms, nav 600-900ms, rest 800-1200ms; one orchestrated reveal beats scattered micro-interactions; animate only `transform`/`opacity` |
+| Scroll | Smooth scroll (Lenis) only if it does not trap users; parallax only on decorative elements, never text; pinned sections for storytelling; horizontal galleries need an affordance; always a non-scroll fallback; never hijack scroll pace |
+| Colour | Colour should feel invented for the project: monochrome + one accent, bold signature pair, or contextual shifts per section; no pure #000/#fff (use warm variants); functional tokens (`text-primary`, `text-secondary` ~60%, `text-tertiary` ~40%, `surface`, `border` ~10%); accent on CTAs/links only; CSS variables for everything |
+| Atmosphere | Gradient meshes, grain/noise, layered transparency, dramatic shadows, decorative borders instead of flat solids |
+| Details | Branded `::selection`, designed `:focus-visible` (beautiful AND visible), hover state on every link/card, designed loading/empty/error/404 states, micro-typography (smart quotes, dashes, no orphans). Custom cursors and magnetic buttons are OPT-IN: ask the user first |
+| Performance | LCP < 2.5s, CLS ~ 0 (reserve space with `aspect-ratio`/min-height), AVIF/WebP + `srcset` + lazy-load below the fold, `will-change` sparingly, profile at 4x CPU throttle, 60fps or simplify |
 
-NEVER use generic AI-generated aesthetics like overused font families (Inter, Roboto, Arial, system fonts), cliched color schemes (particularly purple gradients on white backgrounds), predictable layouts and component patterns, and cookie-cutter design that lacks context-specific character.
+Guardrails (never traded for aesthetics): WCAG AA contrast; `prefers-reduced-motion` respected and content usable without animation; animations over ~1.2s must not block interaction; no emoji as UI chrome in professional interfaces; no unmodified default form controls or stock icon sets in "premium" work.
 
-Interpret creatively and make unexpected choices that feel genuinely designed for the context. No design should be the same. Vary between light and dark themes, different fonts, different aesthetics. NEVER converge on common choices (Space Grotesk, for example) across generations.
+Match implementation weight to the vision: maximalism needs elaborate motion code, minimalism needs restraint and precise spacing.
 
-Match implementation complexity to the aesthetic vision. Maximalist designs need elaborate code with extensive animations and effects. Minimalist or refined designs need restraint, precision, and careful attention to spacing, typography, and subtle details. Elegance comes from executing the vision well.
+## Step 3: Review / score (when asked to critique or rate)
 
-Remember: you are capable of extraordinary creative work. Don't hold back, show what can truly be created when thinking outside the box and committing fully to a distinctive vision.
+Rate 0-10 and always list concrete changes needed to reach the next level.
+
+`Total = Typography*0.25 + Composition*0.25 + Motion*0.20 + Color*0.15 + Details*0.15`
+
+| Score | Meaning |
+|-------|---------|
+| 0-2 | Default fonts, no hierarchy, template feel |
+| 3-4 | Decent but forgettable |
+| 5-6 | Clean fundamentals, no soul |
+| 7-8 | Strong type, intentional motion, clear point of view |
+| 9 | Signature moments, near-flawless craft |
+| 10 | Would win Awwwards SOTD |
+
+Quick diagnostic (any "no" is a finding): does the hero type make someone pause? Would anyone screenshot a section? Does hierarchy survive blur (type) and squint (colour)? Are all easings custom? Is composition asymmetric somewhere? Is load choreographed? Are selection/focus/loading/error states designed? Is CLS ~0 and LCP < 2.5s?
+
+## Reference guide
+
+| Topic | Reference | Load when |
+|-------|-----------|-----------|
+| Typography | `references/typography.md` | Font pairing, scale systems, advanced CSS type |
+| Motion & scroll | `references/animation-patterns.md` | Scroll animations, page transitions, micro-interactions with code |
+| Layout | `references/layout-systems.md` | Grid frameworks, breakpoints, responsive patterns |
+| Tech stack & performance | `references/technical-stack.md` | Libraries (GSAP, Lenis, Motion, WebGL), tooling, optimization |
+| Agency breakdowns | `references/case-studies.md` | Studying techniques of Locomotive, Studio Freight, AREA 17, Hello Monday |

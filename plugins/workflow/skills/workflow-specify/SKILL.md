@@ -134,8 +134,7 @@ Agent:
     risks with a mitigation each. Do not repeat endpoints, payloads, tables or scenarios: link
     to their ids in spec.md.
 
-    Load the `architecture:architecture-designer` and
-    `architecture:software-architecture-patterns` skills (`Skill`) to guide decisions, when they are available.
+    Load the `architecture:system-design-architect` skill (`Skill`) to guide decisions, when it is available.
 ```
 
 Estimate complexity once the architecture is known: above roughly 40 tasks of work, suggest splitting the scope before planning.

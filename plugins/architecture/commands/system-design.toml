@@ -2,13 +2,10 @@ prompt = """
 # System Architecture Design
 
 > **Related skills**: Consult as needed for the design:
-> - `architecture:system-design` — general system architecture
-> - `architecture-system-design` — architectural patterns and decisions
-> - `architecture-data-system-design` — data modeling and design
-> - `event-store-design` — event store, event sourcing and CQRS
-> - `microservices-architect` — microservices architecture
-> - `microservices-patterns` — tactical microservices patterns
-> - `software-architecture-patterns` — general software architecture patterns
+> - `architecture:system-design-architect` — system design, architectural styles/patterns, NFRs, scalability, review checklist
+> - `architecture:architecture-data-system-design` — data modeling and design
+> - `architecture:event-store-design` — event store, event sourcing and CQRS
+> - `architecture:microservices-architect` — microservices architecture
 
 Please design a comprehensive system architecture for the following requirements:
 

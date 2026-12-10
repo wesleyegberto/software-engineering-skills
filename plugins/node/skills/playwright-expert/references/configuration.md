@@ -60,6 +60,8 @@ export default defineConfig({
 
 ## Authentication Setup
 
+Preferred: log in once in a setup project (see Project Dependencies below) and reuse `storageState`; the `globalSetup` variant below is the simpler alternative. Add the saved auth file (`playwright/.auth/` or `auth.json`) to `.gitignore`: it contains live session cookies.
+
 ```typescript
 // global-setup.ts
 import { chromium, FullConfig } from '@playwright/test';

@@ -6,11 +6,11 @@ description: >
   modularisation, module-level principles (REP/CCP/CRP/ADP/SDP/SAP), composition
   over inheritance, and immutability.
 
-  ALWAYS activate this skill when: performing code reviews, designing classes or
-  modules, evaluating dependencies or abstractions, discussing SOLID principles,
-  analysing coupling or cohesion, reviewing inheritance hierarchies, making
-  architectural decisions about package structure, or any time the conversation
-  involves design quality, code maintainability, or software design principles.
+  Use when designing classes or modules, evaluating dependencies or abstractions,
+  discussing SOLID/GRASP, analysing coupling or cohesion, reviewing inheritance
+  hierarchies, deciding package structure, or checking error-handling design.
+  Named-principle checklist; for deep-vs-shallow modules and complexity budgets see
+  software-design-complexity, for line-level readability see clean-code.
 metadata:
   author: wesleyegberto
   version: "1.0.0"

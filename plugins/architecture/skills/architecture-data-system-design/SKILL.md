@@ -5,6 +5,7 @@ license: MIT
 metadata:
   author: wondelai
   version: "1.0.0"
+  scope: system-design
 ---
 
 # Designing Data-Intensive Applications Framework

@@ -1,6 +1,6 @@
 ---
 name: clean-code
-description: 'Write readable, maintainable code through disciplined naming, small functions, and clean error handling. Use when the user mentions "code review", "naming conventions", "function too long", "code smells", or "readable code". Covers SRP, comment discipline, formatting, and unit testing. For refactoring techniques, see refactoring-patterns. For architecture, see clean-architecture.'
+description: 'Line-level code quality: naming, small functions, comments, formatting, error handling and readable unit tests. Use when writing or reviewing a function or file for readability, or when the user mentions "naming conventions", "function too long", "too many parameters", "comments" or "readable code". For fixing existing smells step by step see refactoring-patterns; for class/module design principles see software-design-principles; for architecture see clean-architecture.'
 license: MIT
 metadata:
   author: wondelai

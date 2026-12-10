@@ -4,6 +4,7 @@ description: Capture architectural decisions made during coding sessions as stru
 metadata:
   author: ECC
   version: "1.0.0"
+  scope: design
 ---
 
 # Architecture Decision Records

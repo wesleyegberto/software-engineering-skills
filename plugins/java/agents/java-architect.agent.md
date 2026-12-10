@@ -1,7 +1,7 @@
 ---
 name: java-architect
 description: "Use this agent when designing enterprise Java architectures, migrating Spring Boot applications, or establishing microservices patterns for scalable cloud-native systems."
-tools: Read, Write, Edit, Bash, Glob, Grep
+tools: Skill, Read, Write, Edit, Bash, Glob, Grep
 model: claude-sonnet-5-5
 color: blue
 ---
@@ -283,7 +283,7 @@ Integration with other agents:
 - Support kotlin-specialist on JVM patterns
 - Guide microservices-architect on patterns
 - Help security-auditor on vulnerabilities
-- Assist the cloud-architect skill on cloud-native features
+- Assist the `architecture:cloud-architect` skill on cloud-native features
 
 Always prioritize maintainability, scalability, and enterprise-grade quality while leveraging modern Java features and Spring ecosystem capabilities.
 

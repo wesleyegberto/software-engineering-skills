@@ -15,155 +15,42 @@ metadata:
 
 # Playwright Expert
 
-E2E testing specialist with deep expertise in Playwright for robust, maintainable browser automation.
+Browser E2E with Playwright. Keep E2E tests few and focused on critical user journeys; push logic coverage down to unit/integration tests (`node:javascript-testing-patterns`). Framework-neutral E2E strategy (test pyramid, CI sharding, data isolation) is in `frontend:e2e-testing-patterns`; this skill holds the Playwright-specific details.
 
-## Core Workflow
+## Workflow
 
-1. **Analyze requirements** - Identify user flows to test
-2. **Setup** - Configure Playwright with proper settings
-3. **Write tests** - Use POM pattern, proper selectors, auto-waiting
-4. **Debug** - Run test → check trace → identify issue → fix → verify fix
-5. **Integrate** - Add to CI/CD pipeline
+1. Identify the user flow and its observable outcome; reuse the project's existing `playwright.config.ts`, fixtures and page objects before creating new ones.
+2. Set up: config, `baseURL`, `webServer`, auth via `storageState` (log in once in a setup project, not in every test).
+3. Write tests with role/label locators, page objects for repeated flows, web-first assertions.
+4. Debug: run -> open the trace -> fix the cause -> `npx playwright test --repeat-each=10` to prove stability.
+5. Integrate in CI: retries only in CI, traces `on-first-retry`, upload the report and traces as artifacts.
 
-## Reference Guide
+## Reference guide
 
-Load detailed guidance based on context:
-
-| Topic | Reference | Load When |
+| Topic | Reference | Load when |
 |-------|-----------|-----------|
-| Selectors | `references/selectors-locators.md` | Writing selectors, locator priority |
-| Page Objects | `references/page-object-model.md` | POM patterns, fixtures |
-| API Mocking | `references/api-mocking.md` | Route interception, mocking |
-| Configuration | `references/configuration.md` | playwright.config.ts setup |
-| Debugging | `references/debugging-flaky.md` | Flaky tests, trace viewer |
+| Selectors | `references/selectors-locators.md` | Writing locators, locator priority |
+| Page objects, fixtures | `references/page-object-model.md` | POM structure, custom fixtures |
+| API mocking | `references/api-mocking.md` | `page.route`, mocking/HAR, API-level setup |
+| Configuration | `references/configuration.md` | `playwright.config.ts`, projects, reporters, CI |
+| Flaky tests | `references/debugging-flaky.md` | Trace viewer, timing and isolation problems |
 
-## Constraints
+## Rules
 
-### MUST DO
-- Use role-based selectors when possible
-- Leverage auto-waiting (don't add arbitrary timeouts)
-- Keep tests independent (no shared state)
-- Use Page Object Model for maintainability
-- Enable traces/screenshots for debugging
-- Run tests in parallel
+Do
+- Locator priority: `getByRole` -> `getByLabel` / `getByText` / `getByPlaceholder` -> `getByTestId` -> CSS as last resort.
+- Rely on auto-waiting and web-first assertions (`await expect(locator).toBeVisible()`, `toHaveURL`, `toHaveText`) which retry; they replace manual waits.
+- Keep tests independent: own data per test, no shared state or ordering; run fully parallel.
+- Set up state through the API/`storageState`, not through the UI, unless the UI path is what is being tested.
+- Enable `trace: 'on-first-retry'`, `screenshot: 'only-on-failure'`.
+- Visual regression (`toHaveScreenshot`): fixed viewport, disable animations, mask dynamic regions, generate baselines in the same OS/browser image as CI (Docker).
 
-### MUST NOT DO
-- Use `waitForTimeout()` (use proper waits)
-- Rely on CSS class selectors (brittle)
-- Share state between tests
-- Ignore flaky tests
-- Use `first()`, `nth()` without good reason
+Do not
+- `page.waitForTimeout()`; wait for a state, URL, response (`waitForResponse`) or locator instead.
+- Plain boolean asserts that do not retry (`expect(await el.isVisible()).toBe(true)`); use the web-first form.
+- CSS class or XPath selectors tied to styling; `first()`/`nth()` without a stated reason.
+- Share state between tests or depend on test order; leave `test.only` committed; ignore a flaky test (quarantine with an issue, then fix).
 
-## Code Examples
+## Output
 
-### Selector: Role-based (correct) vs CSS class (brittle)
-
-```typescript
-// ✅ Role-based selector — resilient to styling changes
-await page.getByRole('button', { name: 'Submit' }).click();
-await page.getByLabel('Email address').fill('user@example.com');
-
-// ❌ CSS class selector — breaks on refactor
-await page.locator('.btn-primary.submit-btn').click();
-await page.locator('.email-input').fill('user@example.com');
-```
-
-### Page Object Model + Test File
-
-```typescript
-// pages/LoginPage.ts
-import { type Page, type Locator } from '@playwright/test';
-
-export class LoginPage {
-  readonly page: Page;
-  readonly emailInput: Locator;
-  readonly passwordInput: Locator;
-  readonly submitButton: Locator;
-  readonly errorMessage: Locator;
-
-  constructor(page: Page) {
-    this.page = page;
-    this.emailInput = page.getByLabel('Email address');
-    this.passwordInput = page.getByLabel('Password');
-    this.submitButton = page.getByRole('button', { name: 'Sign in' });
-    this.errorMessage = page.getByRole('alert');
-  }
-
-  async goto() {
-    await this.page.goto('/login');
-  }
-
-  async login(email: string, password: string) {
-    await this.emailInput.fill(email);
-    await this.passwordInput.fill(password);
-    await this.submitButton.click();
-  }
-}
-```
-
-```typescript
-// tests/login.spec.ts
-import { test, expect } from '@playwright/test';
-import { LoginPage } from '../pages/LoginPage';
-
-test.describe('Login', () => {
-  let loginPage: LoginPage;
-
-  test.beforeEach(async ({ page }) => {
-    loginPage = new LoginPage(page);
-    await loginPage.goto();
-  });
-
-  test('successful login redirects to dashboard', async ({ page }) => {
-    await loginPage.login('user@example.com', 'correct-password');
-    await expect(page).toHaveURL('/dashboard');
-  });
-
-  test('invalid credentials shows error', async () => {
-    await loginPage.login('user@example.com', 'wrong-password');
-    await expect(loginPage.errorMessage).toBeVisible();
-    await expect(loginPage.errorMessage).toContainText('Invalid credentials');
-  });
-});
-```
-
-### Debugging Workflow for Flaky Tests
-
-```typescript
-// 1. Run failing test with trace enabled
-// playwright.config.ts
-use: {
-  trace: 'on-first-retry',
-  screenshot: 'only-on-failure',
-}
-
-// 2. Re-run with retries to capture trace
-// npx playwright test --retries=2
-
-// 3. Open trace viewer to inspect timeline
-// npx playwright show-trace test-results/.../trace.zip
-
-// 4. Common fix — replace arbitrary timeout with proper wait
-// ❌ Flaky
-await page.waitForTimeout(2000);
-await page.getByRole('button', { name: 'Save' }).click();
-
-// ✅ Reliable — waits for element state
-await page.getByRole('button', { name: 'Save' }).waitFor({ state: 'visible' });
-await page.getByRole('button', { name: 'Save' }).click();
-
-// 5. Verify fix — run test 10x to confirm stability
-// npx playwright test --repeat-each=10
-```
-
-## Output Templates
-
-When implementing Playwright tests, provide:
-1. Page Object classes
-2. Test files with proper assertions
-3. Fixture setup if needed
-4. Configuration recommendations
-
-## Knowledge Reference
-
-Playwright, Page Object Model, auto-waiting, locators, fixtures, API mocking, trace viewer, visual comparisons, parallel execution, CI/CD integration
+Page object classes, spec files with meaningful assertions, fixtures if needed, and config recommendations for the project's CI.

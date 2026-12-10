@@ -10,7 +10,7 @@ metadata:
   role: specialist
   scope: implementation
   output-format: code
-  related-skills: devops-engineer
+  related-skills: bash-defensive-patterns, shellcheck-configuration
 ---
 
 # CLI Developer

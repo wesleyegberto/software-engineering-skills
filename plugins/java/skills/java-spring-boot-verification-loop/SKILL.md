@@ -4,6 +4,7 @@ description: "Verification loop for Spring Boot projects: build, static analysis
 metadata:
   scope: testing
   version: "1.0.0"
+  related-skills: java-spring-boot-expert, java-feature-development, java-tools
 ---
 
 # Spring Boot Verification Loop

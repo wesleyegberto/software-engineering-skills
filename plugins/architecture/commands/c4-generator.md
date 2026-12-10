@@ -360,7 +360,7 @@ C4-Documentation/
 ## Example Usage
 
 ```bash
-/c4-architecture:c4-architecture
+/c4-generator
 ```
 
 This will:

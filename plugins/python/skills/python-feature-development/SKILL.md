@@ -322,8 +322,8 @@ Agent:
     - Known constraints or trade-offs
 
     Load the following skills to guide your design decisions (`Skill`):
-    - "software-architecture" — for architectural styles, patterns, and ADR guidance
-    - "architecture-system-design" — for distributed systems and scalability decisions
+    - "architecture:system-design-architect" — for architectural styles, patterns, distributed systems and scalability decisions
+    - "architecture:architecture-decision-records" — for ADR guidance
     - "python:python-design-patterns" — for idiomatic Python structuring of the design
 
     Write your architecture as a single structured markdown document.

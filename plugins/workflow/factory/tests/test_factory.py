@@ -1359,7 +1359,7 @@ def test_done_with_a_failed_gate_becomes_blocked(project):
 def test_stacks_command_prints_the_mapping(capsys):
     assert main(["stacks"]) == 0
     out = capsys.readouterr().out
-    for expected in ("## Java / Spring Boot (java)", "developer  java:java-spring-boot",
+    for expected in ("## Java / Spring Boot (java)", "developer  java:java-developer",
                      "designer   frontend:ui-ux-designer", "java:java-spring-boot-verification-loop",
                      "## Next.js (nextjs)", "Test rules: frontend"):
         assert expected in out, expected

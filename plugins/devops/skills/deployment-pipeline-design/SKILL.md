@@ -1,359 +1,54 @@
 ---
 name: deployment-pipeline-design
-description: Design multi-stage CI/CD pipelines with approval gates, security checks, and deployment orchestration. Use when architecting deployment workflows, setting up continuous delivery, or implementing GitOps practices.
+description: Design multi-stage CI/CD and continuous delivery pipelines - stage layout, approval gates, rolling/blue-green/canary/feature-flag strategy choice, automated rollback, post-deploy verification and DORA metrics. Use when architecting deployment workflows, adding gates or progressive delivery to a pipeline, choosing a deployment strategy, planning rollback, or setting up GitOps promotion across environments.
 metadata:
   scope: infrastructure
-  version: "1.0.0"
+  version: "2.0.0"
+  related-skills: terraform-engineer
 ---
 
 # Deployment Pipeline Design
 
-Architecture patterns for multi-stage CI/CD pipelines with approval gates and deployment strategies.
+Platform syntax lives in `github-actions-templates` and `gitlab-ci-patterns`; secrets in `secrets-management`; release-time resilience in `release-it`.
 
-## Purpose
+## Stage flow
 
-Design robust, secure deployment pipelines that balance speed with safety through proper stage organization and approval workflows.
+Source -> Build (once, immutable artifact) -> Test (unit, integration, security scan) -> Staging deploy -> E2E/smoke -> Approval gate -> Production deploy (strategy) -> Verification -> Automated rollback on failure.
 
-## When to Use
+Principles: build once and promote the same artifact (digest, not rebuilt); fail fast (cheap tests first, independent jobs in parallel); environment parity; every deploy reversible; deploy small and often.
 
-- Design CI/CD architecture
-- Implement deployment gates
-- Configure multi-environment pipelines
-- Establish deployment best practices
-- Implement progressive delivery
+## Choose the deployment strategy
 
-## Pipeline Stages
+| Strategy | Use when | Cost / risk |
+|----------|----------|-------------|
+| Rolling | stateless service, backward-compatible change, default | brief mixed-version window; slow rollback |
+| Blue-green | need instant rollback or DB-compatible cutover, can afford 2x capacity | schema changes must work for both versions |
+| Canary | high traffic, measurable SLI, want blast-radius control | needs metrics-driven analysis and traffic splitting (mesh/ingress, Argo Rollouts, Flagger) |
+| Feature flag | decouple deploy from release, per-cohort rollout | flag debt; test both paths; remove flags after rollout |
 
-### Standard Pipeline Flow
+Database changes: expand/contract (additive migration first, code, then cleanup) so any version can roll back.
 
-```
-┌─────────┐   ┌──────┐   ┌─────────┐   ┌────────┐   ┌──────────┐
-│  Build  │ → │ Test │ → │ Staging │ → │ Approve│ → │Production│
-└─────────┘   └──────┘   └─────────┘   └────────┘   └──────────┘
-```
+## Choose the approval gate
 
-### Detailed Stage Breakdown
+| Gate | Use when |
+|------|----------|
+| None (auto) | non-production, or production with strong automated verification and rollback |
+| Manual approval | production for regulated/high-risk services (use platform environments with required reviewers) |
+| Time window | avoid peak and Friday-afternoon deploys; allow emergency override with audit |
+| Multi-approver | compliance (four-eyes), security-sensitive changes |
 
-1. **Source** - Code checkout
-2. **Build** - Compile, package, containerize
-3. **Test** - Unit, integration, security scans
-4. **Staging Deploy** - Deploy to staging environment
-5. **Integration Tests** - E2E, smoke tests
-6. **Approval Gate** - Manual approval required
-7. **Production Deploy** - Canary, blue-green, rolling
-8. **Verification** - Health checks, monitoring
-9. **Rollback** - Automated rollback on failure
+Gates should be rare and meaningful; a gate nobody reads is theatre. Prefer automated gates (tests, SLO burn, scan results) before human gates.
 
-## Approval Gate Patterns
+## Verification and rollback rules
 
-### Pattern 1: Manual Approval
+- Define rollback triggers before deploying: failed health/readiness, error rate or latency above a threshold for N minutes, SLO burn rate, failed smoke test.
+- Automate rollback to the previous artifact; keep the previous version deployable (retain images, charts).
+- Verify after deploy with SLIs (error rate, p95 latency, saturation) and wait for metric stabilisation before declaring success (observe at least one scrape/evaluation window; 15 minutes for production).
+- Track DORA: deployment frequency, lead time, change failure rate, MTTR; plus pipeline success rate and duration.
 
-```yaml
-# GitHub Actions
-production-deploy:
-  needs: staging-deploy
-  environment:
-    name: production
-    url: https://app.example.com
-  runs-on: ubuntu-latest
-  steps:
-    - name: Deploy to production
-      run: |
-        # Deployment commands
-```
+## Which reference to load
 
-### Pattern 2: Time-Based Approval
-
-```yaml
-# GitLab CI
-deploy:production:
-  stage: deploy
-  script:
-    - deploy.sh production
-  environment:
-    name: production
-  when: delayed
-  start_in: 30 minutes
-  only:
-    - main
-```
-
-### Pattern 3: Multi-Approver
-
-```yaml
-# Azure Pipelines
-stages:
-  - stage: Production
-    dependsOn: Staging
-    jobs:
-      - deployment: Deploy
-        environment:
-          name: production
-          resourceType: Kubernetes
-        strategy:
-          runOnce:
-            preDeploy:
-              steps:
-                - task: ManualValidation@0
-                  inputs:
-                    notifyUsers: "team-leads@example.com"
-                    instructions: "Review staging metrics before approving"
-```
-
-## Deployment Strategies
-
-### 1. Rolling Deployment
-
-```yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: my-app
-spec:
-  replicas: 10
-  strategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxSurge: 2
-      maxUnavailable: 1
-```
-
-**Characteristics:**
-
-- Gradual rollout
-- Zero downtime
-- Easy rollback
-- Best for most applications
-
-### 2. Blue-Green Deployment
-
-```yaml
-# Blue (current)
-kubectl apply -f blue-deployment.yaml
-kubectl label service my-app version=blue
-
-# Green (new)
-kubectl apply -f green-deployment.yaml
-# Test green environment
-kubectl label service my-app version=green
-
-# Rollback if needed
-kubectl label service my-app version=blue
-```
-
-**Characteristics:**
-
-- Instant switchover
-- Easy rollback
-- Doubles infrastructure cost temporarily
-- Good for high-risk deployments
-
-### 3. Canary Deployment
-
-```yaml
-apiVersion: argoproj.io/v1alpha1
-kind: Rollout
-metadata:
-  name: my-app
-spec:
-  replicas: 10
-  strategy:
-    canary:
-      steps:
-        - setWeight: 10
-        - pause: { duration: 5m }
-        - setWeight: 25
-        - pause: { duration: 5m }
-        - setWeight: 50
-        - pause: { duration: 5m }
-        - setWeight: 100
-```
-
-**Characteristics:**
-
-- Gradual traffic shift
-- Risk mitigation
-- Real user testing
-- Requires service mesh or similar
-
-### 4. Feature Flags
-
-```python
-from flagsmith import Flagsmith
-
-flagsmith = Flagsmith(environment_key="API_KEY")
-
-if flagsmith.has_feature("new_checkout_flow"):
-    # New code path
-    process_checkout_v2()
-else:
-    # Existing code path
-    process_checkout_v1()
-```
-
-**Characteristics:**
-
-- Deploy without releasing
-- A/B testing
-- Instant rollback
-- Granular control
-
-## Pipeline Orchestration
-
-### Multi-Stage Pipeline Example
-
-```yaml
-name: Production Pipeline
-
-on:
-  push:
-    branches: [main]
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build application
-        run: make build
-      - name: Build Docker image
-        run: docker build -t myapp:${{ github.sha }} .
-      - name: Push to registry
-        run: docker push myapp:${{ github.sha }}
-
-  test:
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Unit tests
-        run: make test
-      - name: Security scan
-        run: trivy image myapp:${{ github.sha }}
-
-  deploy-staging:
-    needs: test
-    runs-on: ubuntu-latest
-    environment:
-      name: staging
-    steps:
-      - name: Deploy to staging
-        run: kubectl apply -f k8s/staging/
-
-  integration-test:
-    needs: deploy-staging
-    runs-on: ubuntu-latest
-    steps:
-      - name: Run E2E tests
-        run: npm run test:e2e
-
-  deploy-production:
-    needs: integration-test
-    runs-on: ubuntu-latest
-    environment:
-      name: production
-    steps:
-      - name: Canary deployment
-        run: |
-          kubectl apply -f k8s/production/
-          kubectl argo rollouts promote my-app
-
-  verify:
-    needs: deploy-production
-    runs-on: ubuntu-latest
-    steps:
-      - name: Health check
-        run: curl -f https://app.example.com/health
-      - name: Notify team
-        run: |
-          curl -X POST ${{ secrets.SLACK_WEBHOOK }} \
-            -d '{"text":"Production deployment successful!"}'
-```
-
-## Pipeline Best Practices
-
-1. **Fail fast** - Run quick tests first
-2. **Parallel execution** - Run independent jobs concurrently
-3. **Caching** - Cache dependencies between runs
-4. **Artifact management** - Store build artifacts
-5. **Environment parity** - Keep environments consistent
-6. **Secrets management** - Use secret stores (Vault, etc.)
-7. **Deployment windows** - Schedule deployments appropriately
-8. **Monitoring integration** - Track deployment metrics
-9. **Rollback automation** - Auto-rollback on failures
-10. **Documentation** - Document pipeline stages
-
-## Rollback Strategies
-
-### Automated Rollback
-
-```yaml
-deploy-and-verify:
-  steps:
-    - name: Deploy new version
-      run: kubectl apply -f k8s/
-
-    - name: Wait for rollout
-      run: kubectl rollout status deployment/my-app
-
-    - name: Health check
-      id: health
-      run: |
-        for i in {1..10}; do
-          if curl -sf https://app.example.com/health; then
-            exit 0
-          fi
-          sleep 10
-        done
-        exit 1
-
-    - name: Rollback on failure
-      if: failure()
-      run: kubectl rollout undo deployment/my-app
-```
-
-### Manual Rollback
-
-```bash
-# List revision history
-kubectl rollout history deployment/my-app
-
-# Rollback to previous version
-kubectl rollout undo deployment/my-app
-
-# Rollback to specific revision
-kubectl rollout undo deployment/my-app --to-revision=3
-```
-
-## Monitoring and Metrics
-
-### Key Pipeline Metrics
-
-- **Deployment Frequency** - How often deployments occur
-- **Lead Time** - Time from commit to production
-- **Change Failure Rate** - Percentage of failed deployments
-- **Mean Time to Recovery (MTTR)** - Time to recover from failure
-- **Pipeline Success Rate** - Percentage of successful runs
-- **Average Pipeline Duration** - Time to complete pipeline
-
-### Integration with Monitoring
-
-```yaml
-- name: Post-deployment verification
-  run: |
-    # Wait for metrics stabilization
-    sleep 60
-
-    # Check error rate
-    ERROR_RATE=$(curl -s "$PROMETHEUS_URL/api/v1/query?query=rate(http_errors_total[5m])" | jq '.data.result[0].value[1]')
-
-    if (( $(echo "$ERROR_RATE > 0.01" | bc -l) )); then
-      echo "Error rate too high: $ERROR_RATE"
-      exit 1
-    fi
-```
-
-## Related Skills
-
-- `github-actions-templates` - For GitHub Actions implementation
-- `gitlab-ci-patterns` - For GitLab CI implementation
-- `secrets-management` - For secrets handling
+| Need | Reference |
+|------|-----------|
+| Manual / time-based / multi-approver gate YAML; rolling, blue-green, canary, feature-flag implementations | `references/approval-gates-and-strategies.md` |
+| Full multi-stage pipeline example, automated and manual rollback, post-deploy Prometheus check | `references/orchestration-and-rollback.md` |

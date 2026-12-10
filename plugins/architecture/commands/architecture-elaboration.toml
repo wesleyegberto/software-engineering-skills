@@ -40,13 +40,10 @@ Visual diagrams will not be suggested as a next step, but may be considered in f
 ## References
 
 **Related skills**: Consult as needed during elaboration:
-- `architecture:system-design` — general system architecture
-- `architecture-system-design` — architectural patterns and decisions
-- `architecture-data-system-design` — data modeling and design
-- `event-store-design` — event store, event sourcing and CQRS
-- `microservices-architect` — microservices architecture
-- `microservices-patterns` — tactical microservices patterns
-- `software-architecture-patterns` — general software architecture patterns
-- `architecture:create-decision-record` — Architecture Decision Records (ADR)
-- `architecture:elaboration` — architecture elaboration process
+- `architecture:system-design-architect` — system design, architectural styles/patterns, NFRs, scalability, review checklist
+- `architecture:architecture-data-system-design` — data modeling and design
+- `architecture:event-store-design` — event store, event sourcing and CQRS
+- `architecture:microservices-architect` — microservices architecture
+- `architecture:architecture-decision-records` — Architecture Decision Records (ADR)
+- `architecture:architecture-elaboration` — architecture elaboration process
 '''

@@ -4,7 +4,7 @@ Target: **Next.js 16.2 + React 19.2 + Turbopack**, Node 20.9+. Old patterns (13/
 
 ## Request APIs are async
 
-`params`, `searchParams`, `cookies()`, `headers()` e `draftMode()` return a `Promise`. Synchronous access was removed.
+`params`, `searchParams`, `cookies()`, `headers()` and `draftMode()` return a `Promise`. Synchronous access was removed.
 
 ```tsx
 // Before (14): export default function Page({ params }: { params: { id: string } })
@@ -71,7 +71,7 @@ refresh()                        // Server Actions only: refreshes uncached data
 - `next/legacy/image` e `images.domains` deprecated → `next/image` with `images.remotePatterns`.
 - `next/form` (`<Form>`) for GET forms with prefetch and client-side navigation.
 - React 19.2: `useActionState` (replaces `useFormState`), `useOptimistic`, `use`, `<Activity>`, `useEffectEvent`; `ref` as a prop (no `forwardRef`).
-- `generateStaticParams` e `generateMetadata` also receive `params` as a `Promise`.
+- `generateStaticParams` and `generateMetadata` also receive `params` as a `Promise`.
 
 ## 14/15 → 16 migration checklist
 

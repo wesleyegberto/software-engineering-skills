@@ -13,7 +13,7 @@ metadata:
   author: "Wesley Egberto"
   scope: tooling
   version: "1.1.0"
-  related-skills: java-jackknife, java-coding-standards, java-spring-boot-verification-loop
+  related-skills: java-jackknife, java-coding-standards, java-spring-boot-verification-loop, java-feature-development
 ---
 
 # Java Tools

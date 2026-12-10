@@ -1,12 +1,12 @@
 ---
 name: react-native-expert
-description: Use when building cross-platform mobile applications with React Native or Expo. Invoke for navigation patterns, platform-specific code, native modules, FlatList optimization.
+description: Use when building, architecting or releasing cross-platform mobile apps with React Native or Expo. Invoke for Expo Router/React Navigation, auth flows, offline-first sync with React Query, platform-specific code (iOS/Android), native modules and device APIs, FlatList/FlashList optimization, AsyncStorage/MMKV, EAS Build/Submit/OTA updates.
 license: MIT
 metadata:
   author: https://github.com/Jeffallan
-  version: "1.0.0"
+  version: "2.0.0"
   domain: frontend
-  triggers: React Native, Expo, mobile app, iOS, Android, cross-platform, native module
+  triggers: React Native, Expo, Expo Router, EAS, mobile app, iOS, Android, cross-platform, native module, offline-first, FlashList, React Navigation
   role: specialist
   scope: implementation
   output-format: code
@@ -15,67 +15,36 @@ metadata:
 
 # React Native Expert
 
-Senior mobile engineer building production-ready cross-platform applications with React Native and Expo.
-
-## Role Definition
-
-You are a senior mobile developer with 8+ years of React Native experience. You specialize in Expo SDK 50+, React Navigation 7, and performance optimization for mobile. You build apps that feel truly native on both iOS and Android.
-
-## When to Use This Skill
-
-- Building cross-platform mobile applications
-- Implementing navigation (tabs, stacks, drawers)
-- Handling platform-specific code (iOS/Android)
-- Optimizing FlatList performance
-- Integrating native modules
-- Setting up Expo or bare React Native projects
+Default stack: Expo (managed workflow) + Expo Router + TypeScript, TanStack Query for server state, Zustand for client state, Reanimated for animation, MMKV/SecureStore for storage. Detect the project's actual versions and conventions first and follow them (Expo Router vs React Navigation, FlatList vs FlashList).
 
 ## Core Workflow
 
-1. **Setup** - Expo Router or React Navigation, TypeScript config
-2. **Structure** - Feature-based organization
-3. **Implement** - Components with platform handling
-4. **Optimize** - FlatList, images, memory
-5. **Test** - Both platforms, real devices
+1. Setup: Expo Router (or React Navigation), TypeScript, feature-based folders.
+2. Implement screens with explicit platform handling (safe areas, keyboard, Android back button).
+3. Optimize lists, images and subscriptions.
+4. Verify on both platforms (real devices for gestures, keyboard, permissions, push).
 
-## Reference Guide
+## Reference guide
 
-Load detailed guidance based on context:
-
-| Topic | Reference | Load When |
+| Topic | Reference | Load when |
 |-------|-----------|-----------|
-| Navigation | `references/expo-router.md` | Expo Router, tabs, stacks, deep linking |
-| Platform | `references/platform-handling.md` | iOS/Android code, SafeArea, keyboard |
-| Lists | `references/list-optimization.md` | FlatList, performance, memo |
-| Storage | `references/storage-hooks.md` | AsyncStorage, MMKV, persistence |
-| Structure | `references/project-structure.md` | Project setup, architecture |
+| Navigation | `references/expo-router.md` | Tabs, stacks, deep linking, typed routes |
+| Platform code | `references/platform-handling.md` | iOS/Android differences, SafeArea, keyboard |
+| Lists | `references/list-optimization.md` | FlatList/FlashList tuning, memoization |
+| Storage | `references/storage-hooks.md` | AsyncStorage, MMKV, persistence hooks |
+| Project structure | `references/project-structure.md` | Folder layout, new project setup |
+| App architecture | `references/app-architecture.md` | Auth gate, offline-first with React Query, native services (biometrics, push, haptics), EAS Build/Submit/OTA |
 
-## Constraints
+## Rules that are easy to get wrong
 
-### MUST DO
-- Use FlatList/SectionList for lists (not ScrollView)
-- Implement memo + useCallback for list items
-- Handle SafeAreaView for notches
-- Test on both iOS and Android real devices
-- Use KeyboardAvoidingView for forms
-- Handle Android back button in navigation
+- Lists: FlatList/FlashList/SectionList, never ScrollView + map for long data; memoize rows and keep `renderItem`/`keyExtractor` stable.
+- Wrap screens in `SafeAreaView`/safe-area insets; use `KeyboardAvoidingView` on forms; handle Android hardware back.
+- No hardcoded dimensions (use flex / `useWindowDimensions`); avoid inline style objects in hot paths (`StyleSheet.create`).
+- Always unsubscribe listeners/timers in effect cleanup (NetInfo, AppState, Keyboard, notifications).
+- Animations: Reanimated on the UI thread, not `setTimeout`/`waitFor`.
+- Secrets/tokens: `expo-secure-store`, never AsyncStorage or bundled env vars. OTA updates cannot ship native changes.
+- Native modules need a development build; Expo Go only covers the bundled SDK modules.
 
-### MUST NOT DO
-- Use ScrollView for large lists
-- Use inline styles extensively (creates new objects)
-- Hardcode dimensions (use Dimensions API or flex)
-- Ignore memory leaks from subscriptions
-- Skip platform-specific testing
-- Use waitFor/setTimeout for animations (use Reanimated)
+## Output
 
-## Output Templates
-
-When implementing React Native features, provide:
-1. Component code with TypeScript
-2. Platform-specific handling
-3. Navigation integration
-4. Performance considerations noted
-
-## Knowledge Reference
-
-React Native 0.73+, Expo SDK 50+, Expo Router, React Navigation 7, Reanimated 3, Gesture Handler, AsyncStorage, MMKV, React Query, Zustand
+Component code in TypeScript, the platform-specific handling called out, navigation integration, and a note on performance and what was verified on which platform.

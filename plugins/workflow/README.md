@@ -169,22 +169,22 @@ PRD maturity checklist: problem, target users, goals and success metrics, soluti
 |------|--------|
 | 0 — Load plan | Loads `plan.md`; resumes progress; single-story plans run inline without unit subagents (they still go through Step 5) |
 | 0.5 — Flags | Optional `--worktree` (`references/worktree.md`) and `--monitor` (`references/monitor.md`) |
-| 1 — Stack | Detects the stack and picks the `*-feature-development` agent (single table: agent, temp dir, artifacts folder, test command) |
+| 1 — Stack | Detects the stack and picks the stack developer agent (single table: agent, temp dir, artifacts folder, test command) |
 | 2 — Tracker | `implementation-status.md`, with Tests and Review columns per unit |
 | 3 — Enablers | Sequential, in dependency order; a failing or Partial enabler stops the run |
 | 4 — Stories | Parallel by dependency tier; a story is Done only if its tests pass, its gates did not fail and no Critical/High finding is open |
 | 5 — Feature QA | Full test suite per stack, feature-level gates (build/type-check, lint, audit), feature review (`review.md`) with an acceptance matrix per scenario id; at most 2 auto-fix rounds in total |
 | 6–7 — Artifacts, report | Consolidates artifacts under `artifacts/<stack>/<slug>/`; cleanup and final report |
 
-The agent prompt template lives in `references/agent-prompt.md`; testing rules, gates and the feature reviewer prompt in `references/quality.md`. Agents get file paths and a "Pre-supplied context (workflow mode)" block: the `*-feature-development` skills skip their own interview, analysis and architecture phases and start at implementation. Each unit agent still runs its own quality phase (focused tests, verification, review, at most 2 fix rounds), but unattended: no questions to the user, no commit and no PR. The orchestrator reads the unit's `Quality result` and owns approval and delivery.
+The agent prompt template lives in `references/agent-prompt.md`; testing rules, gates and the feature reviewer prompt in `references/quality.md`. Agents get file paths and a "Pre-supplied context (workflow mode)" block: the stack agents start the `*-feature-development` skills, which skip their own interview, analysis and architecture phases and start at implementation. Each unit agent still runs its own quality phase (focused tests, verification, review, at most 2 fix rounds), but unattended: no questions to the user, no commit and no PR. The orchestrator reads the unit's `Quality result` and owns approval and delivery.
 
-| Detected stack | Skill used |
+| Detected stack | Agent (runs the stack's feature-development skill) |
 |----------------|------------|
-| Java / Spring Boot | `java:java-feature-development` |
-| NestJS, Node.js | `node:node-feature-development` |
-| Next.js | `frontend:nextjs-feature-development` |
-| React (SPA) | `frontend:react-feature-development` |
-| Python | `python:python-feature-development` |
+| Java / Spring Boot | `java:java-developer` |
+| NestJS, Node.js | `node:node-developer` |
+| Next.js | `frontend:frontend-developer` |
+| React (SPA) | `frontend:frontend-developer` |
+| Python | `python:python-developer` |
 | Fullstack | Backend + Frontend; `[Backend]` and `[Frontend]` stories run in parallel |
 
 > **Parallelism note:** agents sharing the same temp directory (e.g. two Java agents writing to `.java-dev/`) run **sequentially**. Agents on different layers (e.g. Java + React) can run in parallel.

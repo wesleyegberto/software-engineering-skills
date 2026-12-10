@@ -4,6 +4,7 @@ description: Guides the technical planning of a feature from a PRD or spec, cove
 metadata:
   author: Wesley Egberto
   version: "2.0.0"
+  scope: design
 ---
 
 # Planning Phase

@@ -4,6 +4,7 @@ description: Coordinates parallel feature development across multiple agents wit
 metadata:
   author: Wesley Egberto
   version: "1.1.0"
+  scope: workflow
 ---
 
 # Parallel Feature Development
