@@ -28,7 +28,7 @@ How it resumes:
 | Started with | Resumes |
 |--------------|---------|
 | `wfactory run --wait-on-limit` (also `answer --then-run --wait-on-limit`) | On its own, with any agent CLI. The process waits until the reset time the CLI reported, plus a minute (in 15-minute steps when it reported none), and goes on from the paused unit. It waits at most `--max-wait` hours in total (default 6, enough for the 5-hour limit; a weekly limit usually exceeds it and the run stops with `rate_limit`). The heartbeat keeps running, so the dashboard shows the run as alive. The dashboard's *Resume run* and *Send answers* use it |
-| `/workflow-factory-run` in Claude Code | On its own: the skill starts `wfactory run --wait-on-limit` |
+| `/workflow-factory` in Claude Code | On its own: the skill starts `wfactory run --wait-on-limit` |
 | `wfactory run` in a terminal, without the option | When you run `wfactory run` again after the reset time. Nothing is lost in between |
 
 The machine must stay awake while waiting: a machine that sleeps resumes when it wakes up.
@@ -91,8 +91,13 @@ With `--in-place` or `--no-worktree` the factory creates no worktrees or factory
 | `wfactory next <folder>` | List the units that are ready, need attention or are waiting |
 | `wfactory run-unit <folder> <id>` | Run a single unit |
 | `wfactory clean <folder>` | Show which worktrees and local branches of the feature can be removed; `--yes` removes them |
-| `wfactory stacks [stack]` | Show stack profile: persona, delivery, team, test rules, gates and review focus |
+| `wfactory stacks [stack]` | Show stack profile: persona, delivery, team, test rules, gates and review focus (every stack: `java`, `node`, `nextjs`, `react`, `angular`, `python`, `ruby`, `php`, `go`, `rust`, `dotnet`) |
+| `wfactory resolve show [stack]` | Show the effective mapping of plugins, skills and MCP servers per stack, kind of task and, in a monorepo, project; and the MCP servers available |
+| `wfactory resolve init [--with-suggestions\|--classify]` | Write `<wfactory_dir>/resolution.toml` (defaults; in a monorepo also one group per project) |
+| `wfactory resolve suggest [--classify] [--apply]` | List skills and MCP servers of yours that fit a stack, as a table; `--classify` has a cheap model map them (names and descriptions only); `--apply` writes them to the file |
 | `wfactory dashboard` | Serve a local kanban board of every registered feature, with answers, approvals, runs and the feature documents (see [Visual Monitoring: Web Dashboard](../README.md#visual-monitoring-web-dashboard) and [Dashboard options](#dashboard-options)) |
+
+`resolve` also takes `--repo <path>` (project root) and `--wfactory-dir <dir>` (the same folder given to `init`); `--classify` takes `--model`. See [the README](../README.md#7-skills-plugins-and-mcp-servers-by-stack-and-task-wfactory-resolve).
 
 `<id>` is a unit (`E<n>` for enablers, `S<n>` for stories) or a stage (`readiness`, `spec`, `plan`). Before workflow 2.0 the spec stage was called `prd`; the old name still works.
 

@@ -1,6 +1,6 @@
 # Agent prompt template
 
-Used by `workflow-implement` Steps 3 and 4. Replace `<date>-<feature-name>`, `<Feature Name>`, `<stack>`, `<slug>` and, in worktree mode, `<WORKTREE_ROOT>` with real values before spawning. Pass paths, never paste documents, except the unit block, its scenarios and the "Acceptance scenarios" rule of `quality.md` (below).
+Used by `workflow-implement` Steps 3 and 4. Replace `<date>-<feature-name>`, `<Feature Name>`, `<stack>`, `<slug>` and, in worktree mode, `<WORKTREE_ROOT>` with real values before spawning (`<stack>` is the stack of the unit's main project). Pass paths, never paste documents, except the unit block, its scenarios and the "Acceptance scenarios" rule of `quality.md` (below).
 
 ## Table of contents
 
@@ -58,6 +58,8 @@ write files under it. The paths below are relative to it.
 - Architecture: .specs/features/<date>-<feature-name>/architecture.md (size L/XL only; otherwise the decisions
   are in spec.md, section "Architectural Decisions")
 
+<generic-skill line, only for a stack with no `*-feature-development` skill (Angular, Ruby, PHP, Go, Rust, .NET, anything but Java, Node, Python, React and Next.js): "## How\nLoad the skill `programming-skills:feature-development` and follow it, starting at its implementation phase (Phase 3). For the technology's own idioms also load the knowledge skills that exist for it (Angular: `frontend:angular-expert`)." Omit it for the stacks that have their own skill.>
+
 ## Pre-supplied context (workflow mode)
 This run was started by /workflow-implement. Requirements, codebase analysis and architecture are
 already approved. Do not re-interview the user and do not redo your discovery, codebase-analysis or
@@ -81,7 +83,11 @@ tests, run them yourself and run the verification step: the handoff must carry r
   once, on the whole feature, after every unit. Never state that something builds or passes unless a
   command ran.<verification line, Java only: " Run the `java:java-spring-boot-verification-loop` skill for
   the verification step (build, static analysis, tests with coverage, security and secrets scan); the diff
-  review is covered by the feature review." Omit for every other stack.>
+  review is covered by the feature review." Omit for every other stack.><monorepo line, only when the
+  unit block has `**Project:**`: " Your unit works in <the projects, main first>. Verify each one on its
+  own, from the repository root: `bash <workflow-implement base dir>/scripts/verify.sh --project <folder>`
+  once per project (add `--out <slug dir>/quality-<project>.md` if you want the table kept), and report
+  one Quality result block per project. Never merge two projects' results."> Omit it in a single project.
 - You run unattended: do not ask the user questions, do not commit, push or open a PR. The orchestrator
   owns approval and delivery.
 - <Rules line of the unit type>
@@ -90,7 +96,7 @@ tests, run them yourself and run the verification step: the handoff must carry r
   "Scenario tests" lines list every test written for an acceptance criterion, one line each):
 
   ```
-  ## Quality result
+  ## Quality result            (monorepo: one block per project, headed `## Quality result — <folder>`)
   Build/type-check: PASS | FAIL | not configured
   Lint: PASS | FAIL | not configured
   Tests: <passed>/<total>   Coverage (new code): <%|n/a>

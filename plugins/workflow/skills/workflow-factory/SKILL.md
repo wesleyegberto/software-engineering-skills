@@ -1,13 +1,13 @@
 ---
-name: workflow-factory-run
-description: Runs a feature through the workflow factory, a deterministic orchestrator that takes it from a PRD, a spec or an approved plan to a pull request with headless agents - it writes the spec (with architecture for large features) and the plan when they are missing, implements each enabler and story in its own git worktree (or, on request, one by one on the local branch), runs the test suite itself, has each unit reviewed by an independent agent, merges the unit branches and opens the pull request, stopping at approval gates. Alternative to /workflow-implement for unattended, verified execution. Use when the user says "run the factory", "factory run", "implement with the factory", "run the plan unattended", "take this PRD to a PR", "take this spec to a PR" or wants to resume a factory run. Claude Code only; needs uv and a git repository.
+name: workflow-factory
+description: Runs and configures the workflow factory (`wfactory`), an orchestrator that takes a feature from a PRD, a spec or an approved plan to a pull request with headless agents - writes the missing spec and plan, implements each enabler and story in its own git worktree, runs the tests and each project's validation group, has every unit reviewed independently, merges and opens the pull request at approval gates; also resumes, inspects and cleans a run. It also configures what the agents load (plugins, skills, MCP servers per stack, task type and monorepo project; the user's own skills mapped by words or by a model with `--classify`; `.wfactory/resolution.toml`). Use when the user says "run the factory", "implement with the factory", "take this PRD or plan to a PR", "resume the factory run", "factory status", "which skills does the factory load", "map my skills to stacks", "wfactory resolve", "validation group per project", "turn off skill resolution". Claude Code only; needs uv and git.
 metadata:
   scope: workflow
   author: Wesley Egberto
-  version: "3.0.0"
+  version: "4.0.0"
 ---
 
-# Workflow: Factory Run
+# Workflow: Factory
 
 You drive the `wfactory` command line tool and talk to the user. The tool does the work: it writes the missing documents, picks the order of the units, creates the worktrees, runs the agents, the tests and the reviews, commits, merges and opens the pull request. You start it, wait, relay its questions and gates, and report the result.
 
@@ -16,6 +16,12 @@ Do not write the PRD, the spec or the plan, implement, fix or review code yourse
 ## Factory run or `/workflow-implement`
 
 Alternative to `/workflow-implement` (comparison in the plugin's `README.md`). Use one or the other for a feature, not both.
+
+## What the user wants
+
+- **Run, resume or inspect a feature** (a folder, a PRD, a spec, a plan; "status"; "resume"; "clean"): Steps 0 to 4 below.
+- **Configure what the agents load** (skills, plugins and MCP servers per stack and task, the user's own skills, the projects of a monorepo and their validation groups, tags, turning the resolution off): read `references/resolve.md` and follow it. It only needs Step 1 (preflight) of this file. The mapping is read at `wfactory init`, so for a new feature offer it **before** Step 2.
+- **Both** (the usual first run of a monorepo or of a project with skills of its own): configure first, then run.
 
 ---
 
@@ -35,7 +41,7 @@ The tool lives in the `factory` folder of the workflow plugin: from this skill's
 uv run --project <factory> wfactory <command> ...
 ```
 
-Run every command from the project root. Check, and stop with a clear message if one fails:
+Run every command from the project root. When the project has skills of its own, plugins beyond this repository's, MCP servers it wants the agents to use, or is a monorepo, offer the configuration in `references/resolve.md` before the first `init` (the mapping is read at `init`; without `.wfactory/resolution.toml` the defaults apply and the user's matching skills are discovered on each run). Check, and stop with a clear message if one fails:
 
 - `uv --version` and `claude --version` work.
 - `<factory>/pyproject.toml` exists.
@@ -68,6 +74,8 @@ Then run `wfactory init <folder> --autonomy <choice>` with the matching options 
 **`factory.json` exists.** Run `wfactory status <folder>`, summarize it and ask: resume, or start over. Start over is `wfactory init <folder> --force` and discards the recorded progress; say so before doing it.
 
 When the units start, set `status: implementing` in the `plan.md` frontmatter (see `conventions.md`).
+
+`init` also adds a marked block to the project's `.gitignore` (the whole factory folder, with the worktrees, the links to the user's skills and `resolution.toml`, plus the run state of every feature) and commits that file alone on the feature branch, so the pull request carries it; tell the user. If `init` prints that `.gitignore` has uncommitted changes, relay it: the block was not added, and the user can commit their changes and re-run `init --force` (never before units are done) or add the paths themselves. `--no-gitignore` skips it.
 
 Policy changes the user asks for (a model per role, round limits, timeouts, a custom list of gates) are edits to the `policy` object of `<folder>/factory.json`; the fields are listed in `<factory>/docs/options.md` ("Policy"). Change nothing else in that file.
 

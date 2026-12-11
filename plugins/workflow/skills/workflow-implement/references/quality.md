@@ -44,6 +44,10 @@ Then compare the unit's "Scenario tests" lines with its acceptance criteria in `
 
 ✅ Done here means the Definition of Done minus its code review item (met by the feature verification): tests pass, gates did not fail, every `[unit]`/`[integration]` scenario has a passing test. Otherwise ⚠️ Partial, with the pending items under "Known issues / follow-up" of the Final Report.
 
+## Unit-level verification in a monorepo
+
+A unit may mark several projects (`**Project:** apps/api, apps/web`, main first in `plan.md`). Its agent verifies each one on its own with `verify.sh --project <folder>` and writes one "Quality result" block per project in `quality.md`. When you read it (above), the unit is ✅ only if every project's block is clean; a failing project makes the unit ⚠️ Partial or ❌ Failed with that project named.
+
 ## Feature-level gates (Step 5)
 
 Run the gates with the verify script in the `scripts/` folder of `workflow-implement` (resolve it from that skill's base directory), from the project root (`WORKTREE_ROOT` in worktree mode):
@@ -52,7 +56,7 @@ Run the gates with the verify script in the `scripts/` folder of `workflow-imple
 bash <workflow-implement base dir>/scripts/verify.sh --out .specs/features/<date>-<feature-name>/verification.md
 ```
 
-Without `--stack` it verifies every detected stack (fullstack: both). It runs only what the project configures, records a gate that is not configured as NOT CONFIGURED (not passed), takes test counts and coverage from the report files, and appends the tail of each failing log. Exit code 1 means a blocking gate failed. Never report a result from a command that did not run: a gate the script does not cover (Makefile target, custom script) you run yourself and record.
+Without `--stack` or `--project` it verifies every detected stack (fullstack: both) and, in a monorepo whose root has no build file of its own (or only groups workspaces), every project below it; each row names its project (`java (apps/api)`). `--project <folder>[:stack]` (repeatable) verifies only those folders, running the gates from each one: this is what a unit does for the projects it marks. It runs only what the project configures, records a gate that is not configured as NOT CONFIGURED (not passed), takes test counts and coverage from the report files, and appends the tail of each failing log. Exit code 1 means a blocking gate failed. Never report a result from a command that did not run: a gate the script does not cover (Makefile target, custom script) you run yourself and record.
 
 What the script runs per stack:
 
@@ -61,6 +65,12 @@ What the script runs per stack:
 | Java | wrapper or `mvn`/`gradle`: build (`clean verify -DskipTests` / `assemble`); Checkstyle, SpotBugs, PMD if configured; tests (+ JaCoCo if configured); OWASP Dependency-Check if configured; heuristic secrets scan of `src/` (informational, `src/test` ignored) |
 | Node.js / NestJS / React | package manager from the lockfile; `typecheck` script or `tsc --noEmit`; `lint`, `build` and `test` scripts; `npm audit --omit=dev` (pnpm/yarn equivalent) |
 | Next.js | as Node.js; the `build` script is the `next build` gate |
+| Angular | as Node.js (detected by `angular.json`); the `test` script must run headless in CI |
+| Go | `go build ./...`, `go vet ./...`, `golangci-lint` if configured, `go test ./...`, `govulncheck` if installed |
+| Rust | `cargo build --all-targets`, `cargo fmt --check` and `cargo clippy -D warnings` if installed, `cargo test`, `cargo audit` if installed |
+| .NET | `dotnet build`, `dotnet test --no-build`, `dotnet list package --vulnerable` |
+| Ruby | `rubocop` if `.rubocop.yml`; `rspec` (or `rake test`); `bundler-audit` if installed |
+| PHP | `phpstan` and `phpcs` if configured; `composer test` or `phpunit`; `composer audit` |
 | Python | via `uv run`/`poetry run` when used; `ruff check` and `ruff format --check`, `mypy`/`pyright` if configured, `pytest` (+ `--cov` with pytest-cov), `pip-audit`/`bandit` if available |
 
 **End-to-end suite.** When `spec.md` has `[e2e]` scenarios, run the project's E2E command once (the one the codebase analysis names; start the application first if needed). No E2E setup: record "not configured" and list those scenarios as manual checks.
@@ -69,7 +79,7 @@ Failed build, type-check, lint, tests or E2E suite are blockers. Audit findings 
 
 ## Feature-level verification
 
-The only code review of the feature, run once after tests and gates pass (or after the last fix round). Its checks and output format live in `workflow:workflow-verify`, mode `feature`; do not copy them here. Review skill per stack: `java:java-code-review` (Java), `python:python-code-review` (Python), `programming-skills:code-review-expert` (others); fullstack: one skill per stack with the files it covers.
+The only code review of the feature, run once after tests and gates pass (or after the last fix round). Its checks and output format live in `workflow:workflow-verify`, mode `feature`; do not copy them here. Review skill per stack: `java:java-code-review` (Java), `python:python-code-review` (Python), `programming-skills:code-review-expert` (others); fullstack or monorepo: one entry per project (`apps/api (java)`; per stack when there is one project) with the skill and the files it covers, so two projects of the same stack are reviewed apart.
 
 Load it **in this session** (`Skill`), not in a subagent: it coordinates its own clean-context verifiers and merges their findings. Do not read or judge the code yourself while it runs. Inputs (no `context`: this is not a clean session):
 
@@ -82,7 +92,7 @@ Skill: workflow:workflow-verify, mode `feature`
 - Conventions (read only if an id or status is unclear): <absolute path of workflow-intake/references/conventions.md>
 - Implementation status: implementation-status.md (units, files per unit, "Scenario tests" lines; check them in the code)
 - Test suite: <result of Step 5, item 1>
-- Code review skill: <see above; fullstack: `stack → skill → files`>
+- Code review skill: <see above; fullstack or monorepo: `project (stack) → skill → files`>
 - Output: write the findings, the acceptance matrix and the assessment to
   .specs/features/<date>-<feature-name>/review.md, then summarize in at most five lines.
 - Re-review (only after a fix round): changed files <list>; previous report review.md

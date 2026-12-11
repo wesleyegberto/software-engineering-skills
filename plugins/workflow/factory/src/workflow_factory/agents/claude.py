@@ -79,6 +79,7 @@ ACCESS_PROFILES: dict[Access, Profile] = {
     "docs_only": Profile(tools=("Read", "Glob", "Grep", "Edit", "Write", "Skill"),
                          allowed_tools=("Read", "Glob", "Grep", "Edit", "Write", "Skill"),
                          permission_mode="acceptEdits"),
+    "no_tools": Profile(tools=(), allowed_tools=()),
     "docs_and_git_read": Profile(
         tools=("Read", "Glob", "Grep", "Edit", "Write", "Bash", "Skill", "Task"),
         allowed_tools=("Read", "Glob", "Grep", "Edit", "Write", "Skill", "Agent", "Task",
@@ -90,10 +91,12 @@ ACCESS_PROFILES: dict[Access, Profile] = {
 # Per role, for callers and tests that think in roles.
 PROFILES: dict[str, Profile] = {role: ACCESS_PROFILES[a] for role, a in ROLE_ACCESS.items()}
 PROFILES["verifier"] = ACCESS_PROFILES["read_only_subagents"]
+PROFILES["no_tools"] = ACCESS_PROFILES["no_tools"]
 
 
 # an access that differs from the role's own picks its profile by name
-_PROFILE_OF_ACCESS: dict[Access | None, str | None] = {"read_only_subagents": "verifier"}
+_PROFILE_OF_ACCESS: dict[Access | None, str | None] = {"read_only_subagents": "verifier",
+                                                       "no_tools": "no_tools"}
 
 
 def _env() -> dict[str, str]:
@@ -117,6 +120,7 @@ def build_options(
     resume: str | None = None,
     schema: type[BaseModel] = Handoff,
     profile_name: str | None = None,
+    resolved: Any = None,
 ) -> ClaudeAgentOptions:
     """`role` picks the model (`Policy.models`); `profile_name`, when given, picks the tools
     instead of the role's own profile (the feature verification is a `reviewer` that may spawn
@@ -125,7 +129,12 @@ def build_options(
     profile = PROFILES[profile_name or role]
     # The planner writes the spec and the architecture (L/XL): it also gets the architecture skills.
     extra = ("architecture",) if role == "planner" else ()
-    dirs = stacks.plugin_dirs(stack, extra) if policy.context == "lean" else None
+    lean = policy.context == "lean"
+    dirs = (resolved.plugin_dirs if lean and resolved is not None
+            else stacks.plugin_dirs(stack, extra) if lean else None)
+    restrict: dict[str, Any] = {}
+    if dirs and resolved is not None and resolved.restrict and resolved.skills:
+        restrict = {"skills": list(resolved.skills)}  # hides every skill not listed
     if dirs:  # lean context: project settings + only the role's plugins
         sources, plugins = ["project"], [{"type": "local", "path": str(d)} for d in dirs]
     else:  # full context: everything the user has installed
@@ -146,8 +155,10 @@ def build_options(
         env=_env(),
         # No MCP: the account connectors join after the first turn, add tens of thousands
         # of tokens per request and invalidate the prompt cache. The factory does not use them.
-        mcp_servers={},
+        # MCP: none unless the resolution lists servers for this stack and task
+        mcp_servers=dict(resolved.mcp) if lean and resolved is not None else {},
         strict_mcp_config=True,
+        **restrict,
         output_format={"type": "json_schema", "schema": schema.model_json_schema()},
     )
 
@@ -156,7 +167,8 @@ def options_for(request: AgentRequest) -> ClaudeAgentOptions:
     return build_options(role=request.role, cwd=request.cwd, policy=request.policy,
                          stack=request.stack, add_dirs=list(request.add_dirs),
                          resume=request.resume, schema=request.schema,
-                         profile_name=_PROFILE_OF_ACCESS.get(request.access))
+                         profile_name=_PROFILE_OF_ACCESS.get(request.access),
+                         resolved=request.resolved)
 
 
 def _trace_line(msg: Any) -> str:

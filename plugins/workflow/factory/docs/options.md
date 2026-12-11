@@ -74,7 +74,7 @@ The orchestrator runs the tests itself, after every unit and again on the integr
 
 - **Unit suite:** `init` detects one command per stack. `--test-command "<cmd>"` replaces it for every stack; `--no-tests` turns the step off (then only the handoff check and the review check a unit). Per stack: `policy.test_commands`, e.g. `{"python": "uv run pytest -q", "node": "npm test"}` (`"*"` applies to every stack).
 - **End-to-end suite:** `--e2e-command "<cmd>"` runs once, on the final integration, for the spec's `[e2e]` scenarios. Without it they stay manual checks, listed as a warning and in the pull request body.
-- **Nothing is discovered automatically.** The default test command is the unit suite only. Integration suites the runner skips by default (for example Maven `*IT` classes, which need `-Dtest='*IT'` or `verify`), smoke suites and end-to-end suites run only if their commands are in `--test-command`/`policy.test_commands` (every unit) or `--e2e-command` (final integration). The `/workflow-factory-run` skill inspects the project and proposes them at `init`; chain several commands with `&&` or a script. Changing them after units are done needs `init --force`, which discards progress.
+- **Nothing is discovered automatically.** The default test command is the unit suite only. Integration suites the runner skips by default (for example Maven `*IT` classes, which need `-Dtest='*IT'` or `verify`), smoke suites and end-to-end suites run only if their commands are in `--test-command`/`policy.test_commands` (every unit) or `--e2e-command` (final integration). The `/workflow-factory` skill inspects the project and proposes them at `init`; chain several commands with `&&` or a script. Changing them after units are done needs `init --force`, which discards progress.
 - **Fix rounds:** a failing suite goes back to the implementer up to `max_test_fix_rounds` times; each suite run has `test_timeout_s`.
 
 Detected test commands: `./mvnw test`, `mvn test`, `./gradlew test` or `gradle test` (Java); `npm test`, `pnpm test` or `yarn test` when `package.json` has a `test` script (Node.js, Next.js, React); `uv run pytest` or `python -m pytest` (Python).
@@ -123,8 +123,11 @@ The cost shown by `wfactory status` is the nominal API price reported by Claude 
 | Agents | `--agent <cli>` | Agent CLI that runs the roles (default `claude`; see [Agent CLIs](internals.md#agent-clis)). `init` warns when its binary is missing | `agent`, `agents` |
 | Agents | `--implementer skill\|internal` | `skill` (default): the stack's `*-feature-development` skill; `internal`: the built-in stack profiles (`profiles.py`) | `implementer` |
 | Agents | `--context lean\|full` | `lean` (default) loads only the plugins a role needs; `full` loads everything the user has installed | `context` |
+| Agents | `--no-resolution` | Do not pick plugins, skills and MCP servers by stack, task and project from `resolution.toml` (see [the README](../README.md#7-skills-plugins-and-mcp-servers-by-stack-and-task-wfactory-resolve)); only the plugins of the stack load | `resolution: false` |
 | Delivery | `--no-pr` | Do not publish the branch or open the pull request | `open_pr: false` |
 | Delivery | `--base <branch>` | Branch the pull request goes to (default: the repo's default branch). When `init` runs on it, it creates and checks out `feature/<folder>` | `base_branch` (top level) |
+| Setup | `--wfactory-dir <dir>` | The factory's folder in the project: `resolution.toml`, the links to your skills and the worktrees. Default `$WFACTORY_DIR`, else `.wfactory`; relative to the project (no `..`) or absolute | `wfactory_dir`, `worktrees_dir` |
+| Setup | `--no-gitignore` | Do not add the factory's block to the project's `.gitignore` (the paths stay excluded locally) | `update_gitignore: false` |
 | Setup | `--repo <path>` | Project root; the default is the git root of the folder | — |
 | Setup | `--force` | Recreate an existing `factory.json` (recorded progress is lost) | — |
 
@@ -159,6 +162,8 @@ The cost shown by `wfactory status` is the nominal API price reported by Claude 
 | `worktree` | true | One git worktree per unit | `--in-place`, `--no-worktree` |
 | `in_place` | false | With `worktree` false: units run one by one in the checkout, committed on the feature branch | `--in-place` |
 | `worktrees_dir` | `.wfactory/worktrees` | Where the worktrees go, relative to the project root (factories created before this setting keep `.claude/worktrees`) | — |
+| `wfactory_dir` | `.wfactory` | The factory's folder in the project: `resolution.toml`, the links to your skills (`.generated/`) and, by default, the worktrees (`<wfactory_dir>/worktrees`). Set it at `init` with `--wfactory-dir DIR`, else `$WFACTORY_DIR`, else `.wfactory`; relative to the project root (no `..`) or absolute. `wfactory resolve` takes the same `--wfactory-dir` and `$WFACTORY_DIR`. Moving it later means moving the files and re-running `init`. | `--wfactory-dir` |
+| `update_gitignore` | true | Add a marked block to the project's `.gitignore` with what the factory generates: the whole `wfactory_dir` folder (worktrees, links to your skills, `resolution.toml`) and the run state of every feature and commit that file on the feature branch; needs `commit_docs`; a `.gitignore` with uncommitted changes is left alone | `--no-gitignore` |
 | `parallel` | 1 | Units running at the same time; needs worktrees (ignored with `in_place`) | `--parallel` |
 | `commit_undeclared` | false | Also commit what a unit left in its worktree that its handoff did not declare (outside the feature folder and `.claude/`; git-ignored files stay out). Off, only the declared files are committed and the rest is reported as `left out of the commit`. Turn it on for large refactors, where the implementer forgets files and the integration then fails to compile | `--commit-undeclared` |
 | `commit_docs` | true | Commit the feature documents: on the feature branch after `init` and each stage, and the final ones on the integration branch (in place: the feature branch) | — |
@@ -183,6 +188,8 @@ The cost shown by `wfactory status` is the nominal API price reported by Claude 
 |-------|---------|---------|-------------|
 | `implementer` | `skill` | `skill`: follows stack's `*-feature-development` skill; `internal`: uses built-in stack profiles (`profiles.py`) | `--implementer` |
 | `context` | `lean` | Which plugins the agents load | `--context` |
+| `resolution` | `true` | In `lean` context, pick plugins, skills and MCP servers by stack, task and project from `<wfactory_dir>/resolution.toml` | `--no-resolution` |
+| `validations` | `{}` | Project folder → checks run after that project's tests (lint, types, build); filled at `init` from `projects.<folder>.validate` of `resolution.toml` | none |
 | `agent` | `claude` | Agent CLI that runs the roles | `--agent` |
 | `agents` | none | Agent CLI per role, overriding `agent` (e.g. `{"reviewer": "claude"}`) | none |
 | `models` | see [Models and implementer](#models-and-implementer) | Model per role; overrides the defaults. `"inherit"` uses the user's Claude Code default | `--model` |

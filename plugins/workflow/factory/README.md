@@ -4,7 +4,7 @@ Deterministic orchestrator for the `workflow` plugin. It takes a feature from a 
 
 The order of the work, the retries, the tests, the merges and the approvals are plain code. Models are called only to write documents, implement units and review them.
 
-> **Claude Code is the only agent CLI available today.** The factory needs Claude Code installed and logged in (`claude`), whatever tool you use to write the documents; the `/workflow-factory-run` skill is specific to Claude Code. The orchestrator itself is CLI-neutral and other CLIs plug in as adapters. On Codex, Cursor, Antigravity or another host, use `/workflow-implement`, which runs on any supported CLI. The PRD, spec and plan written there are the same documents, so the factory can pick them up later from a machine with Claude Code.
+> **Claude Code is the only agent CLI available today.** The factory needs Claude Code installed and logged in (`claude`), whatever tool you use to write the documents; the `/workflow-factory` skill is specific to Claude Code. The orchestrator itself is CLI-neutral and other CLIs plug in as adapters. On Codex, Cursor, Antigravity or another host, use `/workflow-implement`, which runs on any supported CLI. The PRD, spec and plan written there are the same documents, so the factory can pick them up later from a machine with Claude Code.
 
 ## Documentation
 
@@ -26,7 +26,7 @@ The order of the work, the retries, the tests, the merges and the approvals are 
   ```
   It checks the requirements, then runs `uv tool install --editable` so `wfactory` lands on the PATH (`~/.local/bin`) and works from any project root, in any shell. The install is editable: changes to this folder apply without reinstalling; run the script again after a dependency change. If `~/.local/bin` is not on the PATH, it tells you to run `uv tool update-shell`. Uninstall with `uv tool uninstall workflow-factory`.
 
-  To work on the factory itself, `uv sync` in this folder and run `uv run wfactory ...`. The `/workflow-factory-run` skill does not need either: it runs the copy of the factory shipped with the plugin through `uv run --project`.
+  To work on the factory itself, `uv sync` in this folder and run `uv run wfactory ...`. The `/workflow-factory` skill does not need either: it runs the copy of the factory shipped with the plugin through `uv run --project`.
 
 The factory operates on a feature folder under `.specs/features/<folder>/`. It detects what is in the folder and begins execution from the latest available input: `plan.md`, `spec.md`, or `prd.md` (or `source.md`).
 
@@ -44,7 +44,7 @@ If you are using Claude Code with the `workflow` plugin installed:
 
    You can stop after any of these steps and let the factory write the rest.
 4. **Run with the factory:**
-   - **In Claude Code:** Run `/workflow-factory-run <folder>` — it calls `wfactory` in the background, relays questions and gates to you in the chat, and reports results.
+   - **In Claude Code:** Run `/workflow-factory <folder>` — it calls `wfactory` in the background, relays questions and gates to you in the chat, and reports results.
    - **In your terminal:**
      ```bash
      wfactory init .specs/features/2026-10-27-export-orders
@@ -99,7 +99,7 @@ wfactory dashboard --scan ~/projects   # registers all features across projects
 
 <img src="img/dashboard-example.png" alt="wfactory dashboard" width="1000px" />
 
-- **What you can see:** Swimlanes per feature, cards for each stage and unit, live agent terminal traces, test logs, cost metrics, and an integrated Markdown reader for all feature docs (`prd.md`, `spec.md`, `architecture.md`, `plan.md`, `implementation-status.md`, unit artifacts).
+- **What you can see:** Swimlanes per feature, cards for each stage and unit, live agent terminal traces, test logs, cost metrics (hover a card's cost for where it went; hover the lane's total for the whole development: by kind of run across every unit and stage, and the feature verification), and an integrated Markdown reader for all feature docs (`prd.md`, `spec.md`, `architecture.md`, `plan.md`, `implementation-status.md`, unit artifacts).
 - **What you can do:** One-click approvals (*Approve spec/plan/PR*), answering agent questions directly in the browser form (*✍ Answer*), and resuming runs (*▶ Resume run*) without switching back to the CLI.
 - **Try it with sample data:** Run `uv run python scripts/demo_dashboard.py --dir /tmp/wf-demo --live`, then open `WFACTORY_STATE_DIR=/tmp/wf-demo/state uv run wfactory dashboard --open`.
 
@@ -172,7 +172,7 @@ flowchart TD
 | `complete` | 0 | Everything the policy allows is done | Review the pull request or the integration branch |
 | `gate` | 4 | A gate is waiting for approval | Review, `wfactory approve`, then `wfactory run` again |
 | `attention` | 1 | A stage or unit needs a person | `wfactory answer`, fix the cause, or `wfactory reset`; then `wfactory run` again |
-| `rate_limit` | 5 | The account's 5-hour or weekly usage limit was reached | With `/workflow-factory-run`, nothing: it resumes after the reset. In a terminal, `wfactory run` again after the time in the message (see [Usage limits](docs/operating.md#usage-limits-pause-and-resume)) |
+| `rate_limit` | 5 | The account's 5-hour or weekly usage limit was reached | With `/workflow-factory`, nothing: it resumes after the reset. In a terminal, `wfactory run` again after the time in the message (see [Usage limits](docs/operating.md#usage-limits-pause-and-resume)) |
 | — | 2 | Usage or precondition error (bad option, missing file, unit not runnable, ...) | Read the `error:` line, fix it, run again |
 | — | 130 | Interrupted (Ctrl+C) | What was running is marked `failed`; `wfactory run` again |
 
@@ -198,6 +198,10 @@ Every choice is made once, at `wfactory init`, and stored in `factory.json`. The
 | Skip the test step | `--no-tests` |
 | Use another model for a role | `--model <role>=<model>` |
 | Open the PR against a branch other than the default | `--base <branch>` |
+| Configure what the agents load, by stack, task and project | `wfactory resolve show\|init\|suggest` (see [scenario 7](#7-skills-plugins-and-mcp-servers-by-stack-and-task-wfactory-resolve)) |
+| Turn that resolution off | `--no-resolution` (or `enabled = false` in `resolution.toml`) |
+| Move the factory's folder (`.wfactory`) | `--wfactory-dir <dir>` or `$WFACTORY_DIR` |
+| Keep the factory's folders out of the project's `.gitignore` | `--no-gitignore` |
 | Change an option after `init` | Edit `policy` in `factory.json` (see [Policy](docs/options.md#policy-factoryjson)) |
 
 Each option in detail, with every `init` flag and `policy` field: [Options](docs/options.md).
@@ -272,11 +276,60 @@ wfactory run $F                  # one commit per unit on my-feature-branch; the
 
 A unit only starts on a clean checkout; otherwise `run` stops with `attention` and lists the files. See [Isolation](docs/options.md#isolation-worktrees-in-place-or-none).
 
+### 6. A monorepo, one project per folder
+
+The factory finds the **projects** of the repository (the root and, when the root has no build file of its own or only groups workspaces, every folder below it, up to 3 levels) and runs each unit in its own project:
+
+| Where | What is recorded |
+|---|---|
+| `codebase-analysis.md`, `## Projects` table (written by `/workflow-specify`) | `Folder`, `Stack`, `Test command`, `Touched` of every project; what it declares wins over the detection of the same folder |
+| `plan.md`, `**Project:** apps/api` on each unit (`/workflow-plan`; the Breakdown table gets a `Project` column) | the project the unit works in; `**Stack:**` is optional |
+| `factory.json` after `init` | `projects` (folder, stack, test command), each unit's `stack` and `project`, and `policy.test_commands` per project |
+
+- **Stacks** are found by their files: `java` (`pom.xml`, `build.gradle*`), `node`, `nextjs`, `react`, `angular` (`angular.json`), `python`, `ruby` (`Gemfile`), `php` (`composer.json`), `go` (`go.mod`), `rust` (`Cargo.toml`) and `dotnet` (`*.csproj`, `*.sln`). The folder names are yours (`backend`, `apps/api`, `services/billing`): the stack comes from the build file, not from the name.
+- **Tests** of a project run from its folder (`cd apps/api && ./mvnw test`); the declared test command of the `## Projects` table wins over the detected one.
+- **A unit may mark several projects** (`**Project:** apps/web, apps/api`, main first): the agent and the skills come from the main one, and the orchestrator tests and validates each listed project separately. By default a slice that crosses projects is split into one story per project. `init` warns when a unit's tasks name a project it does not declare.
+- **Validation group per project:** `validate = [...]` under `[projects."apps/api"]` in `resolution.toml` lists extra checks (lint, types, build) run after the project's tests; a failure sends the unit back to the implementer like a failing test. They are read at `init`: without the file only the tests run.
+- **The final verification** reviews by project (`apps/api (java)`, `apps/web (react)`), so two projects of the same stack are reviewed apart, and the dashboard's total cost covers every unit, stage and that verification (hover the lane's cost).
+- Angular, Ruby, PHP, Go, Rust and .NET have no `*-feature-development` skill of their own: their units follow `programming-skills:feature-development`, the generic one (orient in the codebase, plan, implement, test, verify, hand off), plus the skills the resolution maps to them (Angular gets `frontend:angular-expert`).
+
+### 7. Skills, plugins and MCP servers by stack and task (`wfactory resolve`)
+
+In the default `--context lean`, each agent loads only what its stack, task and project need, picked from `<wfactory_dir>/resolution.toml`. The `/workflow-factory` skill walks through it (its `references/resolve.md`); from a terminal:
+
+```bash
+wfactory resolve show [stack]                       # the effective mapping
+wfactory resolve suggest [--classify] [--apply]     # skills and MCP servers of yours that fit a stack, as a table
+wfactory resolve init [--with-suggestions|--classify]   # write the file to edit
+```
+
+- **Kinds of task**, `[kinds.<name>]` in the file (change them or add your own, like `[kinds.compliance]` with `tags = ["compliance"]`):
+
+  | Kind | Loaded for |
+  |---|---|
+  | `architecture`, `planning`, `document` | the planner (and the analyst, for `document`) |
+  | `implement`, `test` | the implementer |
+  | `review`, `security`, `performance` | the reviewer and the final verification |
+  | `data`, `sql`, `nosql`, `devops`, `ai`, `big-data`, `mobile`, `ux`, `api`, `messaging`, `observability`, `cloud`, `e2e` | only the units whose tasks carry the tag (`**[SQL]**`, `**[MongoDB]**`, `**[Infra]**`, `**[AI]**`...) |
+
+  Each kind has `roles` (agents that always load it), `tags` (task tags in `plan.md` that make the implementer load it), `words` (to match skills in `suggest`) and a `description` (what `--classify` reads). `[common]`, `[stacks.<key>]` and `[projects."<folder>"]` list the skills of each kind, `mcp` servers and extra `plugins`.
+- **Without the file**, nothing is fixed: the defaults (the stack profile, plus common `programming-skills`, `architecture` and `docs` skills) are extended on every run with the skills of yours (`~/.claude/skills`, `.claude/skills`) and the installed plugins' whose descriptions match a stack. A skill of yours that fits a tag-gated kind is added to it with no stack needed. **With the file** the mapping is exactly what it says (entries you leave out keep their default).
+- **`--classify`** replaces the word matching: a cheap model (default `claude-haiku-5-5`, `--model` to change), with no tools, reads the name and description of each skill (and the name, transport and command or host of each MCP server, never `env`, headers or argument values) and returns the stacks, kinds and, in a monorepo, projects it fits. It costs a few cents and writes nothing until `init --classify` or `suggest --classify --apply`. `[keywords]` in the file adds words, in any language, for the matching without a model.
+- **MCP servers** (`mcp = ["name"]`, from `~/.claude.json` or `.mcp.json`) are off unless listed, and are never enabled by the run without a file: they run commands. One mapped to a kind loads only with that kind.
+- **`enabled = false`** turns the resolution off (`--no-resolution` does it for one factory); `restrict_skills = true` also hides every skill not listed.
+- **Installed plugins** (`~/.claude/plugins/installed_plugins.json`) are part of the catalog as `plugin:skill`; one with the name of a plugin of this repository is ignored.
+
+### 8. What `init` keeps out of git, and where
+
+`init` adds a marked block to the project's `.gitignore` (`# >>> wfactory (generated: not versioned)`): the **whole factory folder** (`/.wfactory/`, or your `wfactory_dir`: worktrees, links to your skills, `resolution.toml`), the worktrees when `worktrees_dir` is elsewhere in the project, and, for every feature, `factory.json`, `.factory.*`, `*.tmp`, `implementation-status.md` and `artifacts/`. The feature documents stay versioned. It commits that file alone on the feature branch, rewrites only its own block, leaves the file alone when it has uncommitted changes of yours, and is turned off with `--no-gitignore` (the paths stay excluded locally in `.git/info/exclude`). Because the folder is ignored as a whole, `resolution.toml` is local to each clone; to share it, ignore `/.wfactory/*` and un-ignore the file (`!/.wfactory/resolution.toml`). `/workflow-setup` adds the folder to the `.gitignore` before the first run.
+
+The folder is `.wfactory` unless you set `--wfactory-dir <dir>` or `$WFACTORY_DIR` (also honored by `wfactory resolve`).
+
 ## Limits
 
 - One agent adapter for now: Claude Code (see [Agent CLIs](docs/internals.md#agent-clis)).
 - No sandbox: the implementer runs shell commands with the user's permissions. It is told to stay in its workspace, and commit, publish, `gh` and `sudo` are denied. In place and with `--no-worktree` that workspace is your checkout: leave it alone during the run.
 - The integration step has no agent: a merge conflict or a failing suite on the integrated branch is reported for a person to fix.
 - Parallel units need worktrees and share the subscription's usage limit and may be slowed by rate limits.
-- The agents have no MCP servers, so they cannot reach Jira or other connectors; import the issue with `/workflow-intake` first.
+- The agents have no MCP servers unless the resolution lists them (scenario 7), so by default they cannot reach Jira or other connectors; import the issue with `/workflow-intake` first.
 - With worktrees, unit worktrees and branches are removed after the integration; the integration's stay until `wfactory clean` is run.

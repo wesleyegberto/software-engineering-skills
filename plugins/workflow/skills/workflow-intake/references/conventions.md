@@ -77,7 +77,7 @@ Every skill that follows another accepts a feature folder as argument (e.g. `/wo
 | `/workflow-specify` | `prd.md` | no `spec.md`, or a `draft` one |
 | `/workflow-plan` | `spec.md` | no `plan.md`, or a `draft` one (only `prd.md`: offer `/workflow-specify`) |
 | `/workflow-implement` | `plan.md` | plans not `done`, marking those with an in-progress `implementation-status.md` |
-| `/workflow-factory-run` | `prd.md`, `source.md`, `spec.md` or `plan.md` | plans not `done` (or no plan yet), marking those with a `factory.json` |
+| `/workflow-factory` | `prd.md`, `source.md`, `spec.md` or `plan.md` | plans not `done` (or no plan yet), marking those with a `factory.json` |
 
 ## Legacy folders
 

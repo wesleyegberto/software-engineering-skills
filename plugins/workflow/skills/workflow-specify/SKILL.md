@@ -36,6 +36,16 @@ If `codebase-analysis.md` already exists in the folder, read it and explore only
 - `frontend:ui-ux-designer` only if the PRD has a user-facing journey with screens.
 
 - **Project docs first.** If `docs/project/index.md` exists, read it and open only the documents relevant to the feature (no index: list `docs/project/*.md`). Read `docs/business/index.md` the same way when the PRD has business rules, and scan the file names in `.specs/fixes/` for fixes in the same area. Use what they say instead of rediscovering it, and flag a document whose "Last updated" looks old. No docs: use dependency files, existing migrations and existing routes.
+- **Projects (always write this).** Find the projects of the repository: the root and, in a monorepo, every folder with its own build file (`pom.xml`, `package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`, `Gemfile`, `composer.json`, `*.csproj`...; `pnpm-workspace.yaml`, `turbo.json`, `nx.json` or `workspaces` point to them). Start `codebase-analysis.md` with this table, one row per project, so the plan and the factory reuse it instead of detecting again (a single project: one row with folder `.`):
+
+  ```
+  ## Projects
+  | Folder | Stack | Test command | Touched |
+  |--------|-------|--------------|---------|
+  | apps/api | java | `cd apps/api && ./mvnw test` | yes |
+  | apps/web | nextjs | `cd apps/web && npm test` | yes |
+  ```
+  `Stack` is one of `java`, `node`, `nextjs`, `react`, `angular`, `python`, `ruby`, `php`, `go`, `rust`, `dotnet`; `Touched` says whether this feature changes the project. Read the stack checklist below for every touched project.
 - **Stack checklist.** Detect the stack and read **only** its file in `references/stacks/` (this skill's folder; fullstack: the backend and the frontend file):
 
 | Detected stack | File |

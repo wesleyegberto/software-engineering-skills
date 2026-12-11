@@ -127,6 +127,10 @@ Run `$SESSION init "$ARGUMENTS"`. It creates `.node-dev/state.json` with the fea
 
 `$FEATURE` is the full content of `$ARGUMENTS`.
 
+### 3. Find the inputs (not in workflow mode)
+
+Read `references/workflow-inputs.md` and follow it before Phase 1. It asks the user whether documentation already exists (any format), looks for the feature's workflow documents in `.specs/features/`, and, when it finds a plan or a spec, has you proceed as the **Workflow mode** section above describes (skipping the interview and the analysis it already covers) instead of starting from zero. When it finds nothing, go on with Phase 1.
+
 ---
 
 ## Phase 1: Discovery (Step 1) — Interactive

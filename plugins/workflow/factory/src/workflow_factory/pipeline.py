@@ -17,7 +17,7 @@ from typing import Any
 
 from . import coverage, engine, plan, prompts, stacks, state, tester, worktree
 from .engine import RunFn, UnitError
-from .models import Factory, Handoff, Node, NodeStatus, Readiness, Stage, VerifyResult
+from .models import Factory, Handoff, Node, NodeStatus, Policy, Readiness, Stage, VerifyResult
 from . import agents
 from .agents import AgentError, AgentRequest
 
@@ -69,7 +69,7 @@ def _stage(factory: Factory, name: str) -> Stage:
         raise UnitError(str(exc.args[0])) from exc
 
 
-def _outside(repo: Path, folder: Path) -> set[str]:
+def _outside(repo: Path, folder: Path, wdir: str = ".wfactory") -> set[str]:
     """Paths changed in the project outside the feature folder (and .claude/, .wfactory/)."""
     if not worktree.toplevel(repo):
         return set()
@@ -80,7 +80,7 @@ def _outside(repo: Path, folder: Path) -> set[str]:
     out = set()
     for path in worktree.dirty(repo):
         path = path.strip('"').rstrip("/")
-        if path.startswith((".claude", ".wfactory")):  # agent settings and factory worktrees
+        if path.startswith((".claude", ".wfactory", wdir.strip("/"))):  # agent settings and factory files
             continue
         if rel and (rel.startswith(path) or path.startswith(rel)):
             continue
@@ -167,7 +167,7 @@ def run_stage(folder: Path, name: str, *, repo: Path | None = None, run: RunFn =
     art = folder / "artifacts" / "_stages"
     art.mkdir(parents=True, exist_ok=True)
     trace = art / f"{name}-trace.jsonl"
-    before = _outside(repo, folder)
+    before = _outside(repo, folder, policy.wfactory_dir)
     result: dict[str, Any] = {"status": NodeStatus.FAILED, "error": None, "questions": [],
                               "notes": "", "nodes": None, "cost": 0.0, "session": session}
 
@@ -179,7 +179,7 @@ def run_stage(folder: Path, name: str, *, repo: Path | None = None, run: RunFn =
             st.cost_usd += result["cost"]
             st.session_id, st.trace = result["session"], str(trace)
             st.warnings = [f"changed outside the feature folder: {p}"
-                           for p in sorted(_outside(repo, folder) - before)]
+                           for p in sorted(_outside(repo, folder, policy.wfactory_dir) - before)]
             if result["nodes"] is not None:
                 factory.nodes = result["nodes"]
         return st
@@ -190,7 +190,9 @@ def run_stage(folder: Path, name: str, *, repo: Path | None = None, run: RunFn =
                   else prompts.stage_prompt(name, folder, previous))
         request = AgentRequest(role="analyst" if readiness else "planner", cwd=repo,
                                policy=policy, stack=stacks.detect(repo), add_dirs=(folder,),
-                               resume=session if answers is not None else None, schema=schema)
+                               resume=session if answers is not None else None, schema=schema,
+                               resolved=engine._resolve(policy, repo, "analyst" if readiness else "planner",
+                                                        stacks.detect(repo)))
         res = asyncio.run(run(prompt, request, trace_path=trace,
                               timeout_s=policy.timeout_s_per_unit, schema=schema))
         result["cost"], result["session"] = res.cost_usd, res.session_id or session
@@ -296,8 +298,47 @@ def exclude_run_state(folder: Path, repo: Path, worktrees_dir: str = ".wfactory/
     """Keeps the feature's run state and the factory worktrees out of git (.git/info/exclude)."""
     rel = folder.resolve().relative_to(repo.resolve()).as_posix()
     worktree.exclude(repo, f"wfactory run state: {rel}", [f"/{rel}/{p}" for p in RUN_STATE])
-    worktree.exclude(repo, "wfactory worktrees",
-                     sorted({f"/{worktrees_dir.strip('/')}/factory-*/", "/.claude/worktrees/factory-*/"}))
+    relative = [d for d in (worktrees_dir, ".claude/worktrees") if not Path(d).is_absolute()]
+    worktree.exclude(repo, "wfactory worktrees", sorted({f"/{d.strip('/')}/factory-*/" for d in relative}))
+
+
+def gitignore_patterns(folder: Path, repo: Path, policy: Policy) -> list[str]:
+    """What the factory generates and a project should not version: its whole folder
+    (`wfactory_dir`: the worktrees, the links to the user's skills, `resolution.toml`), the
+    worktrees when they live elsewhere, and the run state of every feature (not its documents)."""
+    patterns: list[str] = []
+    root = policy.wfactory_dir.strip("/")
+    if not Path(policy.wfactory_dir).is_absolute():
+        patterns.append(f"/{root}/")
+    if not Path(policy.worktrees_dir).is_absolute():
+        wt = policy.worktrees_dir.strip("/")
+        if not (root and (wt == root or wt.startswith(root + "/"))):
+            patterns.append(f"/{wt}/")
+    parent = folder.resolve().relative_to(repo.resolve()).parent.as_posix()
+    patterns += [f"/{parent}/*/{p}" if parent != "." else f"/*/{p}" for p in RUN_STATE]
+    return patterns
+
+
+def update_gitignore(folder: Path, repo: Path, policy: Policy) -> str | None:
+    """Adds the factory's block to the project's `.gitignore` and commits that file alone, on the
+    current (feature) branch, so the checkout stays clean. Returns a message to show.
+
+    Left alone when the checkout is not a git repository, or when `.gitignore` already has
+    uncommitted changes of the user's (the commit would take them along).
+    """
+    if not policy.update_gitignore or not worktree.toplevel(repo):
+        return None
+    if any(p.strip('"') == ".gitignore" for p in worktree.dirty(repo)):
+        return (".gitignore has uncommitted changes; the factory's block was not added "
+                "(commit them and run `wfactory init --force`, or add the paths yourself: "
+                + ", ".join(gitignore_patterns(folder, repo, policy)) + ")")
+    if not worktree.gitignore(repo, "wfactory (generated: not versioned)", gitignore_patterns(folder, repo, policy)):
+        return None
+    try:
+        worktree.commit_paths(repo, [".gitignore"], "chore: ignore the folders the factory generates")
+    except worktree.WorktreeError as exc:
+        return f"updated .gitignore, but could not commit it: {exc}"
+    return "updated .gitignore with the folders the factory generates and committed it"
 
 
 def sync_docs(folder: Path, repo: Path, factory: Factory, message: str) -> str | None:
@@ -390,7 +431,8 @@ def _suite(folder: Path, path: Path, factory: Factory, *, e2e: bool = False) -> 
 def _commands(factory: Factory, *, e2e: bool = False) -> list[str]:
     """Test commands of the integration: the suites, then (final integration only: the units
     built so far rarely make a whole journey) the end-to-end suite."""
-    commands = list(dict.fromkeys(factory.policy.test_commands.values()))
+    commands = list(dict.fromkeys([*factory.policy.test_commands.values(),
+                                   *(c for cs in factory.policy.validations.values() for c in cs)]))
     extra = factory.policy.e2e_command if e2e else None
     return commands + ([extra] if extra and extra not in commands else [])
 
@@ -814,7 +856,8 @@ def verify_feature(folder: Path, repo: Path, run: RunFn = agents.run) -> Outcome
     try:
         request = AgentRequest(role="reviewer", cwd=cwd, policy=policy,
                                stack=stacks.detect(repo), add_dirs=(folder,),
-                               schema=VerifyResult, access="read_only_subagents")
+                               schema=VerifyResult, access="read_only_subagents",
+                               resolved=engine._resolve(policy, repo, "reviewer", stacks.detect(repo)))
         res = asyncio.run(run(prompts.verify_prompt(folder, factory, base, head, suite), request,
                               trace_path=trace, timeout_s=policy.timeout_s_per_unit,
                               schema=VerifyResult))

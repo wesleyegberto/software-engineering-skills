@@ -18,7 +18,7 @@ From `git diff --stat` of the given diff (skip lockfiles and generated files) an
 - more than **1500 changed lines** (insertions + deletions);
 - more than **40 files**;
 - the feature size is **L or XL** (`spec.md`/`plan.md`);
-- the code review skill is a list with **more than one stack** (fullstack).
+- the code review skill is a list with **more than one entry** (fullstack, or a monorepo with several projects).
 
 Mode `unit` is never split: a unit is small by design.
 
@@ -54,7 +54,7 @@ Answer only with the lens output of `references/fan-out.md` ("Lens output").
 | `conformance` | `references/feature.md` 1–7: acceptance scenarios, PRD coverage, spec items, integration between units, architecture, scope, tests | PRD, spec, plan, architecture, the tests |
 | `code-review` | `references/feature.md` 8, including its always-checks | only the diff of its files and the code they need; not the PRD |
 
-Above the threshold: exactly one `conformance` lens (the matrix needs the whole feature) and one `code-review` lens per stack of the code review list; if one stack's files alone exceed 1500 changed lines, split them by unit (the files each unit owns, "Breakdown" table of `plan.md`) into groups under that size.
+Above the threshold: exactly one `conformance` lens (the matrix needs the whole feature) and one `code-review` lens per entry of the code review list (a project of a monorepo, or a stack); if one entry's files alone exceed 1500 changed lines, split them by unit (the files each unit owns, "Breakdown" table of `plan.md`) into groups under that size.
 
 A lens reports defects only inside its scope. `conformance` reports no code-quality findings; `code-review` decides no scenario status.
 

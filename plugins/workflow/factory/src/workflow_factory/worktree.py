@@ -154,6 +154,23 @@ def commit_paths(path: Path, paths: list[str], message: str, force: list[str] | 
     return True
 
 
+def gitignore(repo: Path, marker: str, patterns: list[str]) -> bool:
+    """Writes a marked block of patterns to the project's `.gitignore` (versioned, shared with the
+    team). Idempotent: the block of the same marker is replaced, never duplicated, and nothing
+    outside it is touched. Returns True when the file changed."""
+    path = repo / ".gitignore"
+    old = path.read_text() if path.exists() else ""
+    begin, end = f"# >>> {marker}", f"# <<< {marker}"
+    lines = old.splitlines()
+    if begin in lines and end in lines:
+        del lines[lines.index(begin):lines.index(end) + 1]
+    new = "\n".join([*lines, begin, *patterns, end]) + "\n"
+    if new == old:
+        return False
+    path.write_text(new)
+    return True
+
+
 def exclude(repo: Path, marker: str, patterns: list[str]) -> Path:
     """Writes a marked block of patterns to .git/info/exclude (local, shared by every worktree).
 

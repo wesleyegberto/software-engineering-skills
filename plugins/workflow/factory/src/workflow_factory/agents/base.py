@@ -25,8 +25,9 @@ from ..models import Handoff, Policy
 #   docs_and_git_read  docs_only, plus read-only git and ls
 #   read_only_subagents  read_only, plus subagents (the feature verification fans out into
 #                      review lenses); still changes nothing
+#   no_tools           answers from the prompt alone: no file, shell or skill access
 Access = Literal["edit_and_shell", "read_only", "read_only_subagents", "docs_only",
-                 "docs_and_git_read"]
+                 "docs_and_git_read", "no_tools"]
 
 ROLE_ACCESS: dict[str, Access] = {
     "implementer": "edit_and_shell",
@@ -49,6 +50,9 @@ class AgentRequest:
     resume: str | None = None  # session to continue (fix rounds, answers, output repair)
     # what the run may do; defaults to the role's own access (ROLE_ACCESS)
     access: Access | None = None
+    # plugins, skills and MCP servers picked for this run (resolution.resolve); None: the adapter
+    # keeps its own rule (the plugins of the stack)
+    resolved: Any = None
 
     def __post_init__(self) -> None:
         if self.access is None:

@@ -199,7 +199,7 @@ def feature_lane(folder: Path, factory: Factory, repo: str) -> dict[str, Any]:
         card["docs"] = card_docs(folder, factory, card["id"], docs)
     if _pr_gate_pending(factory):
         gate = "pr"
-    cost = sum(n.cost_usd for n in factory.nodes) + sum(s.cost_usd for s in factory.stages)
+    cost = lane_cost(factory, cards)
     running = any(c["status"] == "running" for c in cards)
     if live == "alive":
         run_state = "running"
@@ -217,7 +217,7 @@ def feature_lane(folder: Path, factory: Factory, repo: str) -> dict[str, Any]:
         "key": feature_key(folder), "feature": factory.feature, "folder": str(folder),
         "repo": repo, "project": Path(repo).name, "base_branch": factory.base_branch,
         "run_state": run_state, "process": info, "gate": gate,
-        "autonomy": factory.policy.autonomy.value, "cost_usd": round(cost, 4),
+        "autonomy": factory.policy.autonomy.value, **cost,
         "units_done": len(done), "units_total": len(factory.nodes),
         "pr_url": factory.integration.pr_url, "cards": cards, "error": None, "docs": len(docs),
         # `wfactory run` can be started: no live process and something left to do
@@ -230,7 +230,8 @@ def broken_lane(folder: Path, repo: str, error: str) -> dict[str, Any]:
     return {
         "key": feature_key(folder), "feature": folder.name, "folder": str(folder), "repo": repo,
         "project": Path(repo).name, "base_branch": None, "run_state": "orphan", "process": None,
-        "gate": None, "autonomy": None, "cost_usd": 0.0, "units_done": 0, "units_total": 0,
+        "gate": None, "autonomy": None, "cost_usd": 0.0, "cost_breakdown": [],
+        "units_done": 0, "units_total": 0,
         "pr_url": None, "cards": [], "error": error, "can_run": False, "docs": 0,
     }
 
@@ -351,6 +352,40 @@ def _group(label: str, runs: list[dict[str, Any]]) -> dict[str, Any] | None:
             "cost_usd": round(sum(r["cost_usd"] for r in runs), 4),
             "tokens": ({name: sum(t[name] for t in with_usage) for name, _ in _USAGE_FIELDS}
                        if with_usage else None)}
+
+
+STAGES_LABEL = "Stages (PRD readiness, spec, plan)"
+VERIFY_LABEL = "Feature verification"
+
+
+def merge_groups(groups: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Adds up the cost groups of several cards by label (order of first appearance)."""
+    merged: dict[str, dict[str, Any]] = {}
+    for g in groups:
+        m = merged.setdefault(g["label"], {"label": g["label"], "runs": 0, "turns": 0, "cost_usd": 0.0,
+                                           "tokens": None})
+        m["runs"] += g["runs"]
+        m["turns"] += g["turns"]
+        m["cost_usd"] = round(m["cost_usd"] + g["cost_usd"], 4)
+        if g["tokens"]:
+            m["tokens"] = {k: (m["tokens"] or {}).get(k, 0) + v for k, v in g["tokens"].items()}
+    return list(merged.values())
+
+
+def lane_cost(factory: Factory, cards: list[dict[str, Any]]) -> dict[str, Any]:
+    """The whole development's cost: the total and where it went by kind of run (every unit, stage
+    and the feature verification)."""
+    groups: list[dict[str, Any]] = []
+    for c in cards:
+        for g in c.get("cost_breakdown") or []:
+            groups.append({**g, "label": STAGES_LABEL} if c["type"] == "stage" else g)
+    v = factory.verification
+    verify_group = _group(VERIFY_LABEL, _runs(Path(v.trace))) if v.trace else None
+    if verify_group:
+        groups.append(verify_group)
+    total = (sum(n.cost_usd for n in factory.nodes) + sum(s.cost_usd for s in factory.stages)
+             + v.cost_usd)
+    return {"cost_usd": round(total, 4), "cost_breakdown": merge_groups(groups)}
 
 
 def cost_breakdown(files: dict[str, Path]) -> list[dict[str, Any]]:

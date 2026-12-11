@@ -807,3 +807,32 @@ def test_cli_answer_then_run_continues_the_feature(tmp_path, monkeypatch, capsys
     assert calls == [("answer", "S1", "yes"), ("advance",)]
     assert "result: gate — gate spec" in capsys.readouterr().out
     assert not (folder / heartbeat.RUN_FILE).exists()  # heartbeat removed at the end
+
+
+def test_the_lane_carries_the_cost_of_the_whole_development(tmp_path):
+    """Total and where it went (kinds of run across every card, plus the feature verification)."""
+    from workflow_factory import board
+    from workflow_factory.models import Factory, Node, NodeStatus, Stage, Verification
+    f = Factory(feature="feat", nodes=[Node(id="E1", kind="enabler", title="Schema", cost_usd=0.7, status=NodeStatus.DONE),
+                                       Node(id="S1", kind="story", title="Export", cost_usd=0.3, status=NodeStatus.DONE)],
+                stages=[Stage(name="plan", cost_usd=0.4, status=NodeStatus.DONE)],
+                verification=Verification(status=NodeStatus.DONE, cost_usd=0.25))
+    cards = [{"id": "plan", "title": "Plan", "type": "stage", "cost_usd": 0.4,
+              "cost_breakdown": [{"label": "Agent runs", "runs": 1, "turns": 4, "cost_usd": 0.4, "tokens": None}]},
+             {"id": "E1", "title": "Schema", "type": "enabler", "cost_usd": 0.7,
+              "cost_breakdown": [{"label": "Implementer, first run", "runs": 1, "turns": 5, "cost_usd": 0.5,
+                                  "tokens": {"input": 10, "cache_write": 1, "cache_read": 2, "output": 3}},
+                                 {"label": "Reviewer", "runs": 1, "turns": 2, "cost_usd": 0.2, "tokens": None}]},
+             {"id": "S1", "title": "Export", "type": "story", "cost_usd": 0.3,
+              "cost_breakdown": [{"label": "Implementer, first run", "runs": 1, "turns": 3, "cost_usd": 0.3,
+                                  "tokens": {"input": 5, "cache_write": 0, "cache_read": 1, "output": 2}}]},
+             {"id": "PR", "title": "Integration and pull request", "type": "integration", "cost_usd": 0.0}]
+    out = board.lane_cost(f, cards)
+    assert out["cost_usd"] == 1.65  # 0.7 + 0.3 + 0.4 + the verification's 0.25
+    groups = {g["label"]: g for g in out["cost_breakdown"]}
+    assert groups[board.STAGES_LABEL]["cost_usd"] == 0.4  # the stage's "Agent runs" is named for what it is
+    first = groups["Implementer, first run"]
+    assert (first["runs"], first["turns"], first["cost_usd"]) == (2, 8, 0.8)
+    assert first["tokens"] == {"input": 15, "cache_write": 1, "cache_read": 3, "output": 5}  # summed across units
+    assert groups["Reviewer"]["tokens"] is None
+    assert "cost_by_card" not in out  # the overview only: no card-by-card list

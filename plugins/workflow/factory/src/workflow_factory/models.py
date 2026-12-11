@@ -66,10 +66,19 @@ class Policy(BaseModel):
     # where the worktrees go, relative to the project root; init writes .wfactory/worktrees,
     # the default keeps the path of factories created before it was configurable
     worktrees_dir: str = ".claude/worktrees"
+    # the factory's folder in the project: the resolution config, the links to the user's skills
+    # and, by default, the worktrees (`<wfactory_dir>/worktrees`); `wfactory init --wfactory-dir`
+    wfactory_dir: str = ".wfactory"
+    # add a marked block to the project's .gitignore with what the factory generates (worktrees, the
+    # links to the user's skills, the run state); committed with the feature documents at init
+    update_gitignore: bool = True
     # agent CLI that runs the roles (see workflow_factory.agents), and per-role overrides
     agent: str = "claude"
     agents: dict[str, str] = Field(default_factory=dict)
     context: Literal["lean", "full"] = "lean"  # lean: only the role's plugins
+    # lean context: pick plugins, skills and MCP servers by stack and task from
+    # .wfactory/resolution.toml (see resolution.py); False: only the plugins of the stack
+    resolution: bool = True
     # role -> model; overrides DEFAULT_MODELS. "inherit" uses the Claude Code default.
     models: dict[str, str] = Field(default_factory=dict)
     max_review_rounds: int = Field(2, ge=0)  # fix rounds after a review; 0 turns the review off
@@ -83,6 +92,9 @@ class Policy(BaseModel):
     e2e_command: str | None = None
     max_test_fix_rounds: int = Field(2, ge=0)  # fix rounds after a failing suite
     test_timeout_s: int = Field(900, ge=1)
+    # project folder -> checks run after its tests pass (the project's validation group:
+    # lint, types, build); filled from `projects.<folder>.validate` of .wfactory/resolution.toml
+    validations: dict[str, list[str]] = Field(default_factory=dict)
 
     # skill: the implementer follows the stack's `*-feature-development` skill;
     # internal: it follows the stack profile kept by the factory itself (profiles.py).
@@ -115,8 +127,15 @@ class Policy(BaseModel):
         """Whether the factory commits: worktrees, or in-place on the feature branch."""
         return self.worktree or self.in_place
 
-    def test_command(self, stack: str | None) -> str | None:
-        return self.test_commands.get(stack or "") or self.test_commands.get("*")
+    def validation_commands(self, project: str | None) -> list[str]:
+        """Extra checks of a project after its tests (lint, types, build), by folder."""
+        return list(self.validations.get(project or "", [])) if project and project != "." else list(
+            self.validations.get(".", []))
+
+    def test_command(self, stack: str | None, project: str | None = None) -> str | None:
+        """Suite of a unit: its project's (monorepo, key = folder), else its stack's, else `*`."""
+        by_project = self.test_commands.get(project) if project and project != "." else None
+        return by_project or self.test_commands.get(stack or "") or self.test_commands.get("*")
 
     def agent_for(self, role: str) -> str:
         return self.agents.get(role, self.agent)
@@ -219,6 +238,13 @@ class Node(BaseModel):
     kind: Literal["enabler", "story"]
     title: str
     stack: str | None = None  # key of stacks.STACKS
+    project: str | None = None  # folder of the project in the repository ("." = root; monorepo: apps/api)
+    # every project the unit changes, the main one (`project`) first; empty: just `project`. The
+    # orchestrator verifies each one separately (its tests and its validation group).
+    projects: list[str] = Field(default_factory=list)
+
+    def all_projects(self) -> list[str]:
+        return list(self.projects) or ([self.project] if self.project else [])
     depends_on: list[str] = Field(default_factory=list)
     status: NodeStatus = NodeStatus.PENDING
     phase: UnitPhase | None = None
@@ -312,6 +338,14 @@ class Verification(BaseModel):
     warnings: list[str] = Field(default_factory=list)
 
 
+class ProjectRef(BaseModel):
+    """A project of the repository, recorded at init so later steps reuse it."""
+
+    path: str  # "." = the root
+    stack: str
+    test: str | None = None
+
+
 class Factory(BaseModel):
     schema_version: int = SCHEMA_VERSION
     feature: str
@@ -320,6 +354,7 @@ class Factory(BaseModel):
     # during the run, and the units and the integration start from it. None: started from HEAD.
     feature_branch: str | None = None
     policy: Policy = Field(default_factory=Policy)
+    projects: list[ProjectRef] = Field(default_factory=list)  # detected or declared at init
     stages: list[Stage] = Field(default_factory=list)  # empty: the plan was provided
     nodes: list[Node] = Field(default_factory=list)
     integration: Integration = Field(default_factory=Integration)

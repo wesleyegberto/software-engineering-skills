@@ -45,7 +45,7 @@ DEFAULT_FLOWS = {
         "intake -> implement": [
             "workflow-intake", "workflow-specify", "workflow-plan", "workflow-implement",
         ],
-        "factory": ["workflow-factory-run"],
+        "factory": ["workflow-factory"],
         "quick fix": ["workflow-quick-fix"],
     },
 }

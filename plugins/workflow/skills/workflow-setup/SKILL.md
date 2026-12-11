@@ -4,7 +4,7 @@ description: One-time, idempotent project setup for the workflow plugin. Creates
 metadata:
   scope: workflow
   author: Wesley Egberto
-  version: "1.0.1"
+  version: "1.1.0"
 ---
 
 # Workflow: Setup
@@ -19,12 +19,14 @@ You prepare a project so agents find the workflow history and the living documen
 | `.specs/fixes/` | Bug fixes already made (mini-specs), to check before fixing something similar |
 | `docs/project/` | Living project documentation: overview, system architecture, tech stack, data architecture, API strategy, deployment, development workflow. Entry point: `index.md` |
 | `docs/business/` | Living product documentation: business rules, processes, modules. Entry point: `index.md` |
+| the factory folder (`.wfactory/` by default; the `wfactory_dir` the project configures) | Local state of the workflow factory: its worktrees, the links to the user's skills and `resolution.toml`. Not versioned: the whole folder goes to `.gitignore` (Step 2) |
 
 ## Step 0 — Inspect the project
 
 At the repository root, check:
 - which instruction files exist: `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`;
 - whether a block between `<!-- workflow:start -->` and `<!-- workflow:end -->` already exists in them;
+- which folder the factory uses: `$WFACTORY_DIR` if set, else the `wfactory_dir` of an existing `.specs/features/*/factory.json` (its `policy`), else `.wfactory`; and whether `.gitignore` already ignores it (`git check-ignore -q <folder>/x`);
 - which of the four folders already exist, and whether `docs/project/` already has files (the convention uses names like `overview.md`, `tech-stack.md`, `system-architecture.md`, `data-architecture.md`, `api-strategy.md`, `deployment-strategy.md`, `development-workflow.md`).
 
 If a block already exists, tell the user this is an update and which parts will change.
@@ -44,6 +46,16 @@ Skip a question when the user already answered it in the request.
 For each enabled folder that does not exist, create it:
 - `.specs/features/` and `.specs/fixes/`: add an empty `.gitkeep`.
 - `docs/project/index.md` and `docs/business/index.md`: create the file from the templates below. Do **not** create empty stub documents for every topic; documents appear when someone writes them.
+
+**Factory folder in `.gitignore` (always, no question).** Add the whole factory folder (`/.wfactory/`, or the configured one, with a leading `/` and a trailing `/`) to the project's `.gitignore`, inside its own marked block, creating the file when it does not exist; if the user says they use another folder, use that one and name it in the report:
+
+```gitignore
+# >>> workflow (generated: not versioned)
+/.wfactory/
+# <<< workflow (generated: not versioned)
+```
+
+Skip it when `.gitignore` already ignores the folder, replace only the content of this block when it is already there (never duplicate it, never touch the rest of the file), and do not commit. Tell the user that `resolution.toml` lives in that folder and so stays local: to share it with the team, keep a copy elsewhere or add `!/.wfactory/resolution.toml` after an ignore of the folder's contents (`/.wfactory/*`) instead of the whole folder.
 
 Never overwrite or delete an existing file. If `docs/project/index.md` does not exist but the folder already has documents, build the index from those files (name + one-line description taken from each file's first heading or paragraph).
 
@@ -88,4 +100,4 @@ The `/workflow-*` skills read these folders on their own. Update a document only
 
 ## Step 4 — Report
 
-List what was created, what was updated and what was left untouched, and show the final block. Suggest the next step: `/workflow-explore-idea` for a new idea, `/workflow-quick-fix` for a fix. Do not commit anything unless the user asks.
+List what was created, what was updated (including the `.gitignore` block and which factory folder it names) and what was left untouched, and show the final block. Suggest the next step: `/workflow-explore-idea` for a new idea, `/workflow-quick-fix` for a fix. Do not commit anything unless the user asks.

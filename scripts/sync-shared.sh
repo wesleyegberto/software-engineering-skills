@@ -30,6 +30,11 @@ targets() {
     echo "verify.sh $skill"
   done
   echo "verify.sh plugins/java/skills/java-spring-boot-verification-loop"
+  echo "verify.sh plugins/programming-skills/skills/feature-development"
+  # references: the path under shared/ is also the path under the skill
+  for skill in $FEATURE_DEV_SKILLS plugins/programming-skills/skills/feature-development; do
+    echo "references/workflow-inputs.md $skill"
+  done
   echo "verify.sh plugins/workflow/skills/workflow-implement"
   echo "worktree.sh plugins/workflow/skills/workflow-implement"
 }
@@ -38,15 +43,17 @@ mode="${1:-sync}"
 status=0
 while read -r script skill; do
   src="$SHARED/$script"
-  dest="$REPO/$skill/scripts/$script"
+  case "$script" in */*) rel="$script" ;; *) rel="scripts/$script" ;; esac  # references/x.md stays where it is
+  dest="$REPO/$skill/$rel"
   [ -f "$src" ] || { echo "missing source: $src" >&2; exit 2; }
   [ -d "$REPO/$skill" ] || { echo "missing skill: $skill" >&2; exit 2; }
   if [ "$mode" = "--check" ]; then
-    if ! cmp -s "$src" "$dest"; then echo "out of date: $skill/scripts/$script"; status=1; fi
+    if ! cmp -s "$src" "$dest"; then echo "out of date: $skill/$rel"; status=1; fi
   else
     mkdir -p "$(dirname "$dest")"
-    cp "$src" "$dest"; chmod +x "$dest"
-    echo "synced: $skill/scripts/$script"
+    cp "$src" "$dest"
+    case "$dest" in *.sh) chmod +x "$dest" ;; esac
+    echo "synced: $skill/$rel"
   fi
 done < <(targets)
 

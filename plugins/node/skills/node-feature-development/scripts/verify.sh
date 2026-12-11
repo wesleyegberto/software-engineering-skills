@@ -10,12 +10,23 @@
 # never from memory. A gate the project does not configure is "NOT CONFIGURED", not passed.
 #
 # Usage:
-#   verify.sh [--stack java|node|react|nextjs|python]... [--root DIR] [--out FILE]
+#   verify.sh [--stack STACK]... [--project PATH[:STACK]]... [--root DIR] [--out FILE]
 #             [--log-dir DIR] [--skip gate,gate] [--security]
 #
-#   --stack     stack(s) to verify; repeatable. Default: detected from the project root
+#   STACK       java | node | react | nextjs | angular | python | ruby | php | go | rust | dotnet
+#   --stack     stack(s) to verify at the root; repeatable. Default: detected from the project root
 #               (fullstack projects get every detected stack).
+#   --project   monorepo: a project folder (relative to --root) to verify, with its own stack(s)
+#               detected there or given after a colon (apps/api:java); repeatable. The gates run
+#               from that folder and the report names it: `java (apps/api)`. A unit that touches
+#               several projects passes each one, to verify only those.
 #   --root      project root (default: current directory).
+#
+# With neither --stack nor --project: the stacks of the root and, when the root has no build
+# file of its own (or only groups workspaces: pnpm-workspace.yaml, turbo.json, nx.json, lerna.json,
+# package.json "workspaces", a Cargo or uv workspace), every project below it (3 levels deep,
+# skipping node_modules, target, build, dist, venvs and hidden folders). Paths with spaces are
+# not supported.
 #   --out       also write the Markdown report to FILE (e.g. .java-dev/verification.md).
 #   --log-dir   where the full output of each gate goes (default: a new temp dir).
 #   --skip      gates to skip: build, typecheck, static, lint, format, test, security, secrets.
@@ -34,12 +45,15 @@ LOG_DIR=""
 SKIP=","
 FORCE_SECURITY=0
 STACKS=""
+PROJECTS=""
+TAG=""  # " (apps/api)" while a project of a monorepo is verified
 
-usage() { sed -n '2,28p' "$0"; exit 2; }
+usage() { sed -n '2,40p' "$0"; exit 2; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --stack) STACKS="$STACKS ${2:?--stack needs a value}"; shift 2 ;;
+    --project) PROJECTS="$PROJECTS ${2:?--project needs a folder}"; shift 2 ;;
     --root) ROOT="${2:?--root needs a folder}"; shift 2 ;;
     --out) OUT="${2:?--out needs a file}"; shift 2 ;;
     --log-dir) LOG_DIR="${2:?--log-dir needs a folder}"; shift 2 ;;
@@ -66,15 +80,16 @@ mentions() { local pat="$1" f; shift; for f in "$@"; do [ -f "$f" ] && grep -qiE
 skipped() { case "$SKIP" in *",$1,"*) return 0 ;; esac; return 1; }
 
 # row <stack> <gate> <command> <result> <details> <log>
-row() { printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$5" "$6" >>"$ROWS"; }
+row() { printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$1$TAG" "$2" "$3" "$4" "$5" "$6" >>"$ROWS"; }
 
 # run_gate <stack> <gate> <kind: blocker|info> <details-fn or -> <command...>
 # Runs the command through bash -c, logs everything, records the row.
 run_gate() {
   local stack="$1" gate="$2" kind="$3" detail_fn="$4"; shift 4
-  local cmd="$*" log="$LOG_DIR/$stack-$gate.log" start rc result details=""
+  local cmd="$*" start rc result details="" log
+  log="$LOG_DIR/$(printf '%s' "$stack$TAG" | tr -c 'A-Za-z0-9._-' '_')-$gate.log"
   if skipped "$gate"; then row "$stack" "$gate" "$cmd" "SKIPPED" "--skip" "-"; return 0; fi
-  echo ">> [$stack] $gate: $cmd" >&2
+  echo ">> [$stack$TAG] $gate: $cmd" >&2
   start=$SECONDS
   CI=true bash -c "$cmd" >"$log" 2>&1
   rc=$?
@@ -87,7 +102,7 @@ run_gate() {
     result="FINDINGS"
   else
     result="FAIL"
-    { printf '### [%s] %s — exit %s\n\n```\n' "$stack" "$gate" "$rc"; tail -n 40 "$log"; printf '```\n\n'; } >>"$FAILS"
+    { printf '### [%s] %s — exit %s\n\n```\n' "$stack$TAG" "$gate" "$rc"; tail -n 40 "$log"; printf '```\n\n'; } >>"$FAILS"
   fi
   details="exit $rc, $((SECONDS - start))s${details:+; $details}"
   row "$stack" "$gate" "$cmd" "$result" "$details" "$log"
@@ -273,6 +288,7 @@ py_test_details() {
 
 verify_python() {
   local p="" cfg cov=""
+  rm -f "$LOG_DIR/pytest-junit.xml" "$LOG_DIR/coverage.json"  # another project's reports must not leak in
   cfg=$(ls pyproject.toml setup.cfg tox.ini requirements*.txt requirements/*.txt Pipfile 2>/dev/null)
   if [ -f uv.lock ] && command -v uv >/dev/null 2>&1; then p="uv run "
   elif [ -f poetry.lock ] && command -v poetry >/dev/null 2>&1; then p="poetry run "
@@ -302,32 +318,158 @@ verify_python() {
   else not_configured python security "pip-audit/bandit not available"; fi
 }
 
+# ---------- Go, Rust, .NET, Ruby, PHP ----------
+
+go_test_details() { echo "packages: $(grep -c '^ok' "$1") ok, $(grep -c '^FAIL' "$1") failed"; }
+
+verify_go() {
+  [ -f go.mod ] || { not_configured go build "no go.mod"; return; }
+  run_gate go build blocker - "go build ./..."
+  run_gate go static blocker - "go vet ./..."
+  if command -v golangci-lint >/dev/null 2>&1 && has .golangci.yml .golangci.yaml .golangci.toml; then
+    run_gate go lint blocker - "golangci-lint run"
+  else not_configured go lint "golangci-lint not configured"; fi
+  run_gate go test blocker go_test_details "go test ./..."
+  if command -v govulncheck >/dev/null 2>&1; then run_gate go security info - "govulncheck ./..."
+  else not_configured go security "govulncheck not installed"; fi
+}
+
+verify_rust() {
+  [ -f Cargo.toml ] || { not_configured rust build "no Cargo.toml"; return; }
+  run_gate rust build blocker - "cargo build --all-targets"
+  if cargo fmt --version >/dev/null 2>&1; then run_gate rust format blocker - "cargo fmt --check"
+  else not_configured rust format "rustfmt not installed"; fi
+  if cargo clippy --version >/dev/null 2>&1; then run_gate rust static blocker - "cargo clippy --all-targets -- -D warnings"
+  else not_configured rust static "clippy not installed"; fi
+  run_gate rust test blocker - "cargo test"
+  if cargo audit --version >/dev/null 2>&1; then run_gate rust security info - "cargo audit"
+  else not_configured rust security "cargo-audit not installed"; fi
+}
+
+verify_dotnet() {
+  has "*.sln" "*.slnx" "*.csproj" "*.fsproj" || { not_configured dotnet build "no solution or project file"; return; }
+  run_gate dotnet build blocker - "dotnet build --nologo -v q"
+  run_gate dotnet test blocker - "dotnet test --nologo --no-build"
+  run_gate dotnet security info - "dotnet list package --vulnerable --include-transitive"
+}
+
+verify_ruby() {
+  [ -f Gemfile ] || { not_configured ruby build "no Gemfile"; return; }
+  if has .rubocop.yml; then run_gate ruby lint blocker - "bundle exec rubocop"
+  else not_configured ruby lint "no .rubocop.yml"; fi
+  if [ -d spec ] || has .rspec; then run_gate ruby test blocker - "bundle exec rspec"
+  elif [ -d test ]; then run_gate ruby test blocker - "bundle exec rake test"
+  else not_configured ruby test "no spec/ or test/ folder"; fi
+  if command -v bundler-audit >/dev/null 2>&1; then run_gate ruby security info - "bundler-audit check"
+  else not_configured ruby security "bundler-audit not installed"; fi
+}
+
+verify_php() {
+  [ -f composer.json ] || { not_configured php build "no composer.json"; return; }
+  if [ -x vendor/bin/phpstan ] && has phpstan.neon phpstan.neon.dist; then run_gate php static blocker - "vendor/bin/phpstan analyse --no-progress"
+  else not_configured php static "phpstan not configured"; fi
+  if [ -x vendor/bin/phpcs ] && has phpcs.xml phpcs.xml.dist; then run_gate php lint blocker - "vendor/bin/phpcs"
+  else not_configured php lint "phpcs not configured"; fi
+  if mentions '"test"[[:space:]]*:' composer.json; then run_gate php test blocker - "composer test"
+  elif [ -x vendor/bin/phpunit ]; then run_gate php test blocker - "vendor/bin/phpunit"
+  else not_configured php test "no composer test script and no phpunit"; fi
+  run_gate php security info - "composer audit"
+}
+
 # ---------- detection and report ----------
 
+# groups packages without being a project itself
+is_container() {
+  has pnpm-workspace.yaml turbo.json nx.json lerna.json && return 0
+  mentions '"workspaces"' package.json && return 0
+  mentions '\[tool\.uv\.workspace\]' pyproject.toml && return 0
+  return 1
+}
+
+# stacks whose own signals are in the current folder
 detect() {
   local found=""
   has pom.xml "build.gradle*" && found="$found java"
   if [ -f package.json ]; then
-    if has nest-cli.json; then found="$found node"
+    if has angular.json; then found="$found angular"
+    elif has nest-cli.json; then found="$found node"
     elif has "next.config.*"; then found="$found nextjs"
     elif has src/App.tsx src/App.jsx; then found="$found react"
-    else found="$found node"; fi
+    elif ! is_container; then found="$found node"; fi
   fi
   has pyproject.toml Pipfile requirements.txt && found="$found python"
+  has Gemfile && found="$found ruby"
+  has composer.json && found="$found php"
+  has go.mod && found="$found go"
+  if has Cargo.toml && ! { mentions '^\[workspace\]' Cargo.toml && ! mentions '^\[package\]' Cargo.toml; }; then found="$found rust"; fi
+  has "*.csproj" "*.fsproj" "*.sln" "*.slnx" && found="$found dotnet"
   echo "$found"
 }
 
-[ -n "$STACKS" ] || STACKS=$(detect)
-[ -n "$(echo $STACKS)" ] || { echo "no stack detected in $ROOT_ABS (use --stack)" >&2; exit 2; }
+family() { case "$1" in node|nextjs|react|angular) echo node ;; *) echo "$1" ;; esac; }
 
-for s in $STACKS; do
+# "path:stack" of every project: the root's own stacks, else (monorepo) those of the folders below
+find_projects() {
+  local found dir s fam taken p fs
+  found=$(detect)
+  if [ -n "$(echo $found)" ]; then
+    for s in $found; do echo ".:$s"; done
+    return
+  fi
+  taken=$(mktemp "${TMPDIR:-/tmp}/verify-projects.XXXXXX")
+  while IFS= read -r dir; do
+    dir="${dir#./}"
+    found=$(cd "$dir" && detect)
+    for s in $found; do
+      fam=$(family "$s")
+      while IFS=: read -r p fs; do
+        case "$dir/" in "$p"/*) [ "$(family "$fs")" = "$fam" ] && continue 2 ;; esac
+      done <"$taken"
+      echo "$dir:$s" >>"$taken"
+    done
+  done < <(find . -mindepth 1 -maxdepth 3 -type d \( -name node_modules -o -name target -o -name build -o -name dist \
+             -o -name out -o -name venv -o -name env -o -name vendor -o -name coverage -o -name site-packages \
+             -o -name __pycache__ -o -name '.*' \) -prune -o -type d -print | sort)
+  cat "$taken"; rm -f "$taken"
+}
+
+TARGETS=""  # "path:stack" tokens: where each gate set runs
+if [ -n "$(echo $PROJECTS)" ]; then
+  for pr in $PROJECTS; do
+    path="${pr%%:*}"; path="${path#./}"; path="${path%/}"; [ -n "$path" ] || path="."
+    [ -d "$ROOT_ABS/$path" ] || { echo "no such project folder: $path" >&2; exit 2; }
+    if [ "$pr" != "${pr%%:*}" ]; then TARGETS="$TARGETS $path:${pr#*:}"; continue; fi
+    found=$(cd "$ROOT_ABS/$path" && detect)
+    [ -n "$(echo $found)" ] || { echo "no stack detected in $path (use $path:STACK)" >&2; exit 2; }
+    for s in $found; do TARGETS="$TARGETS $path:$s"; done
+  done
+elif [ -n "$(echo $STACKS)" ]; then
+  for s in $STACKS; do TARGETS="$TARGETS .:$s"; done
+else
+  TARGETS=$(find_projects | tr '\n' ' ')
+fi
+[ -n "$(echo $TARGETS)" ] || { echo "no stack detected in $ROOT_ABS (use --stack or --project)" >&2; exit 2; }
+
+STACKS=""
+for t in $TARGETS; do
+  path="${t%%:*}"; s="${t#*:}"
+  cd "$ROOT_ABS/$path" || { echo "cannot enter $path" >&2; exit 2; }
+  TAG=""; [ "$path" = "." ] || TAG=" ($path)"
+  STACKS="$STACKS $s$TAG"
   case "$s" in
     java) verify_java ;;
-    node|react|nextjs) verify_node "$s" ;;
+    node|react|nextjs|angular) verify_node "$s" ;;
     python) verify_python ;;
+    go) verify_go ;;
+    rust) verify_rust ;;
+    dotnet) verify_dotnet ;;
+    ruby) verify_ruby ;;
+    php) verify_php ;;
     *) echo "unknown stack: $s" >&2; exit 2 ;;
   esac
 done
+cd "$ROOT_ABS" || exit 2
+TAG=""
 
 blockers_failed=$(awk -F'\t' '$4 == "FAIL"' "$ROWS" | wc -l | tr -d ' ')
 

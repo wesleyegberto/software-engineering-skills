@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PLUGIN_NAMES = ("architecture", "devops", "docs", "frontend", "java", "node",
                 "programming-skills", "python", "workflow")
 # Claude Code only: not linted (they still get stripped when staged).
-CLAUDE_ONLY = ("plugins/workflow/factory/", "plugins/workflow/skills/workflow-factory-run/",
+CLAUDE_ONLY = ("plugins/workflow/factory/", "plugins/workflow/skills/workflow-factory/",
                "plugins/programming-skills/skills/terminal-monitor/")
 
 HINT = re.compile(r" ?\(`(?:AskUserQuestion|Agent|Skill|TaskStop|EnterWorktree|ExitWorktree)`[^()\n]*\)")

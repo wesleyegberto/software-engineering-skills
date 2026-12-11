@@ -194,6 +194,13 @@ def _verification_lines(factory: Factory) -> list[str]:
     return lines
 
 
+def _stack(n: Node) -> str:
+    """Stack of a unit and, in a monorepo, its project folder."""
+    if not n.stack:
+        return "—"
+    return f"{n.stack} (`{n.project}`)" if n.project and n.project != "." else n.stack
+
+
 def render_status(factory: Factory, folder: Path | None = None) -> str:
     """Status table; with the feature folder, unmet scenarios also show their title."""
     from . import coverage  # coverage -> plan -> stacks: import late, state is imported everywhere
@@ -208,10 +215,11 @@ def render_status(factory: Factory, folder: Path | None = None) -> str:
     for n in factory.nodes:
         deps = ", ".join(n.depends_on) or "—"
         lines.append(
-            f"| {n.id} | {n.kind} | {n.title} | {n.stack or '—'} | {deps} | "
+            f"| {n.id} | {n.kind} | {n.title} | {_stack(n)} | {deps} | "
             f"{_ICON[n.status]} {n.status.value} | {_tests(n)} | {_review(n)} | {n.attempts} | ${n.cost_usd:.2f} |"
         )
-    total = sum(n.cost_usd for n in factory.nodes) + sum(s.cost_usd for s in factory.stages)
+    total = (sum(n.cost_usd for n in factory.nodes) + sum(s.cost_usd for s in factory.stages)
+             + factory.verification.cost_usd)
     lines += ["", f"Total cost (nominal): ${total:.2f}"]
     cmds = factory.policy.test_commands
     lines.append("Tests: " + (", ".join(f"{k}: `{v}`" for k, v in cmds.items())

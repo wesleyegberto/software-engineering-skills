@@ -75,6 +75,25 @@ def _conventions_line() -> str:
             "with Glob `**/workflow-intake/references/conventions.md`; go on without it if not found.")
 
 
+def project_note(node: Node) -> str:
+    """Where a monorepo unit works: its project folder(s); nothing at the root of a single project."""
+    paths = node.all_projects()
+    if not paths or paths == ["."]:
+        return ""
+    label = STACKS[node.stack].label if node.stack in STACKS else "stack not detected"
+    if len(paths) == 1:
+        where = f"the project in `{paths[0]}/` of this repository ({label})"
+    else:
+        others = ", ".join(f"`{p}/`" for p in paths[1:])
+        where = (f"the projects {', '.join(f'`{p}/`' for p in paths)}: the main one, `{paths[0]}/` "
+                 f"({label}), and also {others}")
+    return (f"\n## Project\nThis unit belongs to {where}. Work there: run each project's build and "
+            "tests from its own folder, and follow its own conventions. The orchestrator verifies "
+            "every one of these projects separately, so each must pass on its own. Paths in the plan "
+            "are relative to the repository root. Touch other projects only for what the unit's tasks "
+            "ask.\n")
+
+
 def unit_scenarios(folder: Path, block: str) -> str:
     """Section with the spec scenarios the unit delivers, copied from spec.md. The spec stays in
     the reference files for the rest (use cases, contracts); this only spares the search."""
@@ -98,11 +117,11 @@ def implement_prompt(folder: Path, factory: Factory, node: Node, block: str,
              if enabler else
              "Implement all tasks of this story, verify each acceptance criterion, "
              "do not implement other stories.")
-    command = factory.policy.test_command(node.stack) or (stack.test_command if stack else None)
+    command = factory.policy.test_command(node.stack, node.project) or (stack.test_command if stack else None)
     tests = (f" Run the tests with `{command}`: the orchestrator runs this same command after your "
              "handoff and sends the unit back to you if it fails." if command else "")
     how = (f"{_load(stack.skill)} and follow it, starting at its implementation phase.{tests}"
-           if stack else
+           if stack and stack.skill else
            f"No stack-specific skill was detected: implement directly, following the project's patterns.{tests}")
     retry = (f"\n## Previous attempt\nA previous attempt ended with: {previous}\n"
              "The working directory may hold partial work from it: inspect it before changing anything.\n"
@@ -119,7 +138,7 @@ verification step.
     return f"""Implement this {'enabler' if enabler else 'user story'} as part of the {factory.feature} feature.
 
 ## {'Enabler' if enabler else 'Story'} to implement
-{block}{unit_scenarios(folder, block)}
+{block}{project_note(node)}{unit_scenarios(folder, block)}
 ## How
 {how}
 
@@ -189,7 +208,7 @@ def internal_implement_prompt(folder: Path, factory: Factory, node: Node, block:
     `*-feature-development` skill. The knowledge skills are loaded on demand."""
     p: StackProfile = profile(node.stack)
     enabler = node.kind == "enabler"
-    command = factory.policy.test_command(node.stack)
+    command = factory.policy.test_command(node.stack, node.project)
     scope = ("Stay within the enabler's scope; do not implement user stories."
              if enabler else
              "Implement all tasks of this story and nothing from other stories.")
@@ -213,7 +232,7 @@ def internal_implement_prompt(folder: Path, factory: Factory, node: Node, block:
     return f"""You are {p.persona}. Implement this {'enabler' if enabler else 'user story'} of the {factory.feature} feature.
 
 ## {'Enabler' if enabler else 'Story'} to implement
-{block}{unit_scenarios(folder, block)}
+{block}{project_note(node)}{unit_scenarios(folder, block)}
 ## Reference files (read before implementing; paths only)
 {refs}
 {retry}
@@ -312,7 +331,7 @@ def review_prompt(folder: Path, factory: Factory, node: Node, block: str, handof
     return f"""Review the implementation of this {'enabler' if node.kind == 'enabler' else 'user story'} of the {factory.feature} feature.
 
 ## Unit under review
-{block}{unit_scenarios(folder, block)}
+{block}{project_note(node)}{unit_scenarios(folder, block)}
 ## What to review
 Only the uncommitted work in the current directory: run `git status`, `git diff HEAD` and read the
 untracked files. Do not review code that was already committed. Files the implementer reported:
@@ -341,21 +360,45 @@ The skill's verdict and findings, in the answer schema; summary: two or three se
 """
 
 
+def verification_groups(factory: Factory) -> dict[tuple[str, str], list[str]]:
+    """What the feature verification reviews, by project: `(label, stack) -> files`.
+
+    A monorepo is split by project folder (two Java services are two groups, each with the files
+    of its units under its folder); a single project, or a unit with no project, by stack. A unit
+    that marks several projects contributes to each: its files go to the project whose folder
+    holds them, and the ones outside every folder to its main project.
+    """
+    stack_of = {p.path: p.stack for p in factory.projects}
+    groups: dict[tuple[str, str], list[str]] = {}
+    for n in factory.nodes:
+        paths = n.all_projects()
+        if not paths or paths == ["."]:
+            if n.stack in STACKS:
+                groups.setdefault((n.stack, n.stack), []).extend(n.handoff.files if n.handoff else [])
+            continue
+        owned = {path: [] for path in paths}
+        for f in (n.handoff.files if n.handoff else []):
+            inside = [p for p in paths if f == p or f.startswith(p.rstrip("/") + "/")]
+            owned[max(inside, key=len) if inside else paths[0]].append(f)
+        for path, files in owned.items():
+            stack = n.stack if path == n.project else stack_of.get(path)
+            if stack in STACKS:
+                groups.setdefault((f"{path} ({stack})", stack), []).extend(files)
+    return dict(sorted(groups.items()))
+
+
 def verify_prompt(folder: Path, factory: Factory, base: str, head: str, suite: str) -> str:
     """Feature verification: the integrated work against the PRD and the spec (read-only)."""
     refs = "\n".join(_verify_references(folder)) or "- (none)"
-    by_stack: dict[str, list[str]] = {}
-    for n in factory.nodes:
-        if n.stack in STACKS:
-            by_stack.setdefault(n.stack, []).extend(n.handoff.files if n.handoff else [])
-    if len(by_stack) > 1:
+    groups = verification_groups(factory)
+    if len(groups) > 1:
         review = "\n" + "\n".join(
-            f"- {key} → {review_criteria(STACKS[key].review_skill)} → "
+            f"- {label} → {review_criteria(STACKS[stack].review_skill)} → "
             + (", ".join(sorted(set(files))) or "its units' files")
-            for key, files in sorted(by_stack.items()))
+            for (label, stack), files in groups.items())
     else:
-        key = next(iter(by_stack), "")
-        review = review_criteria(STACKS[key].review_skill if key else _DEFAULT_REVIEW_SKILL)
+        stack = next(iter(groups), ("", ""))[1]
+        review = review_criteria(STACKS[stack].review_skill if stack else _DEFAULT_REVIEW_SKILL)
     mapped = "\n".join(f"- {n.id}: {t}" for n in factory.nodes if n.handoff
                        for t in n.handoff.scenario_tests) or "- (none given: find the tests yourself)"
     return f"""Verify the whole {factory.feature} feature against its PRD and spec, now that every unit is integrated.

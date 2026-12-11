@@ -13,6 +13,20 @@ _FIELD = r"^\*\*{name}:?\*\*:? *(.*)$"
 _REF = re.compile(r"\b(?:(Enabler|Story) +(\d+)|([ES])(\d+))\b", re.I)
 
 
+def _mentioned(block: str, projects: list[stacks.Project], declared: list[str]) -> list[str]:
+    """Project folders a unit's text names (`apps/api/src/...`) that its `**Project:**` does not list.
+
+    Only in a monorepo (more than one project folder), and never the root. The text of the `Depends on`
+    / `Blocks` lines is left out: naming another unit's project there is not touching it.
+    """
+    folders = sorted({p.path for p in projects if p.path != "."})
+    if len({p.path for p in projects}) < 2 or not declared:
+        return []
+    text = "\n".join(l for l in block.splitlines() if not re.match(r"^\*\*(Depends on|Blocks):", l, re.I))
+    return [f for f in folders if f not in declared and not any(d.startswith(f + "/") for d in declared)
+            and re.search(rf"(?<![\w./-]){re.escape(f)}/", text)]
+
+
 def _ids(text: str) -> list[str]:
     out: list[str] = []
     for word, n1, letter, n2 in _REF.findall(text):
@@ -46,18 +60,36 @@ def import_plan(folder: Path, repo: Path) -> Factory:
     blocks = unit_blocks(text)
     if not blocks:
         raise ValueError(f"no '## Enabler N: ...' or '## Story N: ...' in {folder / 'plan.md'}")
-    detected = stacks.detect(repo)
+    projects = stacks.merge_projects(stacks.detect_projects(repo),
+                                     [p for p, _ in stacks.read_declared(folder)])
     nodes: dict[str, Node] = {}
     blocked_by: dict[str, list[str]] = {}
     for m in _HEADING.finditer(text):
         ident = f"{m.group(1)[0].upper()}{m.group(2)}"
         block = blocks[ident]
+        listed = [p for p in re.split(r"[,;]| and ", _field(block, "Project")) if p.strip()]
+        project, warning = stacks.resolve(projects, block, project=listed[0] if listed else "",
+                                          stack=_field(block, "Stack"))
+        warnings = [warning] if warning else []
+        paths = [project.path] if project else []
+        for extra in listed[1:]:  # the unit changes more projects: each is verified on its own
+            other, why = stacks.resolve(projects, block, project=extra)
+            if other and other.path not in paths:
+                paths.append(other.path)
+            elif why:
+                warnings.append(why)
+        for other in _mentioned(block, projects, paths):
+            warnings.append(f"its tasks mention `{other}/`, a project the unit does not declare: list it in "
+                            f"`**Project:**` (the unit is then tested and verified there too) or split the story")
         nodes[ident] = Node(
             id=ident,
             kind="enabler" if ident[0] == "E" else "story",
             title=m.group(3).strip(),
-            stack=stacks.pick(detected, block),
+            stack=project.stack if project else None,
+            project=project.path if project else None,
+            projects=paths if len(paths) > 1 else [],
             depends_on=[d for d in _ids(_field(block, "Depends on")) if d != ident],
+            warnings=warnings,
         )
         for target in _ids(_field(block, "Blocks")):
             blocked_by.setdefault(target, []).append(ident)

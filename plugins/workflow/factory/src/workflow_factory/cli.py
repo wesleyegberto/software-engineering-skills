@@ -11,8 +11,9 @@ from contextlib import contextmanager
 from collections.abc import Iterator
 from pathlib import Path
 
-from . import agents, coverage, engine, heartbeat, pipeline, plan, profiles, registry, stacks, state, tester, worktree
-from .models import DEFAULT_MODELS, Autonomy, Factory, NodeStatus
+from . import (agents, coverage, engine, heartbeat, pipeline, plan, profiles, registry, resolution,
+               stacks, state, tester, worktree)
+from .models import DEFAULT_MODELS, Autonomy, Factory, NodeStatus, ProjectRef
 from .worktree import WorktreeError
 
 STAGES = ("readiness", "spec", "prd", "plan")  # "prd": name of the spec stage before workflow 2.0
@@ -124,8 +125,11 @@ def _init(a: argparse.Namespace) -> int:
                                "make an initial commit or use --no-worktree")
     policy.worktree = not (a.no_worktree or a.in_place)
     policy.in_place = a.in_place
-    policy.worktrees_dir = ".wfactory/worktrees"
+    policy.update_gitignore = not a.no_gitignore
+    policy.wfactory_dir = resolution.dir_name(a.wfactory_dir)
+    policy.worktrees_dir = f"{policy.wfactory_dir.rstrip('/')}/worktrees"
     policy.context = a.context
+    policy.resolution = not a.no_resolution
     policy.autonomy = Autonomy(a.autonomy)
     policy.parallel = a.parallel
     policy.open_pr = not a.no_pr
@@ -143,14 +147,26 @@ def _init(a: argparse.Namespace) -> int:
         for target in (DEFAULT_MODELS if role == "all" else [role]):
             policy.models[target] = model
     policy.e2e_command = a.e2e_command
+    # Projects: what the repository has, with what the feature's codebase-analysis.md declares on top
+    # (its `## Projects` table); recorded so the later steps reuse them instead of detecting again.
+    declared = stacks.read_declared(folder)
+    projects = stacks.merge_projects(stacks.detect_projects(repo), [p for p, _ in declared])
+    declared_test = {(p.path, p.stack): t for p, t in declared if t}
+    group = (resolution.load_config(repo, policy.wfactory_dir).get("projects", {})
+             if resolution.config_file(repo, policy.wfactory_dir).is_file() else {})
     if a.test_command:
         policy.test_commands = {"*": a.test_command}
     elif not a.no_tests:
-        found = {s: tester.detect_command(repo, s) for s in stacks.detect(repo)}
-        policy.test_commands = {s: c for s, c in found.items() if c}
+        found = {p.key: (group.get(p.path, {}).get("test_command") or declared_test.get((p.path, p.stack))
+                         or tester.detect_command(repo, p.stack, p.path)) for p in projects}
+        policy.test_commands = {k: c for k, c in found.items() if c}
         if not policy.test_commands:
             print("warning: no test command detected; the test step is turned off "
                   "(use --test-command)", file=sys.stderr)
+    if not a.no_tests:  # each project's validation group (lint, types, build), from the config
+        policy.validations = {path: list(g["validate"]) for path, g in group.items() if g.get("validate")}
+    factory.projects = [ProjectRef(path=p.path, stack=p.stack,
+                                   test=policy.test_command(p.stack, p.path)) for p in projects]
     if policy.uses_git:
         factory.base_branch, factory.feature_branch = _feature_branch(folder, repo, a.base)
     else:  # no branches, no commits: the work stays in the project directory
@@ -164,6 +180,10 @@ def _init(a: argparse.Namespace) -> int:
     state.save(folder, factory)
     if factory.feature_branch:
         pipeline.exclude_run_state(folder, repo, policy.worktrees_dir)
+        if policy.commit_docs:  # otherwise a modified .gitignore would leave the checkout dirty
+            note = pipeline.update_gitignore(folder, repo, policy)
+            if note:
+                print(note, file=sys.stderr)
         warning = pipeline.sync_docs(folder, repo, factory,
                                      f"docs({factory.feature}): add the feature documents")
         if warning:
@@ -172,6 +192,9 @@ def _init(a: argparse.Namespace) -> int:
     if factory.nodes:  # a plan.md given at init: no plan stage checked it against the spec
         for problem in coverage.check(folder)[0]:
             print(f"warning: coverage: {problem}", file=sys.stderr)
+    for n in factory.nodes:
+        for w in n.warnings:
+            print(f"warning: {n.id}: {w}", file=sys.stderr)
     if any(n.stack is None for n in factory.nodes):
         print("warning: no stack detected; the units run without a stack-specific skill", file=sys.stderr)
     print(state.render_status(factory, folder))
@@ -287,17 +310,110 @@ def _clean(a: argparse.Namespace) -> int:
     return 0
 
 
+def _suggestion_table(found: list) -> str:
+    """One row per skill: where it comes from, the stacks and the tasks it was mapped to."""
+    rows: dict[str, dict] = {}
+    for s in found:
+        r = rows.setdefault(s.name, {"origin": ("mcp" if s.source == "mcp" else "plugin" if s.source not in ("user", "project")
+                                                else "company" if s.company else "yours"),
+                                     "stacks": s.stacks, "kinds": [], "why": s.reason})
+        if s.kind:
+            r["kinds"].append(s.kind)
+    head = ("Skill", "Origin", "Stacks", "Tasks", "Why")
+    body = [(n, r["origin"], ",".join(r["stacks"]) or "any", ",".join(r["kinds"]) or "-",
+             (r["why"][:70] + "...") if len(r["why"]) > 70 else r["why"]) for n, r in rows.items()]
+    width = [max(len(x[i]) for x in [head, *body]) for i in range(5)]
+    line = lambda cols: "  ".join(c.ljust(w) for c, w in zip(cols, width)).rstrip()  # noqa: E731
+    return "\n".join([line(head), line(["-" * w for w in width]), *(line(b) for b in body)])
+
+
+def _classify(repo: Path, cfg: dict, model: str | None):
+    """The model's map of the user's skills; prints what it is about to do, since it costs tokens."""
+    print("Asking a model to map your skills to stacks and tasks (names and descriptions only)...",
+          file=sys.stderr)
+    return resolution.classify(repo, cfg=cfg, model=model or resolution.CLASSIFY_MODEL)
+
+
+def _resolve_cmd(a: argparse.Namespace) -> int:
+    """`wfactory resolve init|show|suggest`: what each stack and task gets loaded."""
+    repo = a.repo.resolve() if a.repo else (worktree.toplevel(Path.cwd()) or Path.cwd())
+    wdir = resolution.dir_name(a.wfactory_dir)
+    path = resolution.config_file(repo, wdir)
+    if a.action == "init":
+        if path.exists() and not a.force:
+            raise ValueError(f"{path} already exists (use --force to rewrite it)")
+        cfg = resolution.default_config()
+        cfg = resolution.add_project_groups(repo, cfg)  # monorepo: a validation group per project
+        if a.classify:
+            found, cost = _classify(repo, cfg, a.model)
+            cfg = resolution.apply_suggestions(repo, found, cfg)
+            print(f"classified {len({s.name for s in found})} skill(s) of yours (cost ${cost:.4f})")
+        elif a.with_suggestions:
+            found, _ = resolution.suggest(repo, cfg)
+            cfg = resolution.apply_suggestions(
+                repo, [s for s in found if s.stacks or not cfg["kinds"][s.kind].get("roles")], cfg)
+        print(f"wrote {resolution.write_config(repo, cfg, wdir)}")
+        print("edit it to change the mapping; `enabled = false` turns the resolution off")
+        return 0
+    cfg = resolution.load_config(repo, wdir)
+    if a.action == "show":
+        mode = ("off (enabled = false): only the plugins of the stack are loaded" if not cfg["enabled"] else
+                f"{path} (edited by you)" if path.is_file() else
+                "no config file: defaults plus the skills of yours discovered on each run")
+        print(f"Resolution: {mode}")
+        print(f"Restrict skills: {'yes' if cfg['restrict_skills'] else 'no'}")
+        detected = [p.stack for p in stacks.detect_projects(repo)]
+        for key in ([a.stack] if a.stack else list(dict.fromkeys(detected)) or list(cfg["stacks"])):
+            if key not in cfg["stacks"]:
+                raise ValueError(f"unknown stack: {key} (use: {', '.join(cfg['stacks'])})")
+            print(f"\n== {key}")
+            for kind, items in resolution.effective(repo, key, cfg).items():
+                print(f"  {kind:<13} {', '.join(items) if items else '-'}")
+        for kind, d in cfg["kinds"].items():
+            if d.get("mcp"):
+                print(f"MCP of kind {kind}: {', '.join(d['mcp'])}")
+        for path, group in cfg.get("projects", {}).items():
+            print(f"\n== project {path} ({group.get('stack') or '?'})")
+            print(f"  test_command  {group.get('test_command') or '-'}")
+            print(f"  validate      {', '.join(group.get('validate', [])) or '-'}")
+            for kind in resolution.kind_names(cfg):
+                if group.get(kind):
+                    print(f"  {kind:<13} {', '.join(group[kind])}")
+        servers = resolution.mcp_servers(repo)
+        print("\nMCP servers available: " + (", ".join(sorted(servers)) or "none"))
+        return 0
+    if a.classify:
+        found, cost = _classify(repo, cfg, a.model)
+        unplaced = []
+        print(f"(classified by {a.model or resolution.CLASSIFY_MODEL}, cost ${cost:.4f})")
+    else:
+        found, unplaced = resolution.suggest(repo, cfg)
+    if not found:
+        print("No skill of yours to suggest.")
+    if found:
+        print(_suggestion_table(found))
+    if unplaced:
+        print(f"\nNot placed (no stack or task word matched; add words under [keywords]): {', '.join(unplaced)}")
+    if a.apply and found:
+        cfg = resolution.apply_suggestions(repo, found, cfg)
+        cfg = resolution.add_project_groups(repo, cfg)
+        print(f"\nwrote {resolution.write_config(repo, cfg, wdir)} (this file now fixes the mapping)")
+    elif found:
+        print("\nAdd them to the config with `wfactory resolve suggest --apply`.")
+    return 0
+
+
 def _stacks(only: str | None) -> int:
     """Shows the profile of each stack: team, structure, instructions, skills, tests and gates."""
-    keys = [only] if only else list(profiles.PROFILES)
+    keys = [only] if only else list(stacks.STACKS)
     for key in keys:
-        if key not in profiles.PROFILES:
-            raise ValueError(f"unknown stack: {key} (use: {', '.join(profiles.PROFILES)})")
-        p, s = profiles.PROFILES[key], stacks.STACKS[key]
+        if key not in stacks.STACKS:
+            raise ValueError(f"unknown stack: {key} (use: {', '.join(stacks.STACKS)})")
+        p, s = profiles.profile(key), stacks.STACKS[key]
         print(f"## {s.label} ({key})")
         print(f"Persona: {p.persona}")
         print(f"Delivers: {p.structure}")
-        print(f"Plugin: {s.plugin} · process skill (skill mode): {s.skill} · review: {s.review_skill}")
+        print(f"Plugin: {s.plugin or '-'} · process skill (skill mode): {s.skill or '- (generic flow)'} · review: {s.review_skill}")
         print("Team:")
         for role in ("explorer", "designer", "developer", "tester", "reviewer"):
             print(f"  {role:10} {getattr(p.team, role)}")
@@ -370,6 +486,15 @@ def main(argv: list[str] | None = None) -> int:
                         "(git-ignored files stay out); by default only the declared files are committed")
     i.add_argument("--context", choices=["lean", "full"], default="lean",
                    help="lean: only the role's plugins; full: every plugin the user has")
+    i.add_argument("--wfactory-dir", metavar="DIR",
+                   help="the factory's folder in the project: resolution.toml, the links to your skills and "
+                        "the worktrees (default: $WFACTORY_DIR, else .wfactory)")
+    i.add_argument("--no-gitignore", action="store_true",
+                   help="do not add the folders the factory generates (worktrees, links, run state) to the "
+                        "project's .gitignore; they stay excluded locally in .git/info/exclude")
+    i.add_argument("--no-resolution", action="store_true",
+                   help="do not pick skills and MCP servers by stack and task (.wfactory/resolution.toml): "
+                        "load only the plugins of the stack")
     i.add_argument("--test-command", help="suite command (default: detected from the stack)")
     i.add_argument("--no-tests", action="store_true", help="turn off the orchestrator's test step")
     i.add_argument("--e2e-command", help="end-to-end suite run on the integration branch "
@@ -406,13 +531,30 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--read-only", action="store_true",
                    help="turn off the answer, approve and resume-run actions")
     d.add_argument("--no-serve", action="store_true", help="apply --scan/--prune without starting the server")
+    r = sub.add_parser("resolve", help="plugins, skills and MCP servers each stack and task gets")
+    r.add_argument("action", choices=["init", "show", "suggest"],
+                   help="init: write .wfactory/resolution.toml; show: the effective mapping; "
+                        "suggest: skills of yours that fit a stack")
+    r.add_argument("stack", nargs="?", help="show: one stack")
+    r.add_argument("--wfactory-dir", metavar="DIR",
+                   help="the factory's folder in the project (default: $WFACTORY_DIR, else .wfactory)")
+    r.add_argument("--repo", type=Path, help="project root (default: the current repository)")
+    r.add_argument("--force", action="store_true", help="init: rewrite an existing file")
+    r.add_argument("--with-suggestions", action="store_true", help="init: include the suggested skills of yours")
+    r.add_argument("--classify", action="store_true",
+                   help="init, suggest: have a model map your skills to stacks and tasks (any language, "
+                        "no keywords); sends skill names and descriptions, costs a few cents")
+    r.add_argument("--model", help=f"--classify: model (default {resolution.CLASSIFY_MODEL})")
+    r.add_argument("--apply", action="store_true", help="suggest: add the suggestions to the config file")
     st = sub.add_parser("stacks", help="show the profile of each stack (team, structure, gates)")
-    st.add_argument("stack", nargs="?", help="one stack: java, python, node, react, nextjs")
+    st.add_argument("stack", nargs="?", help="one stack: java, python, node, react, nextjs, angular, ruby, php, go, rust, dotnet")
     a = p.parse_args(argv)
 
     try:
         if a.cmd == "stacks":
             return _stacks(a.stack)
+        if a.cmd == "resolve":
+            return _resolve_cmd(a)
         if a.cmd == "dashboard":
             return _dashboard(a)
         if a.cmd == "init":

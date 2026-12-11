@@ -10,9 +10,9 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from . import agents, coverage, plan, prompts, state, tester, worktree
+from . import agents, coverage, plan, prompts, resolution, state, tester, worktree
 from .agents import AgentError, AgentRequest
-from .models import Factory, Handoff, Node, NodeStatus, Review, TestRun, UnitPhase
+from .models import Factory, Handoff, Node, NodeStatus, Policy, Review, TestRun, UnitPhase
 
 RunFn = agents.RunFn
 _RUNNABLE = (NodeStatus.PENDING, NodeStatus.FAILED, NodeStatus.BLOCKED)
@@ -203,6 +203,33 @@ def _check_in_place(repo: Path, folder: Path, node_id: str, *, answering: bool) 
                         "that left them) and run again")
 
 
+def _resolve(policy: Policy, repo: Path, role: str, stack, block: str = "", project=None):
+    """Plugins, skills and MCP servers of this run, or None (resolution off: the adapter decides)."""
+    if not policy.resolution or policy.context != "lean":
+        return None
+    return resolution.resolve(repo, role, stack, block=block, project=project, wdir=policy.wfactory_dir)
+
+
+def unit_stacks(factory: Factory, node: Node) -> list[str]:
+    """Stacks of every project of a unit, the main one first (what its agent loads plugins for)."""
+    stack_of = {p.path: p.stack for p in factory.projects}
+    out = [node.stack] if node.stack else []
+    out += [stack_of[p] for p in node.projects if p in stack_of and stack_of[p] not in out]
+    return out
+
+
+def unit_checks(factory: Factory, node: Node) -> list[str]:
+    """What the orchestrator runs for a unit: for each of its projects, the tests and then the
+    project's validation group (a single `--test-command` runs once)."""
+    policy = factory.policy
+    stack_of = {p.path: p.stack for p in factory.projects}
+    out: list[str] = []
+    for path in node.all_projects() or [None]:
+        stack = node.stack if path in (None, node.project) else stack_of.get(path)
+        out += [c for c in (policy.test_command(stack, path), *policy.validation_commands(path)) if c]
+    return list(dict.fromkeys(out))
+
+
 def _unit_base(repo: Path, factory: Factory) -> str | None:
     """Where a new unit branch starts: the integration branch when it already holds the units
     done so far (incremental integration), else the feature branch (or HEAD)."""
@@ -221,7 +248,6 @@ async def _pipeline(run: RunFn, prog: _Progress, *, factory: Factory, node: Node
     (same session), with limited rounds. Every fix goes through the suite again.
     """
     policy = factory.policy
-    command = policy.test_command(node.stack)
     # what the unit starts from; the agent's commits are folded back to it (worktree or in place)
     tracked = bool(prog.branch) or (policy.in_place and worktree.toplevel(cwd) is not None)
     base = worktree.head(cwd) if tracked and worktree.has_commits(cwd) else None
@@ -237,7 +263,9 @@ async def _pipeline(run: RunFn, prog: _Progress, *, factory: Factory, node: Node
     async def call(role: str, text: str, session: str | None, schema: type[BaseModel],
                    trace: str) -> Any:
         request = AgentRequest(role=role, cwd=cwd, policy=policy, stack=node.stack,
-                               add_dirs=(folder,), resume=session, schema=schema)
+                               add_dirs=(folder,), resume=session, schema=schema,
+                               resolved=_resolve(policy, repo_root(folder), role, unit_stacks(factory, node),
+                                                 block, node.all_projects() or None))
         try:
             res = await run(text, request, trace_path=art / trace,
                             timeout_s=policy.timeout_s_per_unit, schema=schema)
@@ -281,16 +309,20 @@ async def _pipeline(run: RunFn, prog: _Progress, *, factory: Factory, node: Node
             handoff = await call("implementer", prompts.missing_tests_prompt(missing),
                                  prog.session, Handoff, "trace.jsonl")
             continue
-        if command:
+        checks = unit_checks(factory, node)
+        if checks:
             _set_phase(folder, node.id, "testing")
-            result = await asyncio.to_thread(tester.run_tests, command, cwd,
-                                             timeout_s=policy.test_timeout_s,
-                                             log_path=art / "test-output.log")
-            prog.tests.append(result)
+            for check in checks:  # the tests, then the project's validation group; stop at the first failure
+                result = await asyncio.to_thread(tester.run_tests, check, cwd,
+                                                 timeout_s=policy.test_timeout_s,
+                                                 log_path=art / "test-output.log")
+                prog.tests.append(result)
+                if not result.passed:
+                    break
             if not result.passed:
                 if test_rounds >= policy.max_test_fix_rounds:
                     return NodeStatus.BLOCKED, (f"tests still failing after {test_rounds} fix "
-                                                f"round(s): `{command}`")
+                                                f"round(s): `{check}`")
                 test_rounds += 1
                 _set_phase(folder, node.id, "implementing")
                 handoff = await call("implementer", prompts.test_fix_prompt(result), prog.session,

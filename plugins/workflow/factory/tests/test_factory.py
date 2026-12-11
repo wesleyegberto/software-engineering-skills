@@ -1285,7 +1285,7 @@ def test_clean_treats_a_published_integration_as_safe_and_refuses_while_running(
 
 def test_every_stack_has_a_profile_and_its_references_exist():
     root = stacks.plugins_root()
-    assert root is not None and set(profiles.PROFILES) == set(stacks.STACKS)
+    assert root is not None and set(profiles.PROFILES) <= set(stacks.STACKS)  # the others use GENERIC
 
     def agent_exists(ref: str) -> bool:
         plugin, name = ref.split(":")
@@ -2757,3 +2757,123 @@ def test_init_records_the_agent_and_warns_when_its_cli_is_missing(prd_project, m
     captured = capsys.readouterr()
     assert "`claude` (Claude Code) is not installed" in captured.err
     assert state.load(folder).policy.agent == "claude" and "Agent: claude" in captured.out
+
+
+def test_project_validation_group_runs_after_the_tests_and_sends_the_unit_back(project):
+    _, folder = project
+    _with_tests(folder, "true")
+    f = state.load(folder)
+    f.policy.validations = {".": ["test -f lint-ok.txt"]}  # the project's group: here, one check
+    state.save(folder, f)
+    calls: list = []
+    node = engine.run_unit(folder, "E1", run=_agent(Handoff(status="done"), calls,
+                                                    touch=[None, "lint-ok.txt"]))
+    assert [c[2] for c in calls] == ["implementer", "implementer", "reviewer"]
+    assert "test -f lint-ok.txt" in calls[1][0]  # the fix prompt names the failing check
+    assert [(t.command, t.passed) for t in node.tests] == [
+        ("true", True), ("test -f lint-ok.txt", False), ("true", True), ("test -f lint-ok.txt", True)]
+    assert node.status is NodeStatus.DONE
+
+
+def test_init_records_the_projects_and_reuses_what_the_analysis_declares(project, tmp_path, capsys):
+    repo, folder = project
+    (repo / "apps" / "api").mkdir(parents=True)
+    (repo / "apps" / "api" / "go.mod").write_text("module x\n")
+    (folder / "codebase-analysis.md").write_text(
+        "# Analysis\n\n## Projects\n| Folder | Stack | Test command | Touched |\n|---|---|---|---|\n"
+        "| apps/api | go | `cd apps/api && go test -race ./...` | yes |\n"
+        "| tools/legacy | ruby | - | no |\n\n## Other\n")
+    assert main(["init", "--no-verify", str(folder), "--force"]) == 0
+    f = state.load(folder)
+    got = {(p.path, p.stack): p.test for p in f.projects}
+    assert got[("apps/api", "go")] == "cd apps/api && go test -race ./..."  # the declared command wins
+    assert ("tools/legacy", "ruby") in got  # declared, though the repository has no Gemfile there
+    assert f.policy.test_commands["apps/api"] == "cd apps/api && go test -race ./..."
+
+
+def test_a_configured_project_group_sets_the_test_and_the_validations_at_init(project):
+    from workflow_factory import resolution
+    repo, folder = project
+    (repo / "apps" / "api").mkdir(parents=True)
+    (repo / "apps" / "api" / "go.mod").write_text("module x\n")
+    cfg = resolution.add_project_groups(repo, resolution.default_config())
+    assert cfg["projects"]["apps/api"]["validate"] == ["cd apps/api && go vet ./..."]
+    cfg["projects"]["apps/api"]["test_command"] = "cd apps/api && go test -short ./..."
+    resolution.write_config(repo, cfg)
+    assert main(["init", "--no-verify", str(folder), "--force"]) == 0
+    f = state.load(folder)
+    assert f.policy.test_commands["apps/api"] == "cd apps/api && go test -short ./..."
+    assert f.policy.validations["apps/api"] == ["cd apps/api && go vet ./..."]
+    assert main(["init", "--no-verify", str(folder), "--force", "--no-tests"]) == 0
+    assert state.load(folder).policy.validations == {}
+
+
+def test_init_wfactory_dir_moves_the_worktrees_and_the_config(project, monkeypatch):
+    from workflow_factory import resolution
+    repo, folder = project
+    cfg = resolution.default_config()
+    cfg["projects"] = {".": {"stack": "python", "validate": ["true"]}}
+    resolution.write_config(repo, cfg, "tools/wf")
+    assert main(["init", "--no-verify", str(folder), "--force", "--wfactory-dir", "tools/wf"]) == 0
+    p = state.load(folder).policy
+    assert (p.wfactory_dir, p.worktrees_dir) == ("tools/wf", "tools/wf/worktrees")
+    assert p.validations == {".": ["true"]}  # read from the custom folder
+    exclude = (repo / ".git" / "info" / "exclude").read_text()
+    assert "/tools/wf/worktrees/factory-*/" in exclude
+    monkeypatch.setenv("WFACTORY_DIR", ".fx")  # the environment is the default when the flag is absent
+    assert main(["init", "--no-verify", str(folder), "--force"]) == 0
+    assert (state.load(folder).policy.wfactory_dir, state.load(folder).policy.worktrees_dir) == (".fx", ".fx/worktrees")
+    assert main(["init", "--no-verify", str(folder), "--force", "--wfactory-dir", "../out"]) == 2  # outside the project
+
+
+def test_init_adds_the_generated_folders_to_the_gitignore_and_commits_it_with_the_docs(project):
+    repo, folder = project  # the fixture already ran `init`
+    text = (repo / ".gitignore").read_text()
+    assert "# >>> wfactory (generated: not versioned)" in text and "# <<< wfactory (generated: not versioned)" in text
+    for pattern in ("/.wfactory/", "/.specs/features/*/factory.json",
+                    "/.specs/features/*/artifacts/", "/.specs/features/*/implementation-status.md"):
+        assert pattern in text.splitlines()
+    assert "/.wfactory/worktrees/" not in text  # the whole folder is ignored: no need for its parts
+    # committed with the documents, so the checkout is clean and the units can start
+    assert _git(repo, "status", "--porcelain", "--untracked-files=no") == ""
+    assert ".gitignore" in _git(repo, "log", "--name-only", "--format=", "-5")
+    before = (repo / ".gitignore").read_text()
+    assert main(["init", "--no-verify", str(folder), "--no-tests", "--force"]) == 0  # idempotent
+    assert (repo / ".gitignore").read_text() == before and before.count("# >>> wfactory") == 1
+
+
+def test_gitignore_block_follows_the_folders_and_keeps_the_users_rules(project):
+    repo, folder = project
+    (repo / ".gitignore").write_text("node_modules/\n*.log\n")
+    _git(repo, "add", ".gitignore")
+    _git(repo, "commit", "-q", "-m", "ignore")
+    assert main(["init", "--no-verify", str(folder), "--no-tests", "--force", "--wfactory-dir", "tools/wf"]) == 0
+    lines = (repo / ".gitignore").read_text().splitlines()
+    assert lines[:2] == ["node_modules/", "*.log"]  # the user's rules are untouched
+    assert "/tools/wf/" in lines and "/.wfactory/" not in lines  # the block follows the configured folder
+    assert "/tools/wf/worktrees/" not in lines  # it is inside the folder already
+
+
+def test_no_gitignore_and_a_dirty_gitignore_leave_the_file_alone(project, capsys):
+    repo, folder = project
+    _git(repo, "rm", "-q", "--cached", ".gitignore")
+    (repo / ".gitignore").unlink()
+    _git(repo, "commit", "-q", "-m", "drop")
+    assert main(["init", "--no-verify", str(folder), "--no-tests", "--force", "--no-gitignore"]) == 0
+    assert not (repo / ".gitignore").exists()
+    (repo / ".gitignore").write_text("mine\n")
+    _git(repo, "add", ".gitignore")  # staged, not committed: the user's work in progress
+    assert main(["init", "--no-verify", str(folder), "--no-tests", "--force"]) == 0
+    assert (repo / ".gitignore").read_text() == "mine\n"
+    assert "uncommitted changes; the factory's block was not added" in capsys.readouterr().err
+    assert _git(repo, "diff", "--cached", "--name-only") == ".gitignore"  # the user's WIP is still staged, not committed
+
+
+def test_gitignore_lists_worktrees_that_live_outside_the_factory_folder(tmp_path):
+    repo = tmp_path / "r"
+    folder = repo / ".specs" / "features" / "f"
+    folder.mkdir(parents=True)
+    far = pipeline.gitignore_patterns(folder, repo, Policy(wfactory_dir=".wf", worktrees_dir="/fast/disk/wt"))
+    assert far[0] == "/.wf/" and "/fast/disk/wt/" not in far  # absolute: nothing to ignore in the repository
+    old = pipeline.gitignore_patterns(folder, repo, Policy(worktrees_dir=".claude/worktrees"))  # factories created before
+    assert old[:2] == ["/.wfactory/", "/.claude/worktrees/"]

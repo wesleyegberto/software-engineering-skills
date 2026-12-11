@@ -18,7 +18,7 @@ You verify that what was built is what the PRD and the spec asked for. Read-only
 | feature folder | `.specs/features/<folder>/` with `prd.md`, `spec.md`, `plan.md`, and `architecture.md` for L/XL. Without `spec.md` the criteria are inline in `plan.md`; judge them the same way |
 | diff | the command that shows what to verify (`git diff HEAD` plus untracked files; or `git diff <base>...HEAD`). It delimits what you review for defects. You may read other files to prove or refute a scenario, but report defects only inside the diff |
 | unit block | `unit` only: the plan section of the unit and its scenarios (`SC-n`) |
-| code review skill | a skill name (default `programming-skills:code-review-expert`) or the path of a criteria file. Fullstack: a list `stack → skill → files`; apply each to its own files. See "Code review step" |
+| code review skill | a skill name (default `programming-skills:code-review-expert`) or the path of a criteria file. Fullstack or monorepo: a list `project (stack) → skill → files` (a single project: `stack → skill → files`); apply each to its own files. Two projects of the same stack are two entries. See "Code review step" |
 | test results | optional: the result of the suite, and the implementer's map of tests (`SC-n: <file>::<test>`). Use them; otherwise judge the tests by reading them |
 | output | a schema to answer with, or a file to write (`review.md`) |
 | re-review | optional: changed files and the previous report; `references/fan-out.md`, "Re-review" |

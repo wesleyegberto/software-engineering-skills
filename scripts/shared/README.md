@@ -12,7 +12,9 @@ scripts/
 │   ├── README.md            ← this file
 │   ├── feature-session.sh
 │   ├── verify.sh
-│   └── worktree.sh
+│   ├── worktree.sh
+│   └── references/
+│       └── workflow-inputs.md   ← not a script: a reference the feature-development skills read
 └── sync-shared.sh           ← copies shared/ into the skills that use them
 ```
 
@@ -23,6 +25,9 @@ Each plugin is installed on its own, into a versioned cache folder (`~/.claude/p
 | `feature-session.sh` | `java-feature-development`, `node-feature-development`, `python-feature-development`, `react-feature-development`, `nextjs-feature-development` |
 | `verify.sh` | the five skills above, `java-spring-boot-verification-loop`, `workflow-implement` |
 | `worktree.sh` | `workflow-implement` |
+| `references/workflow-inputs.md` | the five skills above that have `feature-session.sh`, and `programming-skills:feature-development`; it lands in their `references/` folder |
+
+`workflow-inputs.md` is the shared "find the inputs before you interview" step: it asks the user whether documentation exists (any format), looks for the feature's workflow documents in `.specs/features/`, says what to do with a plan, a spec or a PRD, and allows suggesting a workflow skill only when it is installed. A skill that uses it cites it from its pre-flight; it skips it in workflow mode.
 
 The list lives in the `targets()` function of `sync-shared.sh`. That function is the only place to change when a skill starts or stops using a script.
 
@@ -107,11 +112,14 @@ Runs the quality gates of a project and records their **real** results. Every ro
 ### Usage
 
 ```
-verify.sh [--stack java|node|react|nextjs|python]... [--root DIR] [--out FILE]
+verify.sh [--stack STACK]... [--project PATH[:STACK]]... [--root DIR] [--out FILE]
           [--log-dir DIR] [--skip gate,gate] [--security]
 ```
 
-- Without `--stack`, it verifies every detected stack (a fullstack project gets all of them).
+`STACK` is `java`, `node`, `react`, `nextjs`, `angular`, `python`, `ruby`, `php`, `go`, `rust` or `dotnet`.
+
+- Without `--stack` or `--project`, it verifies every detected stack (a fullstack project gets all of them). When the root has no build file of its own, or only groups workspaces, it looks for projects below it instead (see "Monorepo").
+- `--project PATH[:STACK]` (repeatable) verifies a project folder of a monorepo: the gates run from that folder, with the stack detected there or given after the colon (`apps/api:java`), and every row of the report names it (`java (apps/api)`). A unit that touches several projects passes each one.
 - `--out` writes the Markdown report to a file as well as stdout.
 - `--log-dir` sets where the full log of each gate goes. The default is a new temp dir, kept out of the repository so the session folder can still be removed by `finish`.
 - `--skip` takes gate names: `build`, `typecheck`, `static`, `lint`, `format`, `test`, `security`.
@@ -144,8 +152,21 @@ Detection mirrors `workflow-implement` Step 1 and the factory's `stacks.py`. Kee
 | `package.json` + `src/App.tsx` / `src/App.jsx` | `react` |
 | other `package.json` | `node` |
 | `pyproject.toml`, `Pipfile` or `requirements.txt` | `python` |
+| `package.json` + `angular.json` (checked before NestJS and Next.js) | `angular` (gates as `node`) |
+| `Gemfile` | `ruby` |
+| `composer.json` | `php` |
+| `go.mod` | `go` |
+| `Cargo.toml` (not a `[workspace]` without `[package]`) | `rust` |
+| `*.csproj`, `*.fsproj`, `*.sln`, `*.slnx` | `dotnet` |
 
+A `package.json` with `workspaces` (or next to `pnpm-workspace.yaml`, `turbo.json`, `nx.json`, `lerna.json`) and a `pyproject.toml` with `[tool.uv.workspace]` only group packages: they are not a `node` or `python` project.
+
+### Monorepo
+
+If the root has none of the signals above, `verify.sh` walks the folders below it (3 levels, skipping `node_modules`, `target`, `build`, `dist`, `out`, `vendor`, `coverage`, venvs and hidden folders) and verifies each project it finds; a project nested inside another of the same family (a Maven module, a package of a Node project) belongs to it. A root that has its own build file is verified alone, as before: pass `--project` to add the others. Paths with spaces are not supported.
 ### Gates per stack
+
+**Go.** `go build ./...`, `go vet ./...` (static), `golangci-lint run` if installed and configured, `go test ./...`, `govulncheck ./...` if installed (informational). **Rust.** `cargo build --all-targets`, `cargo fmt --check` and `cargo clippy -D warnings` if installed, `cargo test`, `cargo audit` if installed. **.NET.** `dotnet build`, `dotnet test --no-build`, `dotnet list package --vulnerable`. **Ruby.** `bundle exec rubocop` with `.rubocop.yml`; `rspec` (or `rake test`); `bundler-audit` if installed. **PHP.** `phpstan` and `phpcs` when configured; `composer test` or `phpunit`; `composer audit`. Each is `NOT CONFIGURED` or `NOT INSTALLED` when the project or the machine lacks the tool.
 
 **Java.** The runner is `./mvnw` if it is executable, else `mvn`, with `-B -ntp`. For Gradle: `./gradlew`, else `gradle`, with `--console=plain`.
 

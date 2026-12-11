@@ -249,6 +249,12 @@ const costTip = (c) => {
   }
   return lines.join("\n");
 };
+// Tooltip text of a lane's cost: the whole development, by kind of run.
+const laneCostTip = (l) => {
+  const lines = costTip(l).split("\n");
+  lines[0] = `Nominal cost of the whole development ${money(l.cost_usd)}`;
+  return lines.join("\n");
+};
 const RUN_LABEL = {running: "running", dead: "process dead", gate: "waiting for approval",
   attention: "needs attention", complete: "complete", idle: "stopped", orphan: "orphan"};
 const TOKEN = document.querySelector('meta[name="wf-token"]').content;
@@ -379,7 +385,7 @@ function laneHead(l) {
     <span class="meta">
       ${l.units_total ? `<span>${l.units_done}/${l.units_total} units</span>
         <span class="lane-progress" aria-hidden="true"><div style="width:${pct}%"></div></span>` : ""}
-      <span>${money(l.cost_usd)}</span>
+      <span title="${esc(laneCostTip(l))}">${money(l.cost_usd)}</span>
       ${l.base_branch ? `<span>base ${esc(l.base_branch)}</span>` : ""}
       ${l.process && l.run_state === "running" ? `<span>pid ${esc(l.process.pid)} · ${esc(l.process.command)}</span>` : ""}
       ${l.pr_url ? `<a href="${esc(l.pr_url)}" target="_blank" rel="noopener">PR ↗</a>` : ""}

@@ -56,7 +56,7 @@ Shortcuts:
 - Small fix or adjustment?  → /workflow-quick-fix
 - Have a ready PRD?         → skip to /workflow-specify
 - Have a ready spec?        → skip to /workflow-plan
-- Have an approved plan?    → go straight to /workflow-implement (or /workflow-factory-run on Claude Code)
+- Have an approved plan?    → go straight to /workflow-implement (or /workflow-factory on Claude Code)
 - Following a factory run?  → wfactory dashboard --open (in a terminal)
 
 
@@ -191,7 +191,7 @@ The agent prompt template lives in `references/agent-prompt.md`; testing rules, 
 
 ---
 
-### `/workflow-factory-run`
+### `/workflow-factory`
 
 **Goal:** take a feature to a pull request unattended, through the workflow factory (`factory/`, the `wfactory` command line tool). It starts from an approved plan, from a spec or from a PRD: the missing spec and plan are written by headless agents. Alternative to `/workflow-implement`; use one or the other for a feature. Claude Code only; needs `uv` and a git repository.
 
@@ -207,6 +207,18 @@ The tool, not the conversation, orchestrates. It checks that the PRD is mature (
 | 3 — Run | `wfactory run` in the background, repeated until it completes; gates wait for the user's approval, questions go to the user, failures wait for a decision |
 | 4 — Report | Pull request or integration branch, units, warnings |
 
+**Configuring what the agents load.** The same skill also handles `wfactory resolve` and `wfactory stacks` (its `references/resolve.md`), before the first run: the plugins, skills and MCP servers per stack and per type of task (`architecture`, `planning`, `implement`, `test`, `review`, `security`, `devops`, `sql`, `nosql`, `ai`, `big-data`, `mobile`, `ux`, `api`, `messaging`, `observability`, `cloud`, `e2e`, or kinds of the project's own), and, in a monorepo, each project with its validation group (lint, types, build).
+
+| Step | Action |
+|------|--------|
+| R1 — See where the project stands | `wfactory resolve show`: config file or defaults, stacks and projects found, skills per kind, MCP servers available |
+| R2 — Ask | Just look, create the editable `.wfactory/resolution.toml`, map the user's skills with a model, map them by words, or turn the resolution off |
+| R3 — Classify | `suggest --classify` prints a table (skill, origin, stacks, tasks, why) and writes nothing; the user reviews it, then `--apply` |
+| R4 — Monorepo | Review the `[projects."<folder>"]` groups: `test_command` and `validate` per project |
+| R5 — Kinds and tags | Change which `plan.md` task tags load which kind, or add a kind of the project's own |
+
+`--classify` sends only the name and description of each skill (and the name, transport and command or host of each MCP server) to a cheap model, with no tools. See [`factory/README.md`](factory/README.md) ("Skills, plugins and MCP servers by stack and task").
+
 **Branches:** the documents are versioned with the code. On the default branch, `wfactory init` creates and checks out `feature/<folder>` and commits the PRD, the spec and the plan there; the units start from it, and the pull request carries documents and code into the default branch. The run state (`factory.json` and `artifacts/`: the units' phase documents, traces, logs) stays out of git through `.git/info/exclude`; the dashboard reads it locally.
 
 **Usage limits:** when the subscription's 5-hour or weekly limit is reached, the factory pauses without losing work or spending an attempt. With `wfactory run --wait-on-limit`, which the skill and the dashboard use, it waits for the reset by itself and goes on (up to `--max-wait`, 6 hours by default). Details in [`factory/README.md`](factory/docs/operating.md#usage-limits-pause-and-resume).
@@ -215,7 +227,7 @@ The tool, not the conversation, orchestrates. It checks that the PRD is mature (
 
 **Output:** `spec.md` (and `architecture.md`) and `plan.md` when they were missing, `implementation-status.md`, one commit per unit on `factory/<feature>/<unit>` branches, the `factory/<feature>/integration` branch, the pull request, and `factory.json` and `artifacts/` in the feature folder. Details, flow and policy in [`factory/README.md`](factory/README.md).
 
-| | `/workflow-implement` | `/workflow-factory-run` |
+| | `/workflow-implement` | `/workflow-factory` |
 |---|---|---|
 | Starts from | An approved `plan.md` | `prd.md`, `spec.md` or `plan.md` |
 | Who orchestrates | The conversation, with subagents | The `wfactory` tool |
@@ -235,7 +247,7 @@ The skill runs the copy of the factory shipped with the plugin (`uv run --projec
 
 #### Following a run on the dashboard
 
-While `/workflow-factory-run` (or `wfactory run`) works, open the dashboard in another terminal:
+While `/workflow-factory` (or `wfactory run`) works, open the dashboard in another terminal:
 
 ```bash
 wfactory dashboard --open              # http://localhost:8765
@@ -247,7 +259,7 @@ wfactory dashboard --scan ~/projects   # once: register features created before 
 It is a local kanban board of every feature the factory knows about, across all projects on this machine, with one swimlane per feature. Every `wfactory init`, `run` and `answer` registers the feature, so there is nothing to set up per project.
 
 - **Columns:** backlog, ready, running, waiting for you, blocked, failed and done. The stages (readiness, spec, plan) and the integration and pull request are cards too.
-- **Live state:** each lane shows whether a process is running, waiting at a gate, needs attention or crashed (`process dead`), with progress, cost and the pull request link.
+- **Live state:** each lane shows whether a process is running, waiting at a gate, needs attention or crashed (`process dead`), with progress, cost (hover it for the breakdown of the whole development) and the pull request link.
 - **Detail panel:** click a card for its questions, unmet criteria, review findings, the last test log and the live trace of the implementer and reviewer agents.
 - **Documents:** a popup renders the feature's Markdown (`prd.md`, `spec.md`, `architecture.md`, `plan.md`, `implementation-status.md` and the units' phase documents).
 - **Actions:** answer questions (*✍ Answer*), approve gates (*Approve spec / plan / PR*) and resume the run (*▶ Resume run*) from the browser.
@@ -271,8 +283,8 @@ Options, security and sample data in [`factory/README.md`](factory/README.md#vis
 │       ├── spec.md                   behavior: use cases, scenarios, contracts, NFRs
 │       ├── architecture.md           only for L/XL: modules, components, impacts
 │       ├── plan.md                   enablers and stories, coverage
-│       ├── implementation-status.md  (workflow-implement / workflow-factory-run)
-│       ├── factory.json               state of the factory run (workflow-factory-run)
+│       ├── implementation-status.md  (workflow-implement / workflow-factory)
+│       ├── factory.json               state of the factory run (workflow-factory)
 │       ├── review.md                 feature-level review (workflow-implement)
 │       └── artifacts/
 │           └── <stack>/<slug>/       java | node | react | nextjs | python

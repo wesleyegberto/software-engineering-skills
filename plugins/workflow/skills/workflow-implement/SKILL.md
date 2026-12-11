@@ -57,6 +57,8 @@ Artifacts are grouped **by stack**, then **by unit** (`<slug>` = `e1-<slug>`, `s
 
 Check the project root. The first matching row wins; if signals from more than one row match (e.g. `pom.xml` + `package.json`), the project is **fullstack**: use the backend and the frontend rows.
 
+**Monorepo.** When the root has no signal of its own (or only a workspace root: `pnpm-workspace.yaml`, `turbo.json`, `nx.json`, `lerna.json`, `package.json` with `workspaces`), look for the same signals in the folders below it (up to 3 levels, skipping `node_modules`, `target`, `build`, `dist`, `.venv` and hidden folders). Each folder with a signal is a **project**; Maven/Gradle modules belong to their parent project. Every unit of the plan names its project in `**Project:** <folder>`; without it, take the project whose folder the unit's tasks mention, then the `[Frontend]`/`[Backend]` tag, and ask the user when two projects still fit. A unit may list several projects (`**Project:** apps/api, apps/web`, main first): the agent and the stack row come from the main one, and the unit verifies **each** listed project on its own (`scripts/verify.sh --project <folder>`, see `references/quality.md`, "Unit-level verification in a monorepo"). Give the unit's agent its folders as its working area and run each test command from its project folder (`cd <folder> && ...`).
+
 | Signal | Stack | Agent | Temp dir | Artifacts folder | Test command |
 |--------|-------|-------|----------|------------------|--------------|
 | `pom.xml` or `build.gradle*` | Java / Spring Boot | `java:java-developer` | `.java-dev` | `java` | `./mvnw test` / `./gradlew test` |
@@ -65,6 +67,8 @@ Check the project root. The first matching row wins; if signals from more than o
 | `package.json` + `src/App.tsx` | React (SPA) | `frontend:frontend-developer` | `.react-dev` | `react` | `npm test` |
 | other `package.json` | Node.js | `node:node-developer` | `.node-dev` | `node` | `npm test` |
 | `pyproject.toml`, `Pipfile` or `requirements.txt` | Python | `python:python-developer` | `.python-dev` | `python` | `pytest` |
+| `package.json` + `angular.json` (checked before NestJS and Next.js) | Angular | `frontend:frontend-developer` with `frontend:angular-expert`; the process is `programming-skills:feature-development` | `.angular-dev` | `angular` | `npm test` |
+| `Gemfile` · `composer.json` · `go.mod` · `Cargo.toml` · `*.csproj` or `*.sln` | Ruby · PHP · Go · Rust · .NET | no stack agent: `programming-skills:software-engineer`, which follows the `programming-skills:feature-development` skill (the generic process, for every stack that is not Java, Node, Python, React or Next.js) | `.<stack>-dev` | `ruby` · `php` · `go` · `rust` · `dotnet` | `bundle exec rspec` · `vendor/bin/phpunit` · `go test ./...` · `cargo test` · `dotnet test` |
 
 Tell the user which stack(s) and agents were detected. In fullstack projects, stories marked `[Backend]` / `[Frontend]` go to the matching agent; a story spanning both layers is split into two sub-tasks.
 
@@ -125,7 +129,7 @@ After each tier:
 
 Units already ran their own tests and gates; none reviewed its code. This step checks the whole feature, with its one code review and spec verification; it is also the only quality step of the small-plan shortcut. Run after all stories complete (or on request mid-way).
 
-1. **Tests and gates.** Run `scripts/verify.sh` once on the whole tree (`references/quality.md`, "Feature-level gates"): it runs the full test suite and the gates of **each** detected stack (fullstack: backend and frontend) and records the real results.
+1. **Tests and gates.** Run `scripts/verify.sh` once on the whole tree (a monorepo: it finds every project and labels each row with its folder) (`references/quality.md`, "Feature-level gates"): it runs the full test suite and the gates of **each** detected stack (fullstack: backend and frontend) and records the real results.
 2. **E2E and extra gates.** If `spec.md` has `[e2e]` scenarios, run the E2E suite once (`references/quality.md`, "End-to-end suite"). Run any project gate the script does not cover. Record command and real result.
 3. **Failures.** For each failed test or gate, map it to its story (use the scenario ids in the test names and the plan's "Breakdown" table) and ask whether to auto-fix or let the user review. Auto-fix: spawn a targeted agent with the failing output and the story context. Re-run steps 1 and 2 after each fix.
 4. **Review.** Once tests and gates pass, load `workflow:workflow-verify` in mode `feature` **in this session** (`references/quality.md`, "Feature-level verification"), then record its result ("Recording the result").
