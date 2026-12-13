@@ -253,6 +253,23 @@ def _report(folder: Path, outcome: pipeline.Outcome) -> int:
 
 UNKNOWN_RESET_WAIT_S = 15 * 60  # the CLI did not say when the limit resets: check again then
 RESET_MARGIN_S = 60
+SLEEP_SLICE_S = 60  # re-check the wall clock this often while waiting (see _sleep_through)
+
+
+def _sleep_through(pause: float) -> None:
+    """Sleeps `pause` seconds of wall-clock time, in short slices.
+
+    A single `time.sleep(pause)` does not count the time the machine spends suspended (on macOS
+    its clock stops during system sleep), so a laptop that sleeps while we wait would wake up
+    late by as long as it was asleep. Checking the wall clock every slice makes the wait end
+    soon after the real deadline, whatever happened in between.
+    """
+    deadline = time.time() + pause
+    slept = 0.0
+    while slept < pause and time.time() < deadline:
+        step = min(SLEEP_SLICE_S, pause - slept)
+        time.sleep(step)
+        slept += step
 
 
 def _advance_waiting(folder: Path, *, parallel: int | None, wait: bool,
@@ -278,7 +295,7 @@ def _advance_waiting(folder: Path, *, parallel: int | None, wait: bool,
         until = datetime.fromtimestamp(time.time() + pause).strftime("%H:%M")
         print(f"usage limit reached; waiting until {until} to go on (Ctrl+C to stop)",
               flush=True)
-        time.sleep(pause)
+        _sleep_through(pause)
         waited += pause
 
 

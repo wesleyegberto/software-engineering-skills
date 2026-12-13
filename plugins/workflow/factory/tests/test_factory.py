@@ -2726,7 +2726,7 @@ def test_wait_on_limit_sleeps_until_the_reset_and_goes_on(project, monkeypatch, 
     slept: list = []
     monkeypatch.setattr(cli_mod.time, "sleep", slept.append)
     assert main(["run", str(folder), "--wait-on-limit"]) == 0
-    assert slept == [600 + cli_mod.RESET_MARGIN_S]
+    assert sum(slept) == 600 + cli_mod.RESET_MARGIN_S and max(slept) <= cli_mod.SLEEP_SLICE_S
     assert "waiting until" in capsys.readouterr().out
 
 
@@ -2737,8 +2737,23 @@ def test_wait_on_limit_steps_when_the_reset_is_unknown_and_respects_max_wait(pro
     slept: list = []
     monkeypatch.setattr(cli_mod.time, "sleep", slept.append)
     assert main(["run", str(folder), "--wait-on-limit", "--max-wait", "0.5"]) == pipeline.RATE_LIMIT
-    assert slept == [cli_mod.UNKNOWN_RESET_WAIT_S] * 2  # 2 × 15 min fit in half an hour
+    assert sum(slept) == cli_mod.UNKNOWN_RESET_WAIT_S * 2  # 2 × 15 min fit in half an hour
     assert "more than --max-wait 0.5h" in capsys.readouterr().out
+
+
+def test_wait_on_limit_ends_early_when_the_wall_clock_passed_the_deadline_during_a_suspend(monkeypatch):
+    import workflow_factory.cli as cli_mod
+    clock = [10_000.0]
+    monkeypatch.setattr(cli_mod.time, "time", lambda: clock[0])
+    slept: list = []
+
+    def fake_sleep(s):  # the machine was suspended: the wall clock jumped an hour during this slice
+        slept.append(s)
+        clock[0] += 3600
+
+    monkeypatch.setattr(cli_mod.time, "sleep", fake_sleep)
+    cli_mod._sleep_through(900)
+    assert slept == [cli_mod.SLEEP_SLICE_S]
 
 
 def test_without_wait_on_limit_the_run_stops(project, monkeypatch):
