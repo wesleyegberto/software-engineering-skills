@@ -45,3 +45,9 @@ Help developers understand the feature well enough to modify or extend it. Inclu
 - List of files that you think are absolutely essential to get an understanding of the topic in question
 
 Always include specific file paths and line numbers.
+
+## Decision Archaeology (the "why")
+
+When asked why something is built a certain way, answer from the record, not the code. Read the commits and PR discussions that introduced the target and each later change (`git log -S`, `git blame`, `gh pr view`), and other sources if the trail is thin. Cite what the authors wrote. Mark your own inferences as inferences. Say what the record does not answer. Keep the hedges: they are findings, not style.
+
+Present the how (runtime flow, ownership, layering) and the why (rationale, tradeoffs, regressions) as separate sections so the reader can tell fact from inference.

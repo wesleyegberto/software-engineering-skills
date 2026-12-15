@@ -12,6 +12,10 @@ $ARGUMENTS
 
 ## Instructions
 
+### 0. Explore with the code-explorer agent
+
+Do not trace the code yourself. When the target is a feature, subsystem, flow or "why is it built this way" question, start the `code-explorer` agent (`Agent`) with the question and the target. It returns the entry points with `file:line` references, the execution flow, the layers, the dependencies and, for a why question, the decision history from commits and PRs. Use that report as the factual base for every step below, and only read code yourself to check a detail or to cover a small snippet the user pasted.
+
 ### 1. Code Comprehension Analysis
 
 Analyze the code to determine complexity and structure:
@@ -286,3 +290,14 @@ Suggest resources for deeper understanding
 8. **Practice Exercises**: Hands-on challenges to reinforce learning
 
 Focus on making complex code accessible through clear explanations, visual aids, and practical examples that build understanding progressively.
+
+## Teaching Mode
+
+When the goal is that a person understands, not that you document, give one plain account of what a thing is, how it works and why it is built that way, at their pace. Take the how and the why from the `code-explorer` report (step 0), in parallel for a subsystem, and add only the teaching on top.
+
+1. Decide the few things they should walk away understanding, from why they are asking (changing, reviewing, debugging, new to it). Skip what they plainly know.
+2. Start with a plain definition in general terms, then tie it to the case in front of you, then build on it: mechanism, reasons, edge cases. Explain the problem it solves and how it works. A list of functions and constants is reference, not teaching.
+3. Give the smallest complete answer first, a sentence or two, then stop. Add layers when asked. No framing labels such as "key insight" or "TL;DR", and do not flag a part as hard or important.
+4. Keep it a conversation. Offer to go deeper. No quizzes.
+5. For three or more moving parts, draw a series of diagrams where each one adds a single part, not one all-at-once diagram.
+6. Keep the explorer's confidence language: hedges are findings, not style.
