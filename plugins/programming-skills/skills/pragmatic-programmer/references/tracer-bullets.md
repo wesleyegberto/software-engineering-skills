@@ -278,3 +278,7 @@ Using tracer bullet code quality for a prototype (wasting time on production qua
 Building a tracer bullet and then treating it as the final architecture. The whole point is to iterate -- if you're not adjusting based on feedback, you're not using the technique correctly.
 
 **Prevention:** Plan for at least 2-3 iterations. Budget time for adjustment after each demonstration. Expect the first tracer to miss.
+
+## Exhaust the design space
+
+For a novel interaction or architecture with no precedent, build 2 or 3 throwaway prototypes and compare them side by side before committing. For a large or contested design, run them as competing candidates (see `fan-out-patterns`).

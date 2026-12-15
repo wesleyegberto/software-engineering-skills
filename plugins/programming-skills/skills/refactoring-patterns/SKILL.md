@@ -57,3 +57,10 @@ Code about to be deleted; no tests and none feasible to add first; cheaper to re
 ## Scoring (optional, when asked to assess code)
 
 Rate structural quality 0-10: 9-10 no visible smells; 7-8 isolated smells, sound design; 5-6 smells across several areas; 3-4 large classes, deep nesting, pervasive duplication (tests must come first); 1-2 systemic (god objects, tangled responsibilities). Always state the score and the refactorings needed to reach 10.
+
+## See Also
+
+| Need | Go to |
+|---|---|
+| Migrate callers then delete legacy APIs, sweeps in verifiable units | [migration-sweeps.md](references/migration-sweeps.md) |
+| Codemods for bulk edits | `build-the-lever` |

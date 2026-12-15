@@ -417,3 +417,12 @@ When Main is the only place that knows about concrete implementations, the entir
 ```
 
 Entities and Use Cases sit at the center, defining what they need through interfaces. Main plugs in the concrete implementations. The business rules don't know or care which database, email provider, web framework, or payment processor is being used. They just work.
+
+## Concentrate guards at the boundary
+
+Validate, narrow types and handle errors where data crosses a system boundary: CLI args, config files, external APIs, network. Inside, trust the types: no re-validation and no redundant null checks. Parse raw data into domain types at the boundary and keep transport and framework types out of the public surface. Business logic lives in pure functions with no framework dependencies. The shell that calls them is thin.
+
+Two tests:
+
+1. Is this data crossing a boundary right now? If not, the validation is redundant.
+2. Can this be a pure function the shell just calls? If yes, extract it.

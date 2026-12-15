@@ -71,3 +71,10 @@ Single feature branch with strict ownership is enough for 2 to 3 agents. Use a s
 ## After the agents finish
 
 Run the integration checklist (build, type check, lint, tests, contract vs implementation) from [references/merge-strategies.md](references/merge-strategies.md). If it fails, fix and re-run the checklist; do not declare the integration done until it passes.
+
+## See Also
+
+| Need | Go to |
+|---|---|
+| Slices, races and competing candidates when the fan-out is not a feature split | `fan-out-patterns` |
+| Write the recipe once before fanning out | `build-the-lever` |

@@ -76,3 +76,10 @@ Derived from the findings only (after the merge, when coordinating); both fields
 - Neither: give that same report in your answer.
 
 > **IMPORTANT:** This skill ends with the report. Do not start fixes or invoke other workflow skills. What to do with the findings is the caller's and the user's decision.
+
+## See Also
+
+| Need | Go to |
+|---|---|
+| Drive the real app, or create a harness that does | `project-verification` |
+| Verify against the real artifact, never a proxy | `coding-discipline` |

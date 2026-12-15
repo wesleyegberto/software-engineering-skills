@@ -135,3 +135,10 @@ Before declaring the bug fixed:
 - [ ] Original reproduction case no longer fails
 - [ ] Related edge cases are covered
 - [ ] Relevant tests are added or updated
+
+## See Also
+
+| Need | Go to |
+|---|---|
+| Test the shared premise after two failed fixes | [premise-testing.md](references/premise-testing.md) |
+| Root-cause principles and evidence-driven bug fixing | [root-cause.md](references/root-cause.md) |

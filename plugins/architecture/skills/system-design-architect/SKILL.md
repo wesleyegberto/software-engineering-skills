@@ -96,3 +96,10 @@ Rate a design 0-10: 10 means requirements and estimates are stated, appropriate 
 - `architecture:microservices-architect` - decomposition and microservice patterns
 - `architecture:cloud-architect` - provider-specific design
 - `devops:release-it` - stability patterns
+
+## See Also
+
+| Need | Go to |
+|---|---|
+| Converge to the same state across retries and crashes | [idempotency-and-recovery.md](references/idempotency-and-recovery.md) |
+| Model-check protocols and state machines | `project-verification` (formal checks) |

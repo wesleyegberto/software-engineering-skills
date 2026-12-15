@@ -73,3 +73,10 @@ Thread Safety           ←─   Immutability
 | Information Hiding | Law of Demeter, CCP, Separate Abstractions |
 | Extensibility | OCP, LSP, Protected Variations (GRASP) |
 | Module stability | ADP (no cycles), SDP (stable direction), SAP (abstract = stable) |
+
+## See Also
+
+| Need | Go to |
+|---|---|
+| Branding, parsing at boundaries, exhaustive variants | [type-system.md](references/type-system.md) |
+| Simplicity, surgical changes, verifiable goals | `coding-discipline` |

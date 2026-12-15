@@ -5,9 +5,11 @@ description: >
   Use when removing or renaming endpoints, changing request/response formats or HTTP methods, dropping or retyping database columns,
   changing function signatures or auth schemes in a public interface, or reviewing a diff that touches routes, schemas or public contracts.
   Validates changes against the project's docs/project/api-strategy.md versioning rules.
+  Also covers blast radius, the breakage grep does not show. Use when asked "what could this break" or when reviewing a small diff you do not trust.
 metadata:
   scope: review
-  version: "2.0.0"
+  version: "2.1.0"
+  credits: "Blast radius reference adapted from pstack blast-radius by Lauren Tan, https://github.com/cursor/plugins/tree/main/pstack/skills/blast-radius"
 ---
 
 # Breaking Change Detector
@@ -71,3 +73,14 @@ Before approving removal: deprecate first (header + docs + notice), monitor usag
 - CRITICAL: migration plan approved, data archived, rollback procedure written, clients notified, usage monitored.
 - HIGH: justification recorded, deprecation timeline set, versioned or backward-compatible alternative offered.
 - MEDIUM: change documented in the release notes or changelog.
+
+## Beyond contracts: blast radius
+
+For a change that is not a public contract (a shared helper, a library call, a cache, a wire format read by another service or language), grepping for callers is not enough. Find the one fact the change is safe because of and prove it by running real code, not by writing it up. Follow [references/blast-radius.md](references/blast-radius.md): how sure are you (a five-step ladder), where grep stops, honest risk lists and the report to hand back.
+
+## Related Skills
+
+- `build-the-lever` for the script that proves the one fact.
+- `fan-out-patterns` for competing reviewers on a big or wide change.
+- `refactoring-patterns` migration sweeps for internal APIs.
+- `performance-measurement` when the risk is a performance regression.

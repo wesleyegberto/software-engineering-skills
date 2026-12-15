@@ -101,3 +101,5 @@ The `/workflow-*` skills read these folders on their own. Update a document only
 ## Step 4 — Report
 
 List what was created, what was updated (including the `.gitignore` block and which factory folder it names) and what was left untouched, and show the final block. Suggest the next step: `/workflow-explore-idea` for a new idea, `/workflow-quick-fix` for a fix. Do not commit anything unless the user asks.
+
+See also `project-verification` (programming-skills): offer it after setup to give the project a scripted way to drive the real app.

@@ -256,3 +256,9 @@ This skill is based on Robert C. Martin's seminal guide to software craftsmanshi
 ## About the Author
 
 **Robert C. Martin** ("Uncle Bob") is a software engineer, instructor, and author who has been programming since 1970. He is a co-author of the Agile Manifesto and the founder of Uncle Bob Consulting LLC and Clean Coders. His books -- *Clean Code* (2008), *The Clean Coder* (2011), *Clean Architecture* (2017), and *Clean Agile* (2019) -- have shaped how an entire generation of developers think about code quality, professional responsibility, and software design. Martin is known for his uncompromising stance that developers are professionals who must take responsibility for the quality of their work, and that the only way to go fast is to go well.
+
+## See Also
+
+| Need | Go to |
+|---|---|
+| Audit and remove workaround comments | [comment-audit.md](references/comment-audit.md), `comment-auditor` agent |

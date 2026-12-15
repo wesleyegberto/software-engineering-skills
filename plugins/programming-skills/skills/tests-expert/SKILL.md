@@ -92,3 +92,5 @@ When creating test plans, provide:
 3. Coverage analysis
 4. Findings with severity (Critical/High/Medium/Low)
 5. Specific fix recommendations
+
+See also `project-verification` (formal checks) for properties tests cannot reach: races, state machines, invariants.

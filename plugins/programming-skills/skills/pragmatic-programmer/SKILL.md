@@ -244,3 +244,5 @@ See: [references/estimation-portfolio.md](references/estimation-portfolio.md)
 **Andrew Hunt** is a programmer, author, and publisher. He co-founded the Pragmatic Bookshelf and was one of the 17 original authors of the Agile Manifesto. His work focuses on the human side of software development -- how teams learn, communicate, and maintain quality over time.
 
 **David Thomas** is a programmer and author who co-founded the Pragmatic Bookshelf. He coined the term "DRY" (Don't Repeat Yourself) and "Code Kata." A pioneer in Ruby adoption outside Japan, he co-authored "Programming Ruby" (the Pickaxe book) and has spent decades advocating for developer pragmatism over dogma.
+
+See also `build-the-lever`: the tool that does or proves the work is the artifact.

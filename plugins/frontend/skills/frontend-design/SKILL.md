@@ -68,3 +68,5 @@ Quick diagnostic (any "no" is a finding): does the hero type make someone pause?
 | Layout | `references/layout-systems.md` | Grid frameworks, breakpoints, responsive patterns |
 | Tech stack & performance | `references/technical-stack.md` | Libraries (GSAP, Lenis, Motion, WebGL), tooling, optimization |
 | Agency breakdowns | `references/case-studies.md` | Studying techniques of Locomotive, Studio Freight, AREA 17, Hello Monday |
+
+See also [experience-first.md](references/experience-first.md): choose user delight over implementation convenience.

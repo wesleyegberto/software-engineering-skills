@@ -90,3 +90,5 @@ Fix and re-check until all hold:
 ## Common mistakes
 
 See [references/common-mistakes.md](references/common-mistakes.md) for the table with symptoms and fixes, and [references/worked-example.md](references/worked-example.md) for a worked example of a complete plan.
+
+See also `coding-discipline` for stating assumptions and verifiable goals in the plan.

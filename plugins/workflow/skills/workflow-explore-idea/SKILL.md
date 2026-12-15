@@ -63,3 +63,5 @@ Tell the user the file path and ask them to review it:
 > "The PRD is saved at `.specs/features/<folder>/prd.md`. Review it and tell me what to adjust. When ready, run `/workflow-specify <folder>` (or say 'specify this feature'); it analyzes the code and writes the spec with the use cases and test scenarios."
 
 > **IMPORTANT:** This workflow ends here. Do NOT invoke `/workflow-specify` or any other skill automatically. Wait for the user to confirm.
+
+See also [sharpen-and-reframe.md](references/sharpen-and-reframe.md) to deepen a vague idea and borrow expert vocabulary.

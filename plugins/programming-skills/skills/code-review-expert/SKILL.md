@@ -214,3 +214,11 @@ This looks unsafe.
 | `solid-checklist.md` | SOLID smell prompts and refactor heuristics | When diff touches classes, interfaces, DI, or service boundaries |
 | `removal-plan.md` | Template for deletion candidates and follow-up plan | When diff removes code, deprecates features, or contains dead code |
 | `criteria.md` | Condensed criteria for criteria-only use by another skill | Only when called for criteria only (see the note at the top); then load nothing else |
+
+## See Also
+
+| Need | Go to |
+|---|---|
+| What a change breaks elsewhere, proven by running code | `breaking-change-detector` (blast radius) |
+| Findings kept only when a run proves them | `multi-reviewer-patterns` (adversarial review) |
+| Diff size and scope checks | `coding-discipline` |

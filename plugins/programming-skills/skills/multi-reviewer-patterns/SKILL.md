@@ -130,3 +130,11 @@ For each finding in all reviewer reports:
 
 {Overall assessment and prioritized action items}
 ```
+
+## See Also
+
+| Need | Go to |
+|---|---|
+| Adversaries whose findings survive only if a run proves them | [adversarial-review.md](references/adversarial-review.md) |
+| Spawn mechanics for the adversaries | `fan-out-patterns` |
+| Prove the one fact a change is safe because of | `breaking-change-detector` (blast radius) |

@@ -6,7 +6,7 @@
 
 > **NO PRODUCTION CODE WITHOUT A FAILING TEST FIRST.**
 
-This is non-negotiable. If you wrote production code before writing a failing test, delete it and start over. No exceptions.
+This is the default for new behavior and bug fixes. If you wrote production code before writing a failing test, delete it and start over. The cases where the default does not apply are listed in [Where the law applies](#where-the-law-applies).
 
 ---
 
@@ -168,6 +168,32 @@ Before claiming any code is complete:
 - [ ] Tests verify behavior, not implementation
 - [ ] Refactoring kept all tests green
 - [ ] No production code exists without a test
+
+## Where the law applies
+
+| Flow | Rule |
+|---|---|
+| New behavior | Failing test first, always. |
+| Bug fix with a cheap local test path | Failing regression test first, then the fix. |
+| Bug fix where a test is impractical | Use the closest executable check (see below). Prefer no new test over a bad test. |
+| Refactoring | No new test is required. Existing tests must pass before and after. Add characterization tests first when coverage is missing. |
+| Throwaway prototype or spike | No tests. Delete the prototype or rewrite it test-first before it ships. |
+| Configuration, generated code, pure wiring | Cover through the behavior they enable, not directly. |
+
+## When a failing test is impractical
+
+For bug fixes, make the broken behavior executable before changing production code, but only when the test path is clear and cheap. Do not force a test that would need broad harness setup, brittle mocks, slow end-to-end infrastructure, production-only state, vague reproduction steps or large unrelated fixture churn.
+
+Use the closest executable regression check instead: a targeted script, a manual reproduction command, browser automation, a snapshot comparison, a log assertion or a focused integration check.
+
+Prefer no new test over a bad test. A bad test mostly tests mocks, encodes implementation details, depends on timing or global state, needs expensive infrastructure for a small fix, or would be deleted right after proving the fix.
+
+Guardrails:
+
+- Do not change tests merely to match a wrong implementation, and do not weaken assertions unless the expected behavior genuinely changed.
+- Keep the regression test focused on the bug. If the bug exposes a class of failures, land the focused regression first, then consider sibling coverage.
+- If the bug is flaky, make the test deterministic and document the signal it locks down.
+- Report the evidence: the failing-before run and its failure, the passing-after run, or why failing-before could not be shown and which check replaced it.
 
 ---
 

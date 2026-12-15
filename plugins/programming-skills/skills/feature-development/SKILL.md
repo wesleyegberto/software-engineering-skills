@@ -111,3 +111,11 @@ Scenario tests:
 - SC-3 [integration]: <test file>::<test name> — PASS | FAIL
 - SC-5 [manual]: no test (manual check)
 ```
+
+## See Also
+
+| Need | Go to |
+|---|---|
+| Assumptions, minimal code, surgical changes, verifiable goals | `coding-discipline` |
+| Drive the real app for UI, CLI or service behavior | `project-verification` |
+| Script non-trivial or repeated work | `build-the-lever` |

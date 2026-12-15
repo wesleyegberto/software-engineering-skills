@@ -267,3 +267,12 @@ For your next code review, add these questions:
 ## Summary
 
 The strategic vs tactical distinction is ultimately about whether you view design as an investment or a cost. Tactical programmers see design as overhead that slows them down. Strategic programmers see design as an investment that speeds them up. The evidence -- from individual careers, team productivity, and company outcomes -- overwhelmingly favors the strategic approach. The 10-20% investment in design is the highest-return activity in software engineering.
+
+## Redesign from first principles
+
+When a requirement is foundational, do not bolt it onto the existing design. Redesign as if it had been a foundational assumption from the start. Scope: do this when the requirement changes the shape of the design or the user asks for it. For a local fix, change only what the request requires (see `coding-discipline`).
+
+- Read all affected files and understand the current design.
+- Ask: "If we were writing this from scratch with this requirement, what would we build?"
+- Propagate the change through every reference: types, docs, examples, rationale.
+- Think about the whole redesign, then deliver it incrementally.

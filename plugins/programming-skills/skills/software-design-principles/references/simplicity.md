@@ -132,6 +132,15 @@ a one-off refactor.
 
 ---
 
+## Subtract Before You Add
+
+When evolving a system, remove complexity first, then build. Leave the design slightly simpler and more capable behind the same or a smaller surface than you found it.
+
+- Sequence removal before construction, and cut before you polish.
+- Design for observed usage, not speculative edge cases. No validators, parsers or guards beyond what the spec demands.
+- Consolidate decisions: one source of truth, passed down as a simple flag, instead of the same choice repeated in several places.
+- Delete a reference that has no novel content instead of leaving a stub.
+
 ## Reference
 
 - [Why Can't We Make Simple Software? — Peter van Hardenberg (Strange Loop 2023)](https://www.youtube.com/watch?v=czzAVuVz7u4)

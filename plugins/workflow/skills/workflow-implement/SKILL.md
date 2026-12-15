@@ -180,3 +180,11 @@ Then set the Artifacts column of every row in `implementation-status.md` to `.sp
    > "Implementation complete. Artifacts at `.specs/features/<date>-<feature-name>/artifacts/`. Full report at `.specs/features/<date>-<feature-name>/implementation-status.md`."
 
 > **IMPORTANT:** Do not invoke further workflow skills automatically.
+
+## See Also
+
+| Need | Go to |
+|---|---|
+| Autonomy, decision log and trail audit for long runs | [unattended-runs.md](references/unattended-runs.md) |
+| Keep the main context small when fanning out | [context-budget.md](references/context-budget.md) |
+| Script repeated work before spawning agents | `build-the-lever` |

@@ -81,15 +81,15 @@ programming-skills  (base — required by all)
 
 | Plugin | 🤖 Agents | ⚡ Commands | 🧰 Skills | Stack |
 |--------|:---------:|:----------:|:---------:|-------|
-| [`programming-skills`](#programming-skills) | 10 | 17 | 20 | Any — foundation for all plugins |
+| [`programming-skills`](#programming-skills) | 11 | 18 | 26 | Any — foundation for all plugins |
 | [`java`](#java) | 5 | 7 | 11 | Java / Spring Boot |
 | [`python`](#python) | 2 | 3 | 21 | Python / Django / FastAPI |
 | [`node`](#node) | 1 | 2 | 7 | Node.js / JavaScript / TypeScript |
 | [`frontend`](#frontend) | 4 | 2 | 19 | React / Angular / Next.js / Mobile |
 | [`devops`](#devops) | 10 | 1 | 20 | CI/CD / Kubernetes / Terraform |
-| [`docs`](#docs) | 1 | 5 | 1 | Technical Writing / Documentation |
+| [`docs`](#docs) | 1 | 5 | 2 | Technical Writing / Documentation |
 | [`architecture`](#architecture) | 5 | 6 | 9 | System Design / C4 / ADRs |
-| [`workflow`](#workflow) | 0 | 0 | 9 | Development Lifecycle / Any methodology |
+| [`workflow`](#workflow) | 0 | 2 | 9 | Development Lifecycle / Any methodology |
 
 ## Install
 
@@ -200,13 +200,13 @@ The agent color is defined as follows:
 
 Foundation plugin with general software engineering knowledge. All other plugins build on top of this one.
 
-**10 agents** · **17 commands** · **20 skills**
+**11 agents** · **18 commands** · **26 skills**
 
 | Category    | Items |
 |-------------|-------|
-| 🤖 Agents   | `code-explorer`, `code-reviewer`, `debugger`, `demonstrate-understanding`, `dx-optimizer`, `legacy-modernizer`, `principal-software-engineer`, `software-engineer`, `tech-debt-remediation-plan`, `test-automator` |
-| ⚡ Commands | `/code-design-patterns`, `/code-refactor-clean`, `/code-review`, `/code-review-performance`, `/code-review-refactor`, `/code-review-security`, `/code-tech-debt`, `/debug`, `/debug-error-analysis`, `/debug-error-trace`, `/git-full-review`, `/git-pr-enhance`, `/git-workflow`, `/test-coverage-analysis`, `/test-edge-cases`, `/test-generate-e2e-tests`, `/test-generate-unit-tests` |
-| 🧰 Skills   | `anti-duplication`, `api-designer`, `breaking-change-detector`, `clean-architecture`, `clean-code`, `code-review-expert`, `domain-driven-design`, `feature-development`, `git-commit`, `git-guardrails`, `multi-reviewer-patterns`, `parallel-debugging`, `parallel-feature-development`, `planning-phase`, `pragmatic-programmer`, `refactoring-patterns`, `software-design-complexity`, `software-design-principles`, `terminal-monitor`, `tests-expert` |
+| 🤖 Agents   | `code-explorer`, `code-reviewer`, `comment-auditor`, `debugger`, `demonstrate-understanding`, `dx-optimizer`, `legacy-modernizer`, `principal-software-engineer`, `software-engineer`, `tech-debt-remediation-plan`, `test-automator` |
+| ⚡ Commands | `/code-design-patterns`, `/code-refactor-clean`, `/code-review`, `/code-review-performance`, `/code-review-refactor`, `/code-review-security`, `/code-tech-debt`, `/debug`, `/debug-error-analysis`, `/debug-error-trace`, `/git-full-review`, `/git-pr-enhance`, `/git-workflow`, `/restate`, `/test-coverage-analysis`, `/test-edge-cases`, `/test-generate-e2e-tests`, `/test-generate-unit-tests` |
+| 🧰 Skills   | `anti-duplication`, `api-designer`, `breaking-change-detector`, `build-the-lever`, `clean-architecture`, `clean-code`, `coding-discipline`, `code-review-expert`, `domain-driven-design`, `encode-lessons-in-structure`, `fan-out-patterns`, `feature-development`, `git-commit`, `git-guardrails`, `multi-reviewer-patterns`, `parallel-debugging`, `parallel-feature-development`, `performance-measurement`, `planning-phase`, `pragmatic-programmer`, `project-verification`, `refactoring-patterns`, `software-design-complexity`, `software-design-principles`, `terminal-monitor`, `tests-expert` |
 
 ---
 
@@ -284,13 +284,13 @@ Agents, commands and skills for DevOps, infrastructure and platform engineering.
 
 Agents, commands and skills for technical writing and documentation generation.
 
-**1 agent** · **5 commands** · **1 skill**
+**1 agent** · **5 commands** · **2 skills**
 
 | Category | Items |
 |----------|-------|
 | 🤖 Agents | `technical-writer` |
 | ⚡ Commands | `/code-exemplars-blueprint-generator`, `/code-explain`, `/doc-generate`, `/readme-blueprint-generator`, `/write-coding-standards-from-file` |
-| 🧰 Skills | `code-documenter` |
+| 🧰 Skills | `code-documenter`, `technical-writing` |
 
 ---
 
@@ -312,10 +312,11 @@ Agents, commands and skills for software architecture design and documentation.
 
 Skills to orchestrate the software development lifecycle — from a raw idea, a Jira issue or a file to implementation. Compatible with any methodology (Scrum, Kanban, Shape Up) and applicable at any granularity: feature, story, or fix. It also ships the **workflow factory** (`wfactory`), which runs the whole flow unattended on Claude Code.
 
-**0 agents** · **0 commands** · **9 skills**
+**0 agents** · **2 commands** · **9 skills**
 
 | Category | Items |
 |----------|-------|
+| ⚡ Commands | `/recall`, `/catch-up` |
 | 🧰 Skills | `workflow-explore-idea`, `workflow-specify`, `workflow-plan`, `workflow-implement`, `workflow-verify`, `workflow-factory`, `workflow-quick-fix`, `workflow-intake`, `workflow-setup` |
 
 | Skill | What it does |
@@ -466,4 +467,5 @@ Credits and references used.
 - [Claude How-To](https://github.com/luongnv89/claude-howto)
 - [Angular Skills](https://github.com/angular/skills)
 - [Danvega](https://github.com/danvega/skills)
-
+- [pstack by Lauren Tan (poteto)](https://github.com/cursor/plugins/tree/main/pstack): `coding-discipline`, `build-the-lever`, `encode-lessons-in-structure`, `performance-measurement`, `fan-out-patterns`, `project-verification`, `technical-writing` and `breaking-change-detector` (blast radius reference) and many reference sections
+- [Andrej Karpathy skills by forrestchang](https://github.com/forrestchang/andrej-karpathy-skills): `coding-discipline`

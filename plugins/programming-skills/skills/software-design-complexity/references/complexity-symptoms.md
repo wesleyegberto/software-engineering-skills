@@ -207,3 +207,13 @@ When designing a new module or reviewing existing code:
 5. **Decide on action:** Does the complexity warrant a redesign, or is it manageable?
 
 The goal is not perfection but continuous improvement. Each design decision that reduces complexity, even slightly, contributes to a system that remains manageable over time.
+
+## Reader load
+
+Reader load is the work a reader must do to understand code, on two independent axes: the layers to trace between the question and the answer, and the hidden or mutable state to hold in their head.
+
+- Collapse layers that only forward: wrappers with one caller, adapters with no second implementation, pass-through methods. Inline them.
+- Shrink state scope: returns over mutations, locals over fields, fields over module state, module state over globals. Derive instead of sync.
+- Name an invariant once at the boundary, not in every consumer.
+
+Test: can a new reader answer "where does X come from?" and "what can change X?" in under 30 seconds? If not, cut layers or cut state.

@@ -226,6 +226,15 @@ Review your tests for these warning signs:
 | Incomplete mocks | Minimal stub responses | Use factories, match reality |
 | Tests as afterthought | Features ship untested | TDD from the start |
 
+## Two imagined edits
+
+A test is a claim about what users of the code can observe: return values, errors, state they can read back and effects on outside systems. Private helpers, internal call order and intermediate data are implementation. Judge each test against two imagined edits:
+
+- **Break the behavior** (a wrong value, a skipped or doubled effect). If the test still passes, it proves nothing. Usual causes: a loose assertion, an expected value computed by the code under test, an assertion on data the test built itself.
+- **Change the internals** and keep every observable result. If the test fails, it is pinned to the implementation.
+
+Keep a test that catches the first edit and survives the second. Rewrite or delete the rest. Drive the code through its public interface with a concrete input and derive the expected value from the requirement. What an external service receives is behavior. A call to an internal helper is not. Pair "this never happens" with a case where it does happen. Assert the error type callers branch on, not the message.
+
 ---
 
 *Content adapted from [obra/superpowers](https://github.com/obra/superpowers) by Jesse Vincent (@obra), MIT License.*

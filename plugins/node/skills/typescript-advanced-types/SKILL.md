@@ -50,3 +50,5 @@ Use `expectTypeOf` (Vitest), `tsd` or `// @ts-expect-error` lines for utility ty
 ## Also
 
 - `node:node-developer` agent for broader TypeScript work; `node:javascript-expert` for language/runtime questions.
+
+See also [typescript-best-practices.md](references/typescript-best-practices.md): rule table with examples for branding, constructive modeling, no `as`, exhaustiveness and boundaries.
