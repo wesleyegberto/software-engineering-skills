@@ -38,22 +38,7 @@ Agents never receive file contents pasted into their prompt. Each prompt lists t
 
 Before proceeding, inform the user which agents will be used:
 
-```
-This skill will coordinate a team of specialist subagents to implement your feature:
-
-  🔍 Code Explorer        — maps the existing codebase, baseline, patterns and impact areas
-  🏗️  Backend Architect    — designs the component structure, API, data model, and security
-  ☕ Spring Boot Engineer  — implements controller, service, repository, entities, DTOs, and migrations
-  🧪 Test Automator       — writes a focused suite: unit tests for pure logic, integration tests per flow (no mocks of internal collaborators)
-  🔎 Code Reviewer        — reviews with the java-code-review criteria plus requirements/architecture conformance
-
-Then the build, tests, coverage and security scan are run (java-spring-boot-verification-loop).
-Each agent opens in a dedicated terminal pane (tmux or iTerm2) so you can follow progress.
-
-Shall I start the team and begin the feature development workflow?
-1. Yes — let's go
-2. No — I'll implement manually
-```
+Announcement text and options: `references/team.md`.
 
 Present this message to the user and wait for confirmation (`AskUserQuestion`). If the user selects option 2, stop.
 
@@ -185,19 +170,7 @@ Run `$SESSION done 3` and `$SESSION step checkpoint-1`.
 
 Stop and ask the user (`AskUserQuestion`):
 
-```
-Architecture design complete. Review .java-dev/architecture.md for full details.
-
-Baseline: [Boot/Java versions, stack]
-Components: [controller/service/repository names]
-Data model: [new entities/tables and migrations]
-API: [new endpoints]
-Security: [auth requirements summary]
-
-1. Approve — proceed to implementation
-2. Request changes — tell me what to adjust
-3. Pause — save progress and stop here
-```
+Use the prompt in `references/checkpoints.md` → *Phase Checkpoint 1*.
 
 Proceed only on option 1. On option 2, revise `architecture.md` and re-checkpoint. On option 3, run `$SESSION pause` and stop.
 
@@ -216,18 +189,7 @@ Run `$SESSION done 4` and `$SESSION step checkpoint-2`.
 
 Stop and ask the user (`AskUserQuestion`):
 
-```
-Implementation complete. Review .java-dev/implementation.md for full details.
-
-Files created: [count] | Files modified: [count]
-Key changes: [2-3 bullets]
-Migrations: [list, or "None"]
-Build/test run by the engineer: [command and result]
-
-1. Approve — proceed to testing, verification and code review
-2. Request changes — tell me what to fix
-3. Pause — save progress and stop here
-```
+Use the prompt in `references/checkpoints.md` → *Phase Checkpoint 2*.
 
 Proceed to Phase 5 only on option 1.
 
@@ -278,20 +240,7 @@ Run `$SESSION done 5` and `$SESSION step checkpoint-3`.
 
 Stop and ask the user (`AskUserQuestion`):
 
-```
-Testing, verification and review complete. Review .java-dev/quality.md for full details.
-
-Build: [PASS/FAIL] | Static analysis: [PASS/FAIL]
-Tests: [passed]/[total] | Coverage (new code): [%]
-Security scan: [N CVE findings]
-Code review: [Critical] Critical | [High] High | [Medium] Medium
-Overall assessment: [Approved / Approved with minor fixes / Requires changes]
-Fix rounds used: [0-2]  Unresolved items: [list, or "None"]
-
-1. Approve — proceed to final delivery
-2. Request changes — tell me what to fix
-3. Pause — save progress and stop here
-```
+Use the prompt in `references/checkpoints.md` → *Phase Checkpoint 3*.
 
 Proceed to Phase 6 only on option 1.
 
@@ -299,69 +248,7 @@ Proceed to Phase 6 only on option 1.
 
 ## Phase 6: Delivery (Step 6)
 
-### 6a. Final summary
-
-Read all `.java-dev/*.md` files and write `.java-dev/summary.md` (skeleton in `references/templates.md`).
-
-Present the summary and ask the user (`AskUserQuestion`):
-
-```
-Feature implementation is complete. Here's what was built:
-
-[Paste "What Was Built", "API Surface" and "Points of Attention" inline]
-
-Please review the code, and manually verify using the steps in .java-dev/summary.md.
-
-1. Approve — commit the changes
-2. Request changes — tell me what to fix
-3. Abort — discard the changes made for this feature
-```
-
-- If they request changes, implement them and return to this checkpoint.
-- **Abort is destructive.** Before touching anything, list the files that would be removed (created files) or restored (modified files), based on `implementation.md` and `tests.md`, and ask for explicit confirmation. Discard only those files. Never discard anything else.
-
-### 6b. Commit
-
-Once the user approves:
-
-1. Run `git status` to confirm the changed files match the implementation summary.
-2. Stage the implementation and test files explicitly (do NOT use `git add .`).
-3. Check recent `git log` to match the project's commit message convention, then commit:
-
-```
-feat(<domain>): <brief description of the feature>
-
-- <key change 1>
-- <key change 2>
-- Add database migration: <migration file name>
-```
-
-Append the attribution trailer your environment specifies for commits, if any.
-
-4. Confirm the commit succeeded with `git status`.
-
-Then ask the user (`AskUserQuestion`):
-
-```
-Changes committed.
-
-Branch: [current branch]
-Commit: [hash and message]
-
-Would you like to open a Pull Request?
-
-1. Yes — create a PR now
-2. No — I'll open the PR manually later
-```
-
-### 6c. Pull Request (if requested)
-
-Create the PR with `gh pr create`:
-
-- **Title**: `feat(<domain>): <feature name>` (under 70 characters)
-- **Body**: What Was Built, API Surface, files changed, how to test manually, and Points of Attention from `summary.md`. Append the attribution your environment specifies for PRs, if any.
-
-Return the PR URL.
+Read `references/delivery.md` and follow it: generate the summary, ask for approval (never commit before it), commit with explicit file staging (never `git add .`), open a PR only if requested.
 
 ---
 
@@ -371,15 +258,4 @@ Run `$SESSION finish`. It marks the session complete, moves every `.java-dev/*.m
 
 Present the final message:
 
-```
-Java Spring Boot feature development complete: $FEATURE
-
-Artifacts saved to $DEST/:
-- requirements.md, codebase-analysis.md, architecture.md
-- implementation.md
-- tests.md, review.md, verification.md, quality.md
-- summary.md
-
-Next steps (if any):
-[Deferred items from "Points of Attention"]
-```
+Final message text: `references/delivery.md` → *Final message*.
