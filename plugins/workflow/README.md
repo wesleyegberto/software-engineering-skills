@@ -189,6 +189,12 @@ The agent prompt template lives in `references/agent-prompt.md`; testing rules, 
 
 > **Parallelism note:** agents sharing the same temp directory (e.g. two Java agents writing to `.java-dev/`) run **sequentially**. Agents on different layers (e.g. Java + React) can run in parallel.
 
+#### Example: `--monitor`
+
+`/workflow-implement --worktree --monitor` on a sample feature. The orchestrator is on the left: it opened the monitor pane for `S1` before spawning the agent and relays the agent's progress into it. The `python:python-developer` agent is on the right, working inside the worktree.
+
+<img src="img/workflow-implement-monitor-example.png" alt="/workflow-implement --worktree --monitor: orchestrator on the left, the S1 agent on the right" width="1000px" />
+
 ---
 
 ### `/workflow-factory`
