@@ -61,6 +61,8 @@ Touch only what you must. Clean up only your own mess.
 
 Define success criteria and loop until the real artifact proves them. Turn "add validation" into "tests for invalid inputs fail, then pass", and for multi-step work write `step -> verify: check`. See [references/verifiable-goals.md](references/verifiable-goals.md).
 
+**Never weaken a check to make it pass.** When a test, lint rule, type check, coverage threshold or gate fails, fix the cause in the code. Do not edit a test to fit a wrong result or loosen an assertion; skip or delete a test (`@Disabled`, `xfail`, `.skip`); add a suppression (`eslint-disable`, `@ts-ignore`, `# noqa`, `@SuppressWarnings`); lower a threshold or narrow what a check covers; or bypass a gate (`-DskipTests`, `--no-verify`). Change a test only when the expected behavior itself changed. If the rule is wrong or the check cannot apply, stop and report it as a blocker with the evidence: the user decides.
+
 ### 5. Report
 
 Say what you changed and what you verified, with the command and result. Say what you did not run. Lead with the goal and the assumptions you made.

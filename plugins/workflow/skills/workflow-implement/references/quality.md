@@ -22,6 +22,7 @@ Applies to every enabler and story, in `/workflow-implement` and in the factory;
 - Frontend: Testing Library through user-visible behavior; mock only the network boundary.
 - No tests for getters, DTOs, mappers, wiring, config, styling or framework behavior.
 - Every test must name the real bug it catches; delete the ones that cannot.
+- **Never weaken a check to make it pass.** When a test, lint rule, type check, coverage threshold or gate fails, fix the cause in the code. Do not edit a test to fit a wrong result or loosen an assertion; skip or delete a test (`@Disabled`, `xfail`, `.skip`); add a suppression (`eslint-disable`, `@ts-ignore`, `# noqa`, `@SuppressWarnings`); lower a threshold or narrow what a check covers; or bypass a gate (`-DskipTests`, `--no-verify`). Change a test only when the expected behavior itself changed. If the rule is wrong or the check cannot apply, stop and report it as a blocker with the evidence: the user decides.
 
 ## Acceptance scenarios
 

@@ -258,7 +258,9 @@ following the architectural decisions of the plan.
 {acceptance_tests('###')}
 
 Run the tests you wrote. A failure that points to a bug in the implementation is fixed in the
-implementation, not by weakening the test.
+implementation, not by weakening the test. Never weaken any check to make it pass: no skipped or deleted tests,
+loosened assertions, added suppressions (`eslint-disable`, `# noqa`, `@SuppressWarnings`), lowered thresholds
+or bypassed gates. A check that is wrong or cannot apply is a blocker: report it, do not work around it.
 {test_skills}
 ## 3. Verify
 Run each gate yourself on the current tree and record the real result. Use the project's own

@@ -10,7 +10,7 @@ Verifies the whole feature as one change, after the units are integrated. Focus 
 4. **Integration between units.** The contracts between units (API shapes, events, types, migration order) agree on both sides; no unit relies on something another one changed incompatibly. The same concept named or handled differently across units (naming, error handling, logic implemented twice) is a finding too.
 5. **Architecture.** The decisions of `architecture.md` (L/XL) or of the spec's "Architectural Decisions" (S/M) are respected; unapproved deviations are flagged.
 6. **Scope.** Nothing implemented beyond the spec and the plan.
-7. **Tests.** Critical flows covered once at the right level; flag a core flow with no coverage, and redundant or trivial tests (mock-heavy, getters, mappers).
+7. **Tests.** Critical flows covered once at the right level; flag a core flow with no coverage, and redundant or trivial tests (mock-heavy, getters, mappers). Also look in the diff for a **weakened check**: a test deleted, skipped (`@Disabled`, `xfail`, `.skip`) or given a looser assertion or a longer timeout; a lint, type or coverage setting relaxed; a suppression added (`eslint-disable`, `@ts-ignore`, `# noqa`, `@SuppressWarnings`); a gate narrowed or turned off. When the expected behavior did not change, it is a **high** finding (**critical** when it hides a failing security or data-integrity check).
 8. **Code review.** Apply the code review skill (see "Code review step" in `SKILL.md`) to the whole diff, as a complete review and not only to what crosses units. Always check, whatever the skill says: authorization on every new entry point, input validation at the boundaries, no secrets in code, and migrations that can be rolled back.
 
 ## Acceptance matrix

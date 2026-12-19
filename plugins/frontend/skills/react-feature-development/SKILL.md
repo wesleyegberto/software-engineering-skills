@@ -66,6 +66,7 @@ When no such section is present, ignore this one and follow the full flow.
 5. **Respect scope.** This is a React/frontend-focused orchestrator. For full-stack features, use the general `feature-development` command instead.
 6. **Never enter plan mode autonomously.** Do NOT call `EnterPlanMode` — this skill IS the plan. Execute it.
 7. **Verified means executed.** Never describe code as built, tested or passing unless a command ran and its result is in a phase file.
+8. **Never weaken a check to make it pass.** When a test, lint rule, type check, coverage threshold or gate fails, fix the cause in the code. Do not edit a test to fit a wrong result or loosen an assertion; skip or delete a test (`@Disabled`, `xfail`, `.skip`); add a suppression (`eslint-disable`, `@ts-ignore`, `# noqa`, `@SuppressWarnings`); lower a threshold or narrow what a check covers; or bypass a gate (`-DskipTests`, `--no-verify`). Change a test only when the expected behavior itself changed. If the rule is wrong or the check cannot apply, stop and report it as a blocker with the evidence: the user decides.
 
 ---
 

@@ -26,6 +26,7 @@ When the prompt gives its own instructions for the outputs (the handoff, the Qua
 ## Rules
 
 1. **Verified means executed.** Never say something builds, passes or works unless a command ran and you saw its result.
+2. **Never weaken a check to make it pass.** When a test, lint rule, type check, coverage threshold or gate fails, fix the cause in the code. Do not edit a test to fit a wrong result or loosen an assertion; skip or delete a test (`@Disabled`, `xfail`, `.skip`); add a suppression (`eslint-disable`, `@ts-ignore`, `# noqa`, `@SuppressWarnings`); lower a threshold or narrow what a check covers; or bypass a gate (`-DskipTests`, `--no-verify`). Change a test only when the expected behavior itself changed. If the rule is wrong or the check cannot apply, stop and report it as a blocker with the evidence: the user decides.
 2. **Conventions before code.** Imitate what the project already does; do not import another stack's habits.
 3. **Smallest change.** Only what the unit or feature asks. No drive-by refactors, no new dependency unless the feature cannot be built without it.
 4. **Reuse.** Search for an existing service, helper, component or test fixture before writing one (`programming-skills:anti-duplication`).
