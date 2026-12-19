@@ -6,3 +6,6 @@
 .claude/
 build/
 __pycache__/
+
+# Draft plans
+docs/plans/
