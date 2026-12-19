@@ -12,7 +12,7 @@ import pytest
 from workflow_factory import board, dashboard, heartbeat, registry, state
 from workflow_factory.cli import main
 from workflow_factory.models import (Factory, Finding, Handoff, Integration, Node, NodeStatus,
-                                    Policy, Review, Stage, TestRun)
+                                    Policy, Review, Stage, TestRun, Verification, VerifyResult)
 
 
 def _feature(root: Path, name: str, factory: Factory) -> Path:
@@ -208,6 +208,37 @@ def test_board_stages_gate_and_units_wait_behind_open_stages(tmp_path):
     assert cards["plan"]["column"] == "backlog"
     assert cards["S1"]["column"] == "backlog"  # without an approved plan nothing is "ready"
     assert lane["gate"] == "spec" and lane["run_state"] == "gate"
+
+
+def test_board_verify_gate_comes_before_the_pr_gate(tmp_path):
+    nodes = [Node(id="S1", kind="story", title="A", status=NodeStatus.DONE)]
+    verification = Verification(status=NodeStatus.DONE, result=VerifyResult(verdict="changes_requested", assessment="requires_changes"),
+                                report="artifacts/_verify/verify.md")
+    factory = _factory(nodes=nodes, verification=verification,
+                       integration=Integration(status=NodeStatus.DONE, branch="factory/f/integration"))
+    folder = _feature(tmp_path, "f", factory)
+    lane = board.feature_lane(folder, state.load(folder), str(tmp_path))
+    card = _cards(lane)["PR"]
+    assert lane["gate"] == "verify" and card["approve"] == "verify"
+    assert card["action"].endswith("approve " + str(folder) + " verify") or card["action"].endswith("verify")
+    assert "PR" not in card["reason"].split(";")[0]
+
+    loaded = state.load(folder)
+    loaded.approvals.append("verify")
+    state.save(folder, loaded)
+    lane = board.feature_lane(folder, state.load(folder), str(tmp_path))
+    card = _cards(lane)["PR"]
+    assert lane["gate"] == "pr" and card["approve"] == "pr"
+    assert "publish" in card["reason"]
+
+
+def test_dashboard_refuses_pr_approval_while_verify_is_pending(tmp_path):
+    verification = Verification(status=NodeStatus.DONE, result=VerifyResult(verdict="approved"))
+    factory = _factory(verification=verification, integration=Integration(status=NodeStatus.DONE, branch="b"))
+    assert "verification" in dashboard._approval_problem(factory, "pr")
+    assert dashboard._approval_problem(factory, "verify") is None
+    factory.approvals.append("verify")
+    assert dashboard._approval_problem(factory, "pr") is None
 
 
 def test_board_provided_stage_is_done(tmp_path):

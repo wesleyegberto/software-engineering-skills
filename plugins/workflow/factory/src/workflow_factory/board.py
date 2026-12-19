@@ -142,26 +142,40 @@ def _stage_card(factory: Factory, folder: Path, s: Stage, prev_done: bool, gate:
     }
 
 
+def _verify_gate_pending(factory: Factory) -> bool:
+    """The feature verification finished and waits for the decision to conclude (comes before `pr`)."""
+    v = factory.verification
+    return (v.status is NodeStatus.DONE and v.result is not None
+            and "verify" in factory.policy.active_gates() and "verify" not in factory.approvals)
+
+
 def _pr_gate_pending(factory: Factory) -> bool:
     i = factory.integration
     return (i.status is NodeStatus.DONE and bool(i.branch) and not i.pr_url and not i.cleaned
             and factory.policy.open_pr and "pr" in factory.policy.active_gates()
-            and "pr" not in factory.approvals)
+            and "pr" not in factory.approvals and not _verify_gate_pending(factory))
 
 
 def _integration_card(factory: Factory, folder: Path, all_done: bool, live: str) -> dict[str, Any]:
     i = factory.integration
-    reason, action, flags = i.error, None, []
+    reason, action, flags, approve = i.error, None, [], None
     if i.status is NodeStatus.PENDING:
         column = "ready" if all_done else "backlog"
+    elif i.status is NodeStatus.DONE and _verify_gate_pending(factory):
+        column = "human"
+        reason = (f"feature verification finished ({factory.verification.result.assessment.replace('_', ' ')}); "
+                  f"read the report and conclude it before the PR ({factory.verification.report or 'verify.md'})")
+        action = _cmd(folder, "approve", "verify")
+        flags.append("gate")
+        approve = "verify"
     elif _pr_gate_pending(factory):
         column = "human"
-        reason = f"branch `{i.branch}` is ready; waiting for PR approval"
+        reason = f"branch `{i.branch}` is ready; waiting for approval to publish it and open the PR"
         action = _cmd(folder, "approve", "pr")
         flags.append("gate")
+        approve = "pr"
     else:
         column = _STATUS_COLUMN[i.status]
-    approve = "pr" if "gate" in flags else None
     if i.status is NodeStatus.RUNNING and live != "alive":
         flags.append("stale")
     if i.status is NodeStatus.DONE and i.pr_error and not i.pr_url:
@@ -197,7 +211,9 @@ def feature_lane(folder: Path, factory: Factory, repo: str) -> dict[str, Any]:
     docs = list_docs(folder)
     for card in cards:
         card["docs"] = card_docs(folder, factory, card["id"], docs)
-    if _pr_gate_pending(factory):
+    if _verify_gate_pending(factory):
+        gate = "verify"
+    elif _pr_gate_pending(factory):
         gate = "pr"
     cost = lane_cost(factory, cards)
     running = any(c["status"] == "running" for c in cards)
@@ -263,7 +279,7 @@ def card_docs(folder: Path, factory: Factory, item: str, all_docs: list[str]) ->
     if key in _STAGE_DOCS:
         return [d for d in _STAGE_DOCS[key] if d in all_docs]
     if item.upper() == "PR":
-        return [d for d in ("implementation-status.md",) if d in all_docs]
+        return [d for d in ("artifacts/_verify/verify.md", "implementation-status.md") if d in all_docs]
     try:
         prefix = str(prompts.artifacts_dir(folder, factory.node(item)).relative_to(folder)) + "/"
     except (KeyError, ValueError):

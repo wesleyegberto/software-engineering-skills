@@ -259,12 +259,13 @@ const RUN_LABEL = {running: "running", dead: "process dead", gate: "waiting for 
   attention: "needs attention", complete: "complete", idle: "stopped", orphan: "orphan"};
 const TOKEN = document.querySelector('meta[name="wf-token"]').content;
 const READ_ONLY = document.querySelector('meta[name="wf-read-only"]').content === "true";
-const APPROVE_LABEL = {spec: "Approve spec", plan: "Approve plan", pr: "Approve PR",
+const APPROVE_LABEL = {spec: "Approve spec", plan: "Approve plan", pr: "Publish branch and open PR", verify: "Conclude verification",
   readiness: "Assume PRD is ready"};
 const APPROVE_CONFIRM = {
   spec: "Approve the spec of “%s”? The next run writes the plan.",
   plan: "Approve the plan of “%s”? The next run starts implementing the units.",
-  pr: "Approve the PR of “%s”? The next run pushes the branch and opens the pull request on the remote.",
+  pr: "Publish the branch of “%s” and open the pull request? The next run pushes it to the remote.",
+  verify: "Conclude the verification of “%s”? Its findings are left as they are; the next step is publishing the PR.",
   readiness: "Treat the PRD of “%s” as ready without answering the questions? The next run writes the spec.",
 };
 const KIND_ICON = {stage: "📄", integration: "🔀", enabler: "🧱", story: "📘"};

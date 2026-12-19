@@ -147,8 +147,14 @@ def _approval_problem(factory: Factory, gate: str) -> str | None:
         except KeyError:
             return f"this feature has no {gate} stage"
         return None if st.status is NodeStatus.DONE else f"{gate} is not ready for approval yet"
+    if gate == "verify":
+        if factory.verification.status is not NodeStatus.DONE:
+            return "the verification has not finished; there is nothing to conclude"
+        return None
     if factory.integration.status is not NodeStatus.DONE:
         return "the integration has not finished; there is nothing to publish"
+    if board._verify_gate_pending(factory):
+        return "the feature verification is waiting for a decision; conclude it (approve verify) before the PR"
     return None
 
 
