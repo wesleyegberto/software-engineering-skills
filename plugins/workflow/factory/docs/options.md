@@ -123,7 +123,7 @@ The cost shown by `wfactory status` is the nominal API price reported by Claude 
 | Agents | `--agent <cli>` | Agent CLI that runs the roles (default `claude`; see [Agent CLIs](internals.md#agent-clis)). `init` warns when its binary is missing | `agent`, `agents` |
 | Agents | `--implementer skill\|internal` | `skill` (default): the stack's `*-feature-development` skill; `internal`: the built-in stack profiles (`profiles.py`) | `implementer` |
 | Agents | `--context lean\|full` | `lean` (default) loads only the plugins a role needs; `full` loads everything the user has installed | `context` |
-| Agents | `--no-resolution` | Do not pick plugins, skills and MCP servers by stack, task and project from `resolution.toml` (see [the README](../README.md#7-skills-plugins-and-mcp-servers-by-stack-and-task-wfactory-resolve)); only the plugins of the stack load | `resolution: false` |
+| Agents | `--no-resolution` | Do not pick plugins, skills and MCP servers by stack, task and project from `resolution.toml` (see [Configure the factory](configuration.md#skills-plugins-and-mcp-servers-by-stack-and-task-wfactory-resolve)); only the plugins of the stack load | `resolution: false` |
 | Delivery | `--no-pr` | Do not publish the branch or open the pull request | `open_pr: false` |
 | Delivery | `--base <branch>` | Branch the pull request goes to (default: the repo's default branch). When `init` runs on it, it creates and checks out `feature/<folder>` | `base_branch` (top level) |
 | Setup | `--wfactory-dir <dir>` | The factory's folder in the project: `resolution.toml`, the links to your skills and the worktrees. Default `$WFACTORY_DIR`, else `.wfactory`; relative to the project (no `..`) or absolute | `wfactory_dir`, `worktrees_dir` |

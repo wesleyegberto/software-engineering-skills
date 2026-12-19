@@ -1,6 +1,6 @@
 # Internals
 
-The [flow overview](../README.md#flow-overview) shows the path; this page details where the documents live and what each step takes in, does and leaves behind.
+The [flow overview](../README.md#how-a-run-works) shows the path; this page details where the documents live and what each step takes in, does and leaves behind.
 
 - [Branches and documents](#branches-and-documents)
 - [Files the factory writes](#files-the-factory-writes)
@@ -279,4 +279,4 @@ uv run pytest
 
 The suite uses simulated agents, real git repositories (including a local bare remote) and real shell commands in temporary folders. It makes no model calls and never calls `gh`.
 
-`tests/conftest.py` points `WFACTORY_STATE_DIR` at a temporary folder, so no test writes to the real dashboard registry. For a manual check of the board, see the sample data in [Visual Monitoring: Web Dashboard](../README.md#visual-monitoring-web-dashboard).
+`tests/conftest.py` points `WFACTORY_STATE_DIR` at a temporary folder, so no test writes to the real dashboard registry. For a manual check of the board, see the sample data in [Watching a run](../README.md#watching-a-run).

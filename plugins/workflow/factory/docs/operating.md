@@ -95,15 +95,15 @@ With `--in-place` or `--no-worktree` the factory creates no worktrees or factory
 | `wfactory resolve show [stack]` | Show the effective mapping of plugins, skills and MCP servers per stack, kind of task and, in a monorepo, project; and the MCP servers available |
 | `wfactory resolve init [--with-suggestions\|--classify]` | Write `<wfactory_dir>/resolution.toml` (defaults; in a monorepo also one group per project) |
 | `wfactory resolve suggest [--classify] [--apply]` | List skills and MCP servers of yours that fit a stack, as a table; `--classify` has a cheap model map them (names and descriptions only); `--apply` writes them to the file |
-| `wfactory dashboard` | Serve a local kanban board of every registered feature, with answers, approvals, runs and the feature documents (see [Visual Monitoring: Web Dashboard](../README.md#visual-monitoring-web-dashboard) and [Dashboard options](#dashboard-options)) |
+| `wfactory dashboard` | Serve a local kanban board of every registered feature, with answers, approvals, runs and the feature documents (see [Watching a run](../README.md#watching-a-run) and [Dashboard options](#dashboard-options)) |
 
-`resolve` also takes `--repo <path>` (project root) and `--wfactory-dir <dir>` (the same folder given to `init`); `--classify` takes `--model`. See [the README](../README.md#7-skills-plugins-and-mcp-servers-by-stack-and-task-wfactory-resolve).
+`resolve` also takes `--repo <path>` (project root) and `--wfactory-dir <dir>` (the same folder given to `init`); `--classify` takes `--model`. See [Configure the factory](configuration.md#skills-plugins-and-mcp-servers-by-stack-and-task-wfactory-resolve).
 
 `<id>` is a unit (`E<n>` for enablers, `S<n>` for stories) or a stage (`readiness`, `spec`, `plan`). Before workflow 2.0 the spec stage was called `prd`; the old name still works.
 
 ### Exit codes
 
-`run` returns the codes of the [results table](../README.md#flow-overview). `run-unit` and `answer` return `0` only when the unit or stage is done; `answer --then-run` returns the exit code of `run`. `next` returns `0` when units are ready, `3` when every unit is done and `1` otherwise.
+`run` returns the codes of the [results table](../README.md#how-a-run-works). `run-unit` and `answer` return `0` only when the unit or stage is done; `answer --then-run` returns the exit code of `run`. `next` returns `0` when units are ready, `3` when every unit is done and `1` otherwise.
 
 ### Dashboard options
 
