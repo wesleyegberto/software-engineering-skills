@@ -23,7 +23,8 @@ Shared rules (documents, ids, test-level tags, statuses, folder argument) are in
 3. **Open questions.** If the spec's "Open Questions" are not empty, list them and ask the user to answer or defer them before planning.
 4. Set the spec frontmatter `status: approved` (and `architecture.md`'s, when present): starting the planning is the approval (see `conventions.md`).
 5. **Size** comes from the spec frontmatter (or the PRD's). If absent, infer it with `size-triage.md` and tell the user.
-6. **Legacy folder** (a `spec.md` without `SC-n` scenarios, or the old file names; `conventions.md`, "Legacy folders"): tell the user and offer `/workflow-specify`, which migrates it. Do not plan from it.
+6. If `plan.md` already exists with `status: draft`, continue it: keep its unit ids and complete what is missing. Do not overwrite a plan that is `implementing` or later; tell the user.
+7. **Legacy folder** (a `spec.md` without `SC-n` scenarios, or the old file names; `conventions.md`, "Legacy folders"): tell the user and offer `/workflow-specify`, which migrates it. Do not plan from it.
 
 ---
 
@@ -103,21 +104,13 @@ Priority P0/P1/P2 and Fibonacci estimates (1/2/3/5/8) per story.
 
 ## Step 4 — Spec coverage
 
-Every item of the spec is delivered by exactly one unit: each `SC-n` in the unit's **Acceptance Criteria**, each `API-n`, `DATA-n`, `INT-n` and `NFR-n` in its **Delivers:** line. The plan's "Breakdown" table (Step 6) summarizes both, one row per unit; there is no separate table per spec item. After saving the plan (Step 6), run the coverage check (`coverage-check.md`) until it is clean. Fix any gap by adding it to a unit (or a new one). An item deliberately left out goes to the "Not planned" list with its reason and is raised in the review. Requirements that cut across stories (audit, multi-tenancy, a rate limit) get an explicit owner — an enabler, or a scenario in each affected story — never "every story".
+Every item of the spec is delivered by exactly one unit: each `SC-n` in the unit's **Acceptance Criteria**, each `API-n`, `DATA-n`, `INT-n` and `NFR-n` in its **Delivers:** line. The plan's "Breakdown" table (Step 5) summarizes both, one row per unit; there is no separate table per spec item. After saving the draft (Step 5), run the coverage check (`coverage-check.md`) until it is clean. Fix any gap by adding it to a unit (or a new one). An item deliberately left out goes to the "Not planned" list with its reason and is raised in the review. Requirements that cut across stories (audit, multi-tenancy, a rate limit) get an explicit owner — an enabler, or a scenario in each affected story — never "every story".
 
 ---
 
-## Step 5 — Review with the User (approval gate)
+## Step 5 — Save the draft
 
-Present together: the "Breakdown" table of the plan (format in Step 6; show it as it will be saved, not another version of it), any coverage gap or not planned item, the scenarios per tag (how many `[unit]`, `[integration]`, `[e2e]`, `[manual]`), and the top 3 delivery risks (ordering, hard-to-reverse steps, external dependencies), each with a mitigation.
-
-Ask the user once (`AskUserQuestion`): **Approve** / **Request changes** (say what) / **Pause**. Also ask if the granularity and dependency order are right. Iterate until approved.
-
----
-
-## Step 6 — Save the Plan
-
-Save to `.specs/features/<folder>/plan.md`:
+Save the plan to `.specs/features/<folder>/plan.md` with `status: draft` **before** asking for approval, so the user can read the file outside the chat (as `/workflow-specify` does with `spec.md`). Then run the coverage check (`coverage-check.md`, Step 4) until it is clean:
 
 ```markdown
 ---
@@ -167,9 +160,15 @@ The plan's only summary table: do not add another breakdown, summary or per-item
 <one section per story>
 ```
 
-Then confirm:
+Then tell the user: "Draft plan saved at `.specs/features/<folder>/plan.md`."
 
-> "Implementation plan saved at `.specs/features/<folder>/plan.md`."
+---
+
+## Step 6 — Review with the User (approval gate)
+
+Present together: the "Breakdown" table of the plan (copied from the saved `plan.md`, not another version of it), any coverage gap or not planned item, the scenarios per tag (how many `[unit]`, `[integration]`, `[e2e]`, `[manual]`), and the top 3 delivery risks (ordering, hard-to-reverse steps, external dependencies), each with a mitigation.
+
+Ask the user once (`AskUserQuestion`): **Approve** / **Request changes** (say what) / **Pause**. Also ask if the granularity and dependency order are right. On "Request changes", edit `plan.md`, re-run the coverage check and ask again. Iterate until approved. The plan stays `status: draft`: starting the implementation is the approval (`conventions.md`).
 
 ---
 
