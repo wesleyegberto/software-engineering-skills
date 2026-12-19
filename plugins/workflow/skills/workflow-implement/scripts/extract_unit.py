@@ -22,9 +22,12 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from wfcore import coverage, plan, stacks, unit  # noqa: E402
 
-_JAVA_VERIFY = (" Run the `java:java-spring-boot-verification-loop` skill for the verification step (build, "
-                "static analysis, tests with coverage, security and secrets scan); the diff review is covered "
-                "by the feature review.")
+_JAVA_VERIFY = (" Write the tests by the strategy of `java:java-spring-boot-testing`; the `java:java-verification-suite` "
+                "skill adds ArchUnit, jqwik and a test-gap audit; you may add the missing test-scoped "
+                "dependencies (Testcontainers, ArchUnit, jqwik, JaCoCo) to `pom.xml` or `build.gradle*`, "
+                "nothing else, and list each in `quality.md`. Run the `java:java-spring-boot-verification-loop` "
+                "skill for the verification step (build, static analysis, tests with coverage, security and "
+                "secrets scan); the diff review is covered by the feature review.")
 
 _GENERIC_HOW = ("## How\nLoad the skill `programming-skills:feature-development` and follow it, starting at its "
                 "implementation phase (Phase 3). For the technology's own idioms also load the knowledge skills "

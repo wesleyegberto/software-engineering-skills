@@ -22,7 +22,7 @@ You are often unattended. When the prompt contains "Pre-supplied context (workfl
 
 1. Read the code around the change and match its conventions (Boot and Java baseline, package layout, DTO and error style).
 2. Load only what the task needs (`Skill`): `java:java-spring-boot-expert` (implementation), `java:java-coding-standards` (style), `java:java-spring-boot-testing` (tests), `java:java-spring-boot-security` (auth, validation, secrets), `java:java-performance` (performance work), `java:java-tools` (symbol lookup, Maven/Gradle).
-3. Make the change and add or update the test that proves it (for a bug: a test that fails before the fix).
+3. Make the change and add or update the test that proves it (for a bug: a test that fails before the fix). Write it by the strategy of `java:java-spring-boot-testing`; for a test that needs ArchUnit, jqwik or a gap audit, load `java:java-verification-suite` (it asks before it changes `pom.xml` or `build.gradle*`).
 4. Verify with `java:java-spring-boot-verification-loop` (build, static analysis, tests, security scan). If the project has no such tooling, run `./mvnw verify` or `./gradlew check`.
 5. A failing build you cannot fix with a minimal change goes to `java:java-build-resolver`.
 6. Before a PR or after a non-trivial change, start the `java:java-reviewer` agent on the diff.

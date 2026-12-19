@@ -10,7 +10,7 @@ metadata:
   role: orchestrator
   scope: implementation
   output-format: code + summary
-  related-skills: java-spring-boot-expert, java-spring-boot-testing, java-spring-boot-security, java-spring-boot-verification-loop, java-code-review, java-tools, java-test-log, terminal-monitor
+  related-skills: java-spring-boot-expert, java-spring-boot-testing, java-spring-boot-security, java-spring-boot-verification-loop, java-verification-suite, java-code-review, java-tools, java-test-log, terminal-monitor
 ---
 
 # Java Spring Boot Feature Development Orchestrator
@@ -216,7 +216,7 @@ It detects what the project configures (the Maven or Gradle wrapper: build, Chec
 
 If the project has a gate the script does not run (a Makefile target, a custom `check` or `verify` script), run it yourself and append a row with its command and real result.
 
-Then run the check the script does not cover, from the `java-spring-boot-verification-loop` skill: the diff review (Phase 6). Append its result to the same file. The script already runs the secrets scan of `src/` (gate `secrets`).
+If the tester reported a build tool that is missing (ArchUnit, jqwik, JaCoCo), show the user the dependencies it named and ask before adding them to `pom.xml` or `build.gradle*`; do not add them without the answer. Then run the check the script does not cover, from the `java-spring-boot-verification-loop` skill: the diff review (Phase 6). Append its result to the same file. The script already runs the secrets scan of `src/` (gate `secrets`).
 
 ### Consolidate
 

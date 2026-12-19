@@ -4,7 +4,7 @@ description: "Diagnose Java projects across Spring Boot, Quarkus, Jakarta EE, an
 metadata:
   scope: testing
   version: "1.0.0"
-  related-skills: java-spring-boot-testing, java-spring-boot-verification-loop, java-feature-development
+  related-skills: java-spring-boot-testing, java-spring-boot-verification-loop, java-feature-development, java-test-log
 ---
 
 # java-verification-suite
@@ -22,6 +22,9 @@ Pragmatic verification workflow for Java (**Spring Boot, Quarkus, Jakarta EE, an
 Do not use for pure conceptual Java questions, documentation-only edits, or refactoring with no verification goal.
 
 ## Core Principles
+
+- **`java-spring-boot-testing` decides the strategy when it is available.** Its `references/test-strategy.md` sets what to test, at which layer and how many tests (the fewest that catch a real regression; coverage is a report, not a target). This skill adds what that one does not cover: ArchUnit guardrails, jqwik properties, optional NullAway and the test-gap audit. Where the two differ on how many tests to write, follow `test-strategy.md`.
+- **Run tests through `java-test-log`**, not raw `mvn test` or `./gradlew test`, so the build log stays out of the context.
 
 - **Test plumbing with integration, logic with unit + properties.** Use real-DB integration tests for `Endpoint/Resource -> Service/Bean -> Repository/DAO` flows (validation, JSON conversion, JPA/SQL). Use fast in-memory `JUnit 5` + `jqwik` for complex math, discounts, or state transitions.
 - **Never combine `jqwik` with container/framework-booting tests.** Keep property tests pure and in-memory (no `@SpringBootTest`, `@QuarkusTest`, Arquillian, or Testcontainers).
@@ -51,11 +54,11 @@ Consult `references/decision-matrix.md` and state the chosen test mix and brief 
 
 ### Phase 3: Conditional Tool Setup
 
-Only modify build files when a chosen tool is missing from the Phase 1 output:
+Only modify build files when a chosen tool is missing from the Phase 1 output. **Ask for explicit confirmation before any change to `pom.xml`, `build.gradle*` or another build file**: show the dependencies and plugins you would add, and wait for the answer. When no one can answer (a subagent) and the prompt does not say otherwise, do not edit the build: stop, return the question as your result and list the tools that are missing. The exception is a prompt that explicitly allows adding test dependencies (the workflow factory does): then add only test-scoped dependencies of the chosen tools (Testcontainers, ArchUnit, jqwik, JaCoCo), with the versions the project's BOM or parent already manages when it has them, change nothing else in the build, and list each addition in your report. Compiler plugins (ErrorProne, NullAway) always need the user's confirmation.
 
 - For framework-agnostic dependencies (JUnit 5, ArchUnit, jqwik, JaCoCo, NullAway), follow `references/setup-maven.md` or `references/setup-gradle.md`.
 - For framework-specific test dependencies, follow the matching `references/stack-*.md`.
-- **Ask for explicit confirmation** before adding `ErrorProne`/`NullAway` compiler plugins, as they can break legacy builds. Prefer gradual rollout via `-XepOpt:NullAway:AnnotatedPackages=...`.
+- Adding `ErrorProne`/`NullAway` compiler plugins needs the same confirmation and a warning that they can break legacy builds. Prefer gradual rollout via `-XepOpt:NullAway:AnnotatedPackages=...`.
 - Add `JaCoCo` only if no coverage tool is configured and the task includes gap analysis.
 
 ### Phase 4: Write Tests
@@ -70,7 +73,7 @@ Follow the matching `references/stack-*.md` and existing repository conventions:
 
 ### Phase 5: Execute and Audit Gaps
 
-1. Run the relevant test command (`mvn test` / `mvn verify` or `./gradlew test` / `check`). If a test fails due to a real production bug, do not weaken or mask the test - report the root cause clearly.
+1. Run the relevant tests through the `java-test-log` skill (it wraps `mvn test` / `mvn verify` or `./gradlew test` / `check`). If a test fails due to a real production bug, do not weaken or mask the test - report the root cause clearly.
 2. Run the deterministic gap auditor against the repository (and pass the JaCoCo XML report if available):
 
 ```bash

@@ -167,6 +167,9 @@ PROFILES = {
         test_skills=(
             ("java:java-spring-boot-testing", "mandatory before writing tests: test strategy, "
              "base classes, Testcontainers"),
+            ("java:java-verification-suite", "after the tests: ArchUnit, jqwik and the test-gap audit; "
+             "you may add the missing test-scoped dependencies (Testcontainers, ArchUnit, jqwik, "
+             "JaCoCo) to `pom.xml` or `build.gradle*`, nothing else, and list each in your report"),
         ),
         gates=(
             Gate("verification", "follow the `java:java-spring-boot-verification-loop` skill: "

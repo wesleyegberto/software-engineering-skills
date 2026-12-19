@@ -11,7 +11,7 @@ metadata:
   author: "Wesley Egberto"
   scope: testing
   version: "1.0.0"
-  related-skills: java-feature-development
+  related-skills: java-feature-development, java-verification-suite
 ---
 
 # Java Test Log

@@ -91,9 +91,12 @@ tests, run them yourself and run the verification step: the handoff must carry r
 - Quality is mandatory, not optional: run the skill's testing and verification (build, lint, tests, audit)
   steps, and fix failed tests and gates (at most 2 fix rounds). The code review is not yours: it happens
   once, on the whole feature, after every unit. Never state that something builds or passes unless a
-  command ran.<verification line, Java only: " Run the `java:java-spring-boot-verification-loop` skill for
-  the verification step (build, static analysis, tests with coverage, security and secrets scan); the diff
-  review is covered by the feature review." Omit for every other stack.><monorepo line, only when the
+  command ran.<verification line, Java only: " Write the tests by the strategy of
+  `java:java-spring-boot-testing`; the `java:java-verification-suite` skill adds ArchUnit, jqwik and a
+  test-gap audit; you may add the missing test-scoped dependencies (Testcontainers, ArchUnit, jqwik,
+  JaCoCo) to `pom.xml` or `build.gradle*`, nothing else, and list each in `quality.md`. Run the `java:java-spring-boot-verification-loop` skill for the verification step (build,
+  static analysis, tests with coverage, security and secrets scan); the diff review is covered by the
+  feature review." Omit for every other stack.><monorepo line, only when the
   unit block has `**Project:**`: " Your unit works in <the projects, main first>. Verify each one on its
   own, from the repository root: `bash <workflow-implement base dir>/scripts/verify.sh --project <folder>`
   once per project (add `--out <slug dir>/quality-<project>.md` if you want the table kept), and report

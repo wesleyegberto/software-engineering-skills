@@ -57,6 +57,13 @@ Agent:
     - Before finishing, for every test name the real bug it would catch; delete the ones
       you cannot justify and the ones duplicating another test's scenario.
 
+    ## Gap audit
+    Load the skill "java:java-verification-suite" and run only its deterministic audit
+    (`scripts/audit_test_gaps.py <project root>`, then its `references/gap-review-checklist.md`)
+    on the code of this feature. Add a missing test only where the strategy above allows it.
+    Do NOT edit `pom.xml`, `build.gradle*` or any build file: if ArchUnit, jqwik or another
+    tool would help and is not configured, list it in your report with the dependency to add.
+
     ## Run
     Run the tests you wrote (use the `java-test-log` skill: it prints only the result and the failed tests) and fix
     failures that come from the tests themselves. If a failure points to a bug in the
