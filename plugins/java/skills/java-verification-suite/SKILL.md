@@ -60,6 +60,7 @@ Only modify build files when a chosen tool is missing from the Phase 1 output. *
 - For framework-specific test dependencies, follow the matching `references/stack-*.md`.
 - Adding `ErrorProne`/`NullAway` compiler plugins needs the same confirmation and a warning that they can break legacy builds. Prefer gradual rollout via `-XepOpt:NullAway:AnnotatedPackages=...`.
 - Add `JaCoCo` only if no coverage tool is configured and the task includes gap analysis.
+- **Surefire/Failsafe (Maven) or an `integrationTest` task (Gradle)**: needed only when the plan includes `*IntegrationTest` classes and the build does not already separate them from unit tests. Check the build file first (`maven-failsafe-plugin`, `integrationTest`, `jvm-test-suite`, or a `*IT` convention). If one exists, follow it and name the new tests to match; do not add a second mechanism. If none exists, propose the split from the setup reference and ask for confirmation like any other build change. When Failsafe is present, JaCoCo needs the `*-integration` goals so the report includes the integration tests.
 
 ### Phase 4: Write Tests
 
@@ -73,7 +74,7 @@ Follow the matching `references/stack-*.md` and existing repository conventions:
 
 ### Phase 5: Execute and Audit Gaps
 
-1. Run the relevant tests through the `java-test-log` skill (it wraps `mvn test` / `mvn verify` or `./gradlew test` / `check`). If a test fails due to a real production bug, do not weaken or mask the test - report the root cause clearly.
+1. Run the relevant tests through the `java-test-log` skill (it wraps `mvn test` / `mvn verify` or `./gradlew test` / `check`). With a unit/integration split, `mvn test` or `./gradlew test` does not run the integration tests: use `mvn verify` or `./gradlew check`. If a test fails due to a real production bug, do not weaken or mask the test - report the root cause clearly.
 2. Run the deterministic gap auditor against the repository (and pass the JaCoCo XML report if available):
 
 ```bash
