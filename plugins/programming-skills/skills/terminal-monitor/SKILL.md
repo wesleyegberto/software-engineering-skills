@@ -13,7 +13,7 @@ description: >
 license: MIT
 metadata:
   author: Wesley Egberto
-  version: "2.0.0"
+  version: "2.1.0"
   domain: developer-experience
   scope: utility
   role: helper
@@ -54,7 +54,7 @@ anything to read/push.
 |-----------|----------|-------------|
 | `mode` | yes | `agent` or `bash-task` |
 | `label` | yes | Header text displayed in the pane |
-| `pane-name` | yes | Short name for the tab/window |
+| `pane-name` | yes | Short name for the tab/window (no quotes, backslash, `$`, backtick, `:` or `.`; emoji and spaces are fine) |
 | `agent-name` | if `mode: agent` | The exact `name` passed to `Agent(name: ...)` when spawning the teammate |
 | `output-file` | if `mode: bash-task` | The `output_file` path returned by the Bash tool when the command was launched with `run_in_background: true` |
 
@@ -62,162 +62,40 @@ anything to read/push.
 
 ## Protocol
 
-Execute the steps below every time this skill is called.
+Every terminal operation is one call to `scripts/monitor.py` in this skill's folder (standard library only; run it with `python3`). It detects tmux or iTerm2 itself, encodes the text so quotes and accents are safe, and prints one JSON line (`terminal`, `ok`, `target`, `message`). With no tmux session and no iTerm2 it answers `terminal: none` and exits 0: tell the user **once** ("no tmux/iTerm2: agents run without panes; run Claude inside tmux or iTerm2 for live panes"), then skip the monitor calls for the rest of the session.
 
-### Step 1 — Detect terminal type (once per session)
-
-If the terminal type has NOT been detected yet in this session, run:
+### Step 1 — Open the pane (before launching the agent or task)
 
 ```bash
-if [ -n "$TMUX" ]; then
-  echo "tmux"
-elif [ -n "$ITERM_SESSION_ID" ] || [ "$TERM_PROGRAM" = "iTerm.app" ]; then
-  echo "iterm2"
-else
-  echo "none"
-fi
+# mode: agent: an idle shell, driven by the events you push (Step 2)
+python3 <skill folder>/scripts/monitor.py open <pane-name> --label "<label>"
+
+# mode: bash-task: the pane tails the task's real output file
+python3 <skill folder>/scripts/monitor.py open <pane-name> --label "<label>" --tail <output-file>
 ```
 
-Store the result as `TERMINAL_TYPE`. On subsequent calls reuse the stored
-value — do NOT re-detect.
+In tmux it creates the `agent-monitor` session on first use (one window per pane) and says how to attach (`tmux attach -t agent-monitor`). Remember the mapping `<agent-name> → <pane-name>` for the conversation (kept in context, written to no file). Return to the caller right away: it launches the agent without waiting.
 
-If `TERMINAL_TYPE` is `none`, print **once** (not on every call):
+### Step 2 — Relay events (only `mode: agent`)
 
-```
-Terminal multiplexer not detected (no tmux session, ITERM_SESSION_ID not set).
-Agents will run without dedicated panes.
-To enable live monitoring: run Claude inside a tmux session or use iTerm2.
-```
-
-Then return immediately — skip the remaining steps for this call.
-
----
-
-### Step 2 — Open the pane
-
-**`mode: bash-task`** — tail the real output file as soon as it appears
-(unchanged from before — this is a legitimate file-tailing case):
+For every `<teammate-message teammate_id="<agent-name>">` or `{"type":"idle_notification","from":"<agent-name>"}` received for a monitored agent, push a short line **immediately**, for the whole life of the agent (not only at spawn):
 
 ```bash
-echo '=== <label> ==='; \
-until [ -f <output-file> ]; do sleep 1; done; \
-tail -f <output-file>
+python3 <skill folder>/scripts/monitor.py push <pane-name> --text "[<agent-name>] <summary or message excerpt>"
 ```
 
-Open it — **tmux**:
+The pane is driven only by the native events the orchestrator already receives, never by polling or reading a file.
+
+### Step 3 — Closing line (only `mode: agent`)
+
+When the agent finishes (final idle notification, explicit stop, task completion):
 
 ```bash
-tmux has-session -t agent-monitor 2>/dev/null || \
-  tmux new-session -d -s agent-monitor -n "orchestrator"
-tmux new-window -t agent-monitor -n "<pane-name>" "MONITORING_CMD; exec bash"
+python3 <skill folder>/scripts/monitor.py close <pane-name> --label "<label>"
 ```
 
-**iTerm2** (AppleScript):
+It pushes `=== <label> finished ===` and leaves the pane open so the user can scroll back. To end the whole tmux session: `python3 <skill folder>/scripts/monitor.py kill`.
 
-```applescript
-tell application "iTerm2"
-  tell current window
-    create tab with default profile
-    tell current session
-      set name to "<pane-name>"
-      write text "MONITORING_CMD"
-    end tell
-  end tell
-end tell
-```
+### Without `python3`
 
-**`mode: agent`** — no monitoring command; just open a plain, idle shell
-ready to receive pushed keystrokes. Nothing is tailed.
-
-**tmux:**
-
-```bash
-tmux has-session -t agent-monitor 2>/dev/null || \
-  tmux new-session -d -s agent-monitor -n "orchestrator"
-tmux new-window -t agent-monitor -n "<pane-name>" \
-  "echo '=== <label> ==='; exec ${SHELL:-bash}"
-```
-
-**iTerm2** (AppleScript):
-
-```applescript
-tell application "iTerm2"
-  tell current window
-    create tab with default profile
-    tell current session
-      set name to "<pane-name>"
-      write text "echo '=== <label> ==='"
-    end tell
-  end tell
-end tell
-```
-
-**Remember the mapping `<agent-name> → <pane target>`** (tmux:
-`agent-monitor:<pane-name>`; iTerm2: the named session) for the rest of the
-conversation — this is orchestrator bookkeeping, kept in context, not
-written to any file.
-
----
-
-### Step 3 — Relay events (only for `mode: agent`)
-
-For every `<teammate-message teammate_id="<agent-name>">` or
-`{"type":"idle_notification","from":"<agent-name>"}` the orchestrator
-receives for a monitored agent, push a short formatted line into that
-agent's pane **immediately**, before continuing the turn. Do this for the
-entire lifetime of the monitored agent — not just once at spawn time.
-
-To avoid any quoting/escaping issues (quotes, newlines, accented
-characters), round-trip the line through base64 rather than embedding it
-raw in the pushed command:
-
-```bash
-B64=$(printf '%s' "<formatted line, e.g. '[agent-name] <summary or message excerpt>'>" | base64 | tr -d '\n')
-```
-
-**tmux** — push it:
-
-```bash
-tmux send-keys -t agent-monitor:<pane-name> "echo $B64 | base64 -d" Enter
-```
-
-**iTerm2** — push it via AppleScript, targeting the session by name:
-
-```applescript
-tell application "iTerm2"
-  tell current window
-    tell (first session whose name is "<pane-name>")
-      write text "echo <B64> | base64 -d"
-    end tell
-  end tell
-end tell
-```
-
-This is what makes the pane live — its content is 100% driven by the
-native events the orchestrator already receives, never by polling or
-reading a file.
-
----
-
-### Step 4 — Closing line (only for `mode: agent`)
-
-When the monitored agent finishes (final idle notification, explicit
-stop, or task completion), push one last line:
-
-```bash
-B64=$(printf '%s' "=== <label> finalizado ===" | base64 | tr -d '\n')
-tmux send-keys -t agent-monitor:<pane-name> "echo $B64 | base64 -d" Enter
-```
-
-Do **not** close the pane automatically — leave it open so the user can
-scroll back through the history.
-
----
-
-### Step 5 — Return to caller
-
-After opening the pane (Step 2), return control to the calling skill
-immediately — it proceeds to launch the agent/task without waiting. The
-calling skill (or the orchestrator directly) is then responsible for
-performing Step 3 on every subsequent event for that agent, and Step 4 on
-completion.
+The script is a thin layer over `tmux new-session/new-window/send-keys` (AppleScript for iTerm2): open a window per pane with `tmux new-window -t agent-monitor -n <pane-name> "echo '=== <label> ==='; exec ${SHELL:-bash}"` and push lines with `tmux send-keys -t agent-monitor:<pane-name> "echo <base64 of the line> | base64 -d" Enter`. Always round-trip the text through base64.
