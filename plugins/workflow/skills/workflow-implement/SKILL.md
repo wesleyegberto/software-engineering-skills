@@ -41,9 +41,10 @@ Artifacts are grouped **by stack**, then **by unit** (`<slug>` = `e1-<slug>`, `s
 
 1. **Folder.** Locate it as in `conventions.md` ("Folder argument"; find it with the file pattern `**/workflow-intake/references/conventions.md`); it needs `plan.md`.
 2. Read the `plan.md` in full. Extract the feature name, the spec folder, the enablers (title, tasks, acceptance criteria, dependencies) and the stories (same, plus "Depends on"). A unit's acceptance criteria are scenario ids (`SC-n`) whose Given/When/Then live in `spec.md`, or the unit's own `E<n>-AC<m>` criteria.
+   Get the units, their stack and agent, the enabler order and the story tiers from the script, not from your own reading: `python3 scripts/plan_units.py <folder> [--done E1,S1]` prints JSON (standard library only; `--done` lists the units already finished, on resume). Exit 2 is a bad plan (dependency cycle, a dependency that is not in the plan): show the message and stop. Without `python3`, derive them by hand from "Depends on".
 3. **Coverage check** (`coverage-check.md`, next to `conventions.md`). Gaps: show them and ask whether to fix the plan or spec first (recommended) or implement as it is. Without `uv`, skip it and say so.
 4. No plan found: if the request is a small fix (or `.specs/fixes/` has a matching mini-spec), suggest `/workflow-quick-fix`; otherwise ask whether to create one with `/workflow-plan` (or `/workflow-specify` first, if the folder has no `spec.md`).
-5. If `implementation-status.md` exists, tell the user how many enablers/stories are done and ask: resume or start fresh. On resume, skip completed units in Steps 4 and 5.
+5. If `implementation-status.md` exists, tell the user how many enablers/stories are done and ask: resume or start fresh. On resume, skip completed units in Steps 3 and 4: `python3 scripts/impl_status.py done <folder> --ids` prints the finished ones as `E1,S1`, ready for `plan_units.py --done`.
 6. **Small-plan shortcut.** A plan with no enablers and exactly one story needs no unit subagent. Still set `status: implementing` / `done` in `plan.md`; implement the story inline (tasks in order), apply the "Testing rules" of `references/quality.md` where the project has a test setup, keep `implementation-status.md` to a single row, then run **Step 5 in full** (suite, gates, and the feature-level review, which is the only review this path gets) before going to Step 6. Do not skip quality because the plan is small.
 
 ## Step 0.5 — Flags
@@ -54,6 +55,8 @@ Artifacts are grouped **by stack**, then **by unit** (`<slug>` = `e1-<slug>`, `s
 ---
 
 ## Step 1 — Detect the stack and pick the agent
+
+**Use the script.** The `projects` array of `plan_units.py` (Step 0) already holds the result of this step: each project's folder, stack, agent, temp dir, artifacts folder and test command, detected by the same rules as the table below (the `## Projects` table of `codebase-analysis.md` wins over detection). `python3 scripts/detect_stack.py [repo] [--feature-folder <folder>]` prints only that array. Each unit's `stack`, `agent` and `project` come from the `plan_units.py` output. Use the table only when `python3` is not available.
 
 Check the project root. The first matching row wins; if signals from more than one row match (e.g. `pom.xml` + `package.json`), the project is **fullstack**: use the backend and the frontend rows.
 
@@ -78,37 +81,22 @@ Tell the user which stack(s) and agents were detected. In fullstack projects, st
 
 ## Step 2 — Initialize the progress tracker
 
-Set `status: implementing` in the `plan.md` frontmatter (starting is the approval; see `conventions.md`) and create `implementation-status.md` in the feature folder:
+Set `status: implementing` in the `plan.md` frontmatter (starting is the approval; see `conventions.md`) and create the tracker with the script, never by hand:
 
-```markdown
-# Implementation Status: <Feature Name>
-
-**Started:** <YYYY-MM-DD HH:mm>
-**Plan:** .specs/features/<date>-<feature-name>/plan.md
-**Stack:** <detected stacks>
-
-## Technical Enablers
-| # | Title | Status | Tests | Review | Artifacts |
-|---|-------|--------|-------|--------|-----------|
-| E1 | <title> | ⏳ Pending | — | — | — |
-
-## User Stories
-| # | Title | Depends On | Status | Tests | Review | Artifacts |
-|---|-------|------------|--------|-------|--------|-----------|
-| S1 | <title> | E1 | ⏳ Pending | — | — | — |
-
-## Feature Verification
-Not run yet.
+```bash
+python3 scripts/impl_status.py init <folder>
 ```
+
+It writes `implementation-status.md` from `plan.md`: a header (start time, plan path, stacks), one table row per unit (enablers: `# | Title | Status | Tests | Review | Artifacts`; stories: the same with `Depends On`), every unit `⏳ Pending`, and a "Feature Verification" section. From here on only `scripts/impl_status.py` writes that file (`set`, `feature`, `append`), so a resume always reads the same format. Without `python3`, write the tables by hand with those columns.
 
 ---
 
 ## Step 3 — Execute technical enablers (sequential)
 
-Enablers are prerequisites. Run them **one at a time**, in dependency order. For each one, spawn an agent using the template in `references/agent-prompt.md` (unit type: enabler).
+Enablers are prerequisites. Run them **one at a time**, in dependency order. For each one, build its prompt with `references/agent-prompt.md` (unit type: enabler; the script does it, see there) and spawn the agent with the parameters the script prints.
 
 After each enabler:
-- Read the unit's quality result and update `implementation-status.md` (`references/quality.md`, "Reading a unit's quality result"): ✅ Done with the artifact path, ⚠️ Partial + notes, or ❌ Failed + reason.
+- Read the unit's quality result with the script and record it: `python3 scripts/quality_result.py <folder> <unit> --record` applies the rules of `references/quality.md` ("Reading a unit's quality result") and writes status, tests and artifact path to `implementation-status.md`; it prints `status` (`done` or `partial`), `reasons`, `missing_scenarios` and `failing_scenarios`. If the agent died or returned nothing, record it yourself: `python3 scripts/impl_status.py set <folder> <unit> --status failed --note "<reason>"`.
 - If the agent had a `name` (always with `MONITOR_MODE`), stop it (`TaskStop`, `task_id: <name>`) once its result and artifacts are collected. A named agent stays running until stopped.
 - If an enabler fails, or is ⚠️ Partial with failing tests, **stop** and report the blocker. Do not start stories until it is resolved: stories build on it.
 
@@ -116,10 +104,10 @@ After each enabler:
 
 Build the dependency graph from each story's "Depends on". Tier 0 = no dependencies (or only completed enablers); tier N = depends only on lower tiers. Run one tier at a time; inside a tier, parallelize only stories whose agents have different temp dirs. Apply the `programming-skills:parallel-feature-development` skill: one owner per file, interface contracts defined before spawning.
 
-For each story, spawn an agent using `references/agent-prompt.md` (unit type: story). With `MONITOR_MODE`, open all the tier's panes before spawning any agent.
+For each story, build its prompt with `references/agent-prompt.md` (unit type: story) and spawn the agent with the parameters the script prints. With `MONITOR_MODE`, open all the tier's panes before spawning any agent.
 
 After each tier:
-- Read each story's quality result and update `implementation-status.md`, as for enablers.
+- Read each story's quality result with `quality_result.py --record`, as for enablers.
 - Stop every named agent of the tier (`TaskStop`).
 - If a story failed, report and ask: continue with the remaining tiers or pause to fix?
 
@@ -135,7 +123,7 @@ Units already ran their own tests and gates; none reviewed its code. This step c
 4. **Review.** Once tests and gates pass, load `workflow:workflow-verify` in mode `feature` **in this session** (`references/quality.md`, "Feature-level verification"), then record its result ("Recording the result").
 5. **Findings.** Critical and High findings, and "Not met" criteria, are fixed like failures in step 3; re-run steps 1 and 2 and re-review only the changed files. Medium and Low go to "Known issues / follow-up".
 6. **Bound.** At most **2 fix rounds in total** across steps 3 and 5. If something is still failing or unresolved, report it and stop; do not loop.
-7. Record results in the "Feature Verification" section of `implementation-status.md`: the table `verify.sh` wrote (commands, results, counts, coverage, audit findings) plus the E2E and extra gates.
+7. Record results in the "Feature Verification" section: `python3 scripts/impl_status.py feature <folder> --file <table>` with the table `verify.sh` wrote (commands, results, counts, coverage, audit findings) plus the E2E and extra gates.
 
 ## Step 6 — Collect artifacts
 
@@ -153,13 +141,13 @@ for pair in .java-dev:java .node-dev:node .react-dev:react .nextjs-dev:nextjs .p
 done
 ```
 
-Then set the Artifacts column of every row in `implementation-status.md` to `.specs/features/<date>-<feature-name>/artifacts/<stack>/<slug>/` and mention any `rescued/` folder in the report.
+The Artifacts column was set by `quality_result.py --record`; for a unit that skipped it, `impl_status.py set <folder> <unit> --artifact .specs/features/<date>-<feature-name>/artifacts/<stack>/<slug>/`. Mention any `rescued/` folder in the report.
 
 ## Step 7 — Cleanup and final report
 
 1. **Agent cleanup.** Stop (`TaskStop`) every named agent not yet stopped (e.g. a failed unit where the user paused). No named agent may stay idle when this skill ends.
 2. Set `status: done` in the `plan.md` frontmatter only when every enabler and story is ✅ Done, the tests and gates pass, and the feature review has no unresolved Critical/High finding or "Not met" criterion; otherwise leave `implementing`.
-3. Append to `implementation-status.md`:
+3. Append to `implementation-status.md` with `python3 scripts/impl_status.py append <folder> --file <report.md>`:
 
 ```markdown
 ## Final Report

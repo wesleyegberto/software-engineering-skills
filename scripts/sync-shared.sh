@@ -23,7 +23,7 @@ plugins/frontend/skills/react-feature-development
 plugins/frontend/skills/nextjs-feature-development
 "
 
-# "<script> <skill dir>" pairs.
+# "<script> <skill dir> [<destination under it>]" lines.
 targets() {
   for skill in $FEATURE_DEV_SKILLS; do
     echo "feature-session.sh $skill"
@@ -37,13 +37,21 @@ targets() {
   done
   echo "verify.sh plugins/workflow/skills/workflow-implement"
   echo "worktree.sh plugins/workflow/skills/workflow-implement"
+  # wfcore: standard-library package; the skill runs it with python3, the factory imports it.
+  # Third column = destination under the target folder.
+  for f in "$SHARED"/wfcore/*.py; do
+    name=$(basename "$f")
+    echo "wfcore/$name plugins/workflow/skills/workflow-implement scripts/wfcore/$name"
+    echo "wfcore/$name plugins/workflow/factory/src/workflow_factory wfcore/$name"
+  done
 }
 
 mode="${1:-sync}"
 status=0
-while read -r script skill; do
+while read -r script skill destrel; do
   src="$SHARED/$script"
   case "$script" in */*) rel="$script" ;; *) rel="scripts/$script" ;; esac  # references/x.md stays where it is
+  [ -n "${destrel:-}" ] && rel="$destrel"
   dest="$REPO/$skill/$rel"
   [ -f "$src" ] || { echo "missing source: $src" >&2; exit 2; }
   [ -d "$REPO/$skill" ] || { echo "missing skill: $skill" >&2; exit 2; }

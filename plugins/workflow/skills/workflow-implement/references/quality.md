@@ -37,7 +37,7 @@ Single source of this rule: pasted into each unit prompt (`agent-prompt.md`) and
 
 ## Reading a unit's quality result
 
-After each unit returns, read `artifacts/<stack>/<slug>/quality.md`. Missing: the unit skipped its quality phase, so mark it ⚠️ Partial ("quality phase not run").
+`scripts/quality_result.py <folder> <unit> --record` applies the rules below (and writes the result to `implementation-status.md` through `scripts/impl_status.py`); the prose is its specification and the manual path. After each unit returns, read `artifacts/<stack>/<slug>/quality.md`. Missing: the unit skipped its quality phase, so mark it ⚠️ Partial ("quality phase not run").
 
 In `implementation-status.md`, set Tests to `✅ n/n` (passed/total), `❌ n failing`, or `—` if not run. Review stays `—` until "Recording the result".
 
@@ -105,7 +105,7 @@ It writes only `review.md`. Recording the result is yours.
 
 Findings and matrix live only in `review.md`. From it, update `implementation-status.md`:
 
-- **Review column** of each unit, from the findings it owns: any Critical/High → `❌ Changes required`; only Medium/Low → `⚠️ Minor fixes`; none → `✅ Approved`. `cross-unit` findings change no cell; they go in the Final Report. After a re-review, update only the units owning the changed files.
+- **Review column** of each unit (`scripts/impl_status.py set <folder> <unit> --review approved|minor|required`), from the findings it owns: any Critical/High → `❌ Changes required`; only Medium/Low → `⚠️ Minor fixes`; none → `✅ Approved`. `cross-unit` findings change no cell; they go in the Final Report. After a re-review, update only the units owning the changed files.
 - **Feature Review**:
 
 ```markdown

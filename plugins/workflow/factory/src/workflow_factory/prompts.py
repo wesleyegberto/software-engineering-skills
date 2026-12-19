@@ -3,23 +3,15 @@ adapted for headless runs (absolute paths, no checkpoints with the user)."""
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
-from . import coverage, stacks
+from . import stacks
 from .models import Factory, Handoff, Node, Review, TestRun
 from .profiles import SECURITY_CHECKLIST, TEST_RULES, StackProfile, profile
 from .stacks import STACKS, skill_path
+from .wfcore.unit import acceptance_rule, artifacts_dir, project_note, references, section_of, unit_scenarios  # noqa: F401
 
 # Label -> file name (fixed names, conventions.md; old names are migrated by workflow-specify).
-_REFS = (
-    ("Plan", "plan.md"),
-    ("Spec", "spec.md"),
-    ("Codebase analysis", "codebase-analysis.md"),
-    ("Architecture", "architecture.md"),
-)
-
-
 _CONVENTIONS = "workflow/skills/workflow-intake/references/conventions.md"
 _CONVENTIONS_REL = _CONVENTIONS
 _QUALITY = "workflow/skills/workflow-implement/references/quality.md"
@@ -32,36 +24,23 @@ def reference_section(rel: str, title: str) -> str:
     root = stacks.plugins_root()
     path = root / rel if root else None
     if path and path.exists():
-        m = re.search(rf"^## {re.escape(title)}\s*\n(.*?)(?=^## |\Z)", path.read_text(), re.S | re.M)
-        if m:
-            return m.group(1).strip()
+        found = section_of(path.read_text(), title)
+        if found is not None:
+            return found
     return (f"the \"{title}\" section of {Path(rel).name} (find it with Glob "
             f"`**/{'/'.join(Path(rel).parts[-3:])}`)")
 
 
 def acceptance_tests(level: str = "##") -> str:
-    """The acceptance-scenario rule, read from quality.md (its single source). Its first
-    paragraph only says where the rule is used; the bullets are the rule."""
-    text = reference_section(_QUALITY, "Acceptance scenarios")
-    start = text.find("\n- ")
-    bullets = text[start + 1:] if start >= 0 else text
-    return (f"{level} Acceptance scenarios\nReport the scenarios left without a test in notes.\n"
-            + bullets.strip())
+    """The acceptance-scenario rule, read from quality.md (its single source)."""
+    return acceptance_rule(reference_section(_QUALITY, "Acceptance scenarios"), level)
 
 
-def artifacts_dir(folder: Path, node: Node) -> Path:
-    return folder / "artifacts" / (node.stack or "generic") / node.slug
-
-
-def _references(folder: Path) -> list[str]:
-    return [f"- {label}: {folder / name}" for label, name in _REFS if (folder / name).exists()]
-
-
-def _verify_references(folder: Path) -> list[str]:
+def _verifyreferences(folder: Path) -> list[str]:
     """What the feature verification reads: the PRD (its validation criteria and business rules
     are what it checks coverage against) and the usual references."""
     prd = folder / "prd.md"
-    return ([f"- PRD: {prd}"] if prd.exists() else []) + _references(folder)
+    return ([f"- PRD: {prd}"] if prd.exists() else []) + references(folder)
 
 
 def _conventions_line() -> str:
@@ -73,40 +52,6 @@ def _conventions_line() -> str:
         return f"Conventions of the workflow (read only if an id or status is unclear): {path}"
     return ("Conventions of the workflow (only if an id or status is unclear): find conventions.md "
             "with Glob `**/workflow-intake/references/conventions.md`; go on without it if not found.")
-
-
-def project_note(node: Node) -> str:
-    """Where a monorepo unit works: its project folder(s); nothing at the root of a single project."""
-    paths = node.all_projects()
-    if not paths or paths == ["."]:
-        return ""
-    label = STACKS[node.stack].label if node.stack in STACKS else "stack not detected"
-    if len(paths) == 1:
-        where = f"the project in `{paths[0]}/` of this repository ({label})"
-    else:
-        others = ", ".join(f"`{p}/`" for p in paths[1:])
-        where = (f"the projects {', '.join(f'`{p}/`' for p in paths)}: the main one, `{paths[0]}/` "
-                 f"({label}), and also {others}")
-    return (f"\n## Project\nThis unit belongs to {where}. Work there: run each project's build and "
-            "tests from its own folder, and follow its own conventions. The orchestrator verifies "
-            "every one of these projects separately, so each must pass on its own. Paths in the plan "
-            "are relative to the repository root. Touch other projects only for what the unit's tasks "
-            "ask.\n")
-
-
-def unit_scenarios(folder: Path, block: str) -> str:
-    """Section with the spec scenarios the unit delivers, copied from spec.md. The spec stays in
-    the reference files for the rest (use cases, contracts); this only spares the search."""
-    spec = folder / "spec.md"
-    if not spec.exists():
-        return ""
-    found, missing = coverage.unit_scenarios(spec.read_text(), block)
-    if not found and not missing:
-        return ""
-    body = "\n\n".join(found) or "(none found)"
-    gap = (f"\nNot found in spec.md: {', '.join(missing)}. Look for them there; if they do not exist, "
-           "report it in notes instead of guessing their behavior.\n" if missing else "")
-    return f"\n## Scenarios of this unit (copied from spec.md)\n{body}\n{gap}"
 
 
 def implement_prompt(folder: Path, factory: Factory, node: Node, block: str,
@@ -126,7 +71,7 @@ def implement_prompt(folder: Path, factory: Factory, node: Node, block: str,
     retry = (f"\n## Previous attempt\nA previous attempt ended with: {previous}\n"
              "The working directory may hold partial work from it: inspect it before changing anything.\n"
              if previous else "")
-    refs = "\n".join(_references(folder)) or "- (none found besides the unit block above)"
+    refs = "\n".join(references(folder)) or "- (none found besides the unit block above)"
     # With the factory review on, the skill's own review would be duplicate work.
     external = ("""## External review (factory mode)
 After your handoff the orchestrator runs the test suite itself and a separate, independent agent
@@ -215,7 +160,7 @@ def internal_implement_prompt(folder: Path, factory: Factory, node: Node, block:
     retry = (f"\n## Previous attempt\nA previous attempt ended with: {previous}\n"
              "The working directory may hold partial work from it: inspect it before changing anything.\n"
              if previous else "")
-    refs = "\n".join(_references(folder)) or "- (none found besides the unit block above)"
+    refs = "\n".join(references(folder)) or "- (none found besides the unit block above)"
     skills = (f"\nKnowledge skills (load only the ones this unit needs: with your Skill tool, or by "
               f"reading the file):\n"
               f"{_skills(p.skills)}\n" if p.skills else "")
@@ -329,7 +274,7 @@ def review_prompt(folder: Path, factory: Factory, node: Node, block: str, handof
         focus += f"\n{SECURITY_CHECKLIST}\n"
     files = "\n".join(f"- {f}" for f in handoff.files) or "- (the implementer listed none; rely on git)"
     mapped = "\n".join(f"- {t}" for t in handoff.scenario_tests) or "- (none given: find the tests yourself)"
-    refs = "\n".join(_references(folder)) or "- (none)"
+    refs = "\n".join(references(folder)) or "- (none)"
     return f"""Review the implementation of this {'enabler' if node.kind == 'enabler' else 'user story'} of the {factory.feature} feature.
 
 ## Unit under review
@@ -391,7 +336,7 @@ def verification_groups(factory: Factory) -> dict[tuple[str, str], list[str]]:
 
 def verify_prompt(folder: Path, factory: Factory, base: str, head: str, suite: str) -> str:
     """Feature verification: the integrated work against the PRD and the spec (read-only)."""
-    refs = "\n".join(_verify_references(folder)) or "- (none)"
+    refs = "\n".join(_verifyreferences(folder)) or "- (none)"
     groups = verification_groups(factory)
     if len(groups) > 1:
         review = "\n" + "\n".join(

@@ -2,6 +2,16 @@
 
 Used by `workflow-implement` Steps 3 and 4. Replace `<date>-<feature-name>`, `<Feature Name>`, `<stack>`, `<slug>` and, in worktree mode, `<WORKTREE_ROOT>` with real values before spawning (`<stack>` is the stack of the unit's main project). Pass paths, never paste documents, except the unit block, its scenarios and the "Acceptance scenarios" rule of `quality.md` (below).
 
+**Run the script, do not fill the template by hand.** It renders everything below into a file, so the unit block, the scenarios and the rules reach the agent exactly as written:
+
+```bash
+python3 scripts/extract_unit.py <folder> <unit id> [--worktree-root <WORKTREE_ROOT>] [--monitor]
+```
+
+It writes `artifacts/<stack>/<slug>/prompt.md` and prints JSON with the spawn parameters: the agent type, `description`, `prompt` (a one-line pointer to that file), `prompt_file` and, with `--monitor`, `name`. Spawn the agent (`Agent`) with those values as they are; do not rewrite or expand `prompt`. Exit 2 (for example "cites SC-9, which spec.md does not have") means do not spawn: fix the plan or the spec with the user first. The agent, the stack's artifacts folder and the Java and monorepo rule lines are chosen by the script from the unit's stack and `**Project:**`.
+
+The sections below are the specification the script implements (and the manual path when `python3` is not available): fill the template by hand only then.
+
 ## Table of contents
 
 - Spawn call
@@ -88,6 +98,9 @@ tests, run them yourself and run the verification step: the handoff must carry r
   own, from the repository root: `bash <workflow-implement base dir>/scripts/verify.sh --project <folder>`
   once per project (add `--out <slug dir>/quality-<project>.md` if you want the table kept), and report
   one Quality result block per project. Never merge two projects' results."> Omit it in a single project.
+- Never weaken a check to make it pass (`quality.md`, "Testing rules"): fix a failure in the code, not by editing
+  the test, skipping or deleting it, adding a suppression, lowering a threshold or bypassing a gate. A check
+  that is wrong or cannot apply is a blocker: list it under Unresolved items; do not work around it.
 - You run unattended: do not ask the user questions, do not commit, push or open a PR. The orchestrator
   owns approval and delivery.
 - <Rules line of the unit type>

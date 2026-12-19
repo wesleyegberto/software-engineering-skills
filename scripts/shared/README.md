@@ -25,9 +25,12 @@ Each plugin is installed on its own, into a versioned cache folder (`~/.claude/p
 | `feature-session.sh` | `java-feature-development`, `node-feature-development`, `python-feature-development`, `react-feature-development`, `nextjs-feature-development` |
 | `verify.sh` | the five skills above, `java-spring-boot-verification-loop`, `workflow-implement` |
 | `worktree.sh` | `workflow-implement` |
+| `wfcore/*.py` | `workflow-implement` (into `scripts/wfcore/`) and the factory package (`workflow_factory/wfcore/`) |
 | `references/workflow-inputs.md` | the five skills above that have `feature-session.sh`, and `programming-skills:feature-development`; it lands in their `references/` folder |
 
 `workflow-inputs.md` is the shared "find the inputs before you interview" step: it asks the user whether documentation exists (any format), looks for the feature's workflow documents in `.specs/features/`, says what to do with a plan, a spec or a PRD, and allows suggesting a workflow skill only when it is installed. A skill that uses it cites it from its pre-flight; it skips it in workflow mode.
+
+`wfcore/` is the one Python entry here: a standard-library-only package (stack detection, `plan.md` parsing and ordering, scenario ids and the coverage checks, the text pieces of a unit prompt). The `workflow-implement` scripts `plan_units.py`, `extract_unit.py` and `detect_stack.py` run it with plain `python3`, so the skill needs neither `uv` nor the factory; the factory imports its own copy, so the logic has one source. Keep it free of third-party imports: `factory/tests/test_skill_scripts.py` fails when a script pulls in `workflow_factory` or `pydantic`.
 
 The list lives in the `targets()` function of `sync-shared.sh`. That function is the only place to change when a skill starts or stops using a script.
 

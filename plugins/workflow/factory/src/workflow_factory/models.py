@@ -7,6 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from .wfcore.plan import slugify
+
 SCHEMA_VERSION = 5
 
 
@@ -267,10 +269,7 @@ class Node(BaseModel):
 
     @property
     def slug(self) -> str:
-        import re
-
-        tail = re.sub(r"[^a-z0-9]+", "-", self.title.lower()).strip("-")[:40].strip("-")
-        return f"{self.id.lower()}-{tail}" if tail else self.id.lower()
+        return slugify(self.id, self.title)
 
 
 class Readiness(BaseModel):
