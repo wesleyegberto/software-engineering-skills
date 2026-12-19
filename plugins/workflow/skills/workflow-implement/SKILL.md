@@ -93,9 +93,10 @@ It writes `implementation-status.md` from `plan.md`: a header (start time, plan 
 
 ## Step 3 — Execute technical enablers (sequential)
 
-Enablers are prerequisites. Run them **one at a time**, in dependency order. For each one, build its prompt with `references/agent-prompt.md` (unit type: enabler; the script does it, see there) and spawn the agent with the parameters the script prints.
+Enablers are prerequisites. Run them **one at a time**, in dependency order. For each one, build its prompt with `references/agent-prompt.md` (unit type: enabler; the script does it, see there) and spawn the agent with the parameters the script prints. Right before spawning, run `python3 scripts/unit_check.py before <folder> <unit> [--repo <worktree>]`: it records HEAD and the files already changed.
 
 After each enabler:
+- Run `python3 scripts/unit_check.py after <folder> <unit> [--repo <worktree>]` first. It fails (`ok: false`, exit 1) when an artifact is missing, the agent committed, a check was weakened in what it added (skipped test, suppression, bypass flag) or a scenario is not named in a changed test file; `warnings` list files outside the unit's project(s), deleted tests and changed lint/coverage configs. Send the unit back to its agent once with the `errors`; if they remain, record it ⚠️ Partial (or ❌ Failed) with them as the note.
 - Read the unit's quality result with the script and record it: `python3 scripts/quality_result.py <folder> <unit> --record` applies the rules of `references/quality.md` ("Reading a unit's quality result") and writes status, tests and artifact path to `implementation-status.md`; it prints `status` (`done` or `partial`), `reasons`, `missing_scenarios` and `failing_scenarios`. If the agent died or returned nothing, record it yourself: `python3 scripts/impl_status.py set <folder> <unit> --status failed --note "<reason>"`.
 - If the agent had a `name` (always with `MONITOR_MODE`), stop it (`TaskStop`, `task_id: <name>`) once its result and artifacts are collected. A named agent stays running until stopped.
 - If an enabler fails, or is ⚠️ Partial with failing tests, **stop** and report the blocker. Do not start stories until it is resolved: stories build on it.
@@ -104,10 +105,10 @@ After each enabler:
 
 Build the dependency graph from each story's "Depends on". Tier 0 = no dependencies (or only completed enablers); tier N = depends only on lower tiers. Run one tier at a time; inside a tier, parallelize only stories whose agents have different temp dirs. Apply the `programming-skills:parallel-feature-development` skill: one owner per file, interface contracts defined before spawning.
 
-For each story, build its prompt with `references/agent-prompt.md` (unit type: story) and spawn the agent with the parameters the script prints. With `MONITOR_MODE`, open all the tier's panes before spawning any agent.
+For each story, build its prompt with `references/agent-prompt.md` (unit type: story) and spawn the agent with the parameters the script prints, after `unit_check.py before` as for enablers. With `MONITOR_MODE`, open all the tier's panes before spawning any agent.
 
 After each tier:
-- Read each story's quality result with `quality_result.py --record`, as for enablers.
+- Run `unit_check.py after`, then read each story's quality result with `quality_result.py --record`, as for enablers. Stories of a tier that share one directory also share its changes: a warning about files outside the unit's project may belong to a sibling.
 - Stop every named agent of the tier (`TaskStop`).
 - If a story failed, report and ask: continue with the remaining tiers or pause to fix?
 

@@ -378,3 +378,95 @@ def test_quality_record_updates_the_status_file(s1):
     assert row["state"] == "partial" and row["tests"] == "❌ 1 failing"
     assert row["artifacts"].endswith("s1-export-orders/")
     assert "- S1: 1 test(s) failing" in status_text(s1)
+
+
+# --- unit_check.py: what the agent did in the working tree -------------------------------------------------
+
+
+def git(repo: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                   check=True, capture_output=True)
+
+
+@pytest.fixture
+def repo_s1(s1):
+    repo = s1.parents[2]
+    git(repo, "init", "-q")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "init")
+    ok("unit_check.py", "before", s1, "S1")
+    return s1
+
+
+def agent_work(feature: Path, test_body: str = "def test_sc_1_and_sc_2():\n    # SC-1 SC-2\n    assert True\n") -> None:
+    repo = feature.parents[2]
+    (repo / "tests").mkdir(exist_ok=True)
+    (repo / "tests" / "test_export.py").write_text(test_body)
+    art = feature / "artifacts" / "python" / "s1-export-orders"
+    (art / "implementation.md").write_text("# files\n")
+    (art / "quality.md").write_text(quality())
+
+
+def check(feature: Path) -> subprocess.CompletedProcess:
+    return run("unit_check.py", "after", feature, "S1")
+
+
+def test_check_passes_when_the_agent_did_its_job(repo_s1):
+    agent_work(repo_s1)
+    out = json.loads(check(repo_s1).stdout)
+    assert out["ok"], out
+    assert "tests/test_export.py" in out["changed_files"]
+
+
+def test_check_needs_a_before(s1):
+    assert check(s1).returncode == 2
+
+
+def test_check_flags_missing_artifacts_and_unmapped_scenarios(repo_s1):
+    done = check(repo_s1)
+    out = json.loads(done.stdout)
+    assert done.returncode == 1 and not out["ok"]
+    assert any("implementation.md" in e for e in out["errors"])
+    assert out["unmapped_scenarios"] == ["SC-1"]
+
+
+def test_check_flags_a_commit(repo_s1):
+    agent_work(repo_s1)
+    git(repo_s1.parents[2], "add", "-A")
+    git(repo_s1.parents[2], "commit", "-q", "-m", "agent commit")
+    out = json.loads(check(repo_s1).stdout)
+    assert any("committed" in e for e in out["errors"])
+
+
+@pytest.mark.parametrize("line", ["@pytest.mark.skip", "# noqa: E501", "x = 1  # type: ignore", "it.only('a', f)"])
+def test_check_flags_a_weakened_check(repo_s1, line):
+    agent_work(repo_s1, f"{line}\ndef test_sc_1_and_sc_2():\n    # SC-1 SC-2\n    assert True\n")
+    out = json.loads(check(repo_s1).stdout)
+    assert not out["ok"] and any(e.startswith("weakened check") for e in out["errors"])
+
+
+def test_check_warns_about_configs_deleted_tests_and_other_projects(repo_s1):
+    repo = repo_s1.parents[2]
+    (repo / "tests").mkdir()
+    (repo / "tests" / "test_old.py").write_text("def test_old(): pass\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "old test")
+    ok("unit_check.py", "before", repo_s1, "S1")
+    (repo / "tests" / "test_old.py").unlink()
+    (repo / "pyproject.toml").write_text("[project]\nname='x'\n[tool.coverage]\nfail_under = 10\n")
+    agent_work(repo_s1)
+    out = json.loads(check(repo_s1).stdout)
+    text = " ".join(out["warnings"])
+    assert out["ok"] and "test_old.py" in text and "pyproject.toml" in text
+
+
+def test_check_ignores_what_was_already_changed_before(s1):
+    repo = s1.parents[2]
+    git(repo, "init", "-q")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "init")
+    (repo / "notes.txt").write_text("# noqa\n")  # dirty before the agent starts
+    ok("unit_check.py", "before", s1, "S1")
+    agent_work(s1)
+    out = json.loads(check(s1).stdout)
+    assert out["ok"] and "notes.txt" not in out["changed_files"]
