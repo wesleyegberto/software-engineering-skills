@@ -245,10 +245,11 @@ Choose it with `wfactory init --agent <name>`, or per role with `policy.agents`.
 |--------|------|
 | `models.py` | `Factory`, `Stage`, `Node`, `Integration`, `Policy` and the agent output schemas |
 | `state.py` | `factory.json` read/write, lock, graph queries, status rendering |
-| `plan.py` | `plan.md` importer |
-| `stacks.py` | Stack detection and plugin lookup |
-| `coverage.py` | Ids of the PRD, spec and plan: the scenarios of a unit, and the coverage checks of the spec and plan stages |
-| `prompts.py` | Agent prompts and the pull request body |
+| `wfcore/` | Standard-library code shared with `/workflow-implement` (see below): plan parsing, stack and project detection, coverage ids, the text helpers of a unit prompt |
+| `plan.py` | `plan.md` importer: builds the `Node`s from `wfcore.plan.parse_plan` |
+| `stacks.py` | Stack detection and plugin lookup (re-exports `wfcore.stacks`) |
+| `coverage.py` | Ids of the PRD, spec and plan: the scenarios of a unit, and the coverage checks of the spec and plan stages (re-exports `wfcore.coverage`) |
+| `prompts.py` | Agent prompts and the pull request body; the unit's scenario, reference and project-note text comes from `wfcore.unit` |
 | `worktree.py` | Git worktrees, merges, commits, publishing |
 | `tester.py` | Test command detection and suite run |
 | `agents/base.py` | What every CLI shares: `AgentRequest`, `AgentResult`, `AgentError`, access intents per role |
@@ -263,6 +264,12 @@ Choose it with `wfactory init --agent <name>`, or per role with `policy.agents`.
 | `board.py` | Kanban model: columns, cards, swimlanes, feature documents and trace summaries |
 | `dashboard.py`, `dashboard.html` | HTTP server (board, documents, traces, approve and run actions) and the single-page board with its Markdown renderer |
 | `cli.py` | `wfactory` command |
+
+### Shared with `/workflow-implement`
+
+`wfcore/` is a generated copy: the canonical source is `scripts/shared/wfcore/` at the repository root and `scripts/sync-shared.sh` copies it into the factory and into `skills/workflow-implement/scripts/wfcore/` (`--check` fails when a copy drifts). It is standard library only, so the skill's scripts run with plain `python3`, without the factory or `uv`. Edit the canonical files, never the copies.
+
+Only this library is shared. `/workflow-implement` has its own scripts (`plan_units.py`, `extract_unit.py`, `detect_stack.py`, `impl_status.py`, `quality_result.py`, `unit_check.py`), its own state (`implementation-status.md`, not `factory.json`) and its own checks (`verify.sh`, not `tester.py`). Both write under `artifacts/<stack>/<slug>/`. `wfactory units` and `wfactory unit-prompt` no longer exist: the skill's scripts replaced them.
 
 ## Tests
 
