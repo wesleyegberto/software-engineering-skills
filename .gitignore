@@ -9,3 +9,4 @@ __pycache__/
 
 # Draft plans
 docs/plans/
+.archify/
