@@ -303,7 +303,8 @@ block and its scenarios, and the implementer's map of tests.
 - {_conventions_line()}
 
 ## Output (your final answer)
-The skill's verdict and findings, in the answer schema; summary: two or three sentences.
+The skill's verdict and findings, in the answer schema (leave `id` empty: the tool numbers the findings);
+summary: two or three sentences.
 """
 
 
@@ -372,8 +373,8 @@ Glob and Grep for the rest.
 - {_conventions_line()}
 
 ## Output (your final answer)
-The skill's verdict, findings (each with its unit), assessment, matrix and pending list, in the
-answer schema.
+The skill's verdict, findings (each with its unit; leave `id` empty: the tool numbers them),
+assessment, matrix and pending list, in the answer schema.
 """
 
 
@@ -417,9 +418,10 @@ handoff under the same rules as before (do not commit)."""
 def fix_prompt(review: Review) -> str:
     lines = []
     for i, f in enumerate(review.blocking, 1):
+        label = f.id or str(i)
         where = f"{f.file}:{f.line}" if f.file and f.line else f.file or "(no file given)"
         tip = f"\n   Suggestion: {f.suggestion}" if f.suggestion else ""
-        lines.append(f"{i}. [{f.severity}] {where}\n   {f.description}{tip}")
+        lines.append(f"{label}. [{f.severity}] {where}\n   {f.description}{tip}")
     return f"""An independent code review of your work requested changes.
 
 ## Findings to fix

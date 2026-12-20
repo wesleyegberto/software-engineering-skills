@@ -187,7 +187,7 @@ def _verification_lines(factory: Factory) -> list[str]:
     if v.error:
         lines.append(f"  error: {v.error}")
     if v.result:
-        lines += [f"  [{f.severity}] {f.file}{':' + str(f.line) if f.line else ''} {f.description}"
+        lines += [f"  {f.id} [{f.severity}] {f.file}{':' + str(f.line) if f.line else ''} {f.description}"
                   for f in v.result.findings if f.severity in ("critical", "high")]
         lines += [f"  pending for a person: {p}" for p in v.result.pending_for_person]
     lines += [f"  warning: {w}" for w in v.warnings]

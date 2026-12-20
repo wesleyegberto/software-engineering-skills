@@ -5,7 +5,7 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from .wfcore.plan import slugify
 
@@ -200,9 +200,14 @@ class Review(BaseModel):
 
 
 class MatrixRow(BaseModel):
+    suggestions: list[Suggestion] = Field(default_factory=list)  # stage handoffs: actions for the gate
+
+
+_SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
     """One scenario of the acceptance matrix of the feature verification."""
 
     scenario: str
+    id: str = ""  # F1, F2, ... (S1-F1 in a unit review); numbered by the tool, never by the model
     unit: str = ""
     level: str = ""
     proves: str = ""
@@ -217,6 +222,16 @@ class VerifyResult(Review):
     matrix: list[MatrixRow] = Field(default_factory=list)
     pending_for_person: list[str] = Field(default_factory=list)  # not verifiable by code
 
+
+    @model_validator(mode="after")
+    def _number_findings(self) -> "Review":
+        """Most severe first, numbered F1, F2, ... so a person can say "fix F3"."""
+        if all(f.id for f in self.findings):
+            return self  # read back from factory.json: keep the ids it was given
+        self.findings.sort(key=lambda f: _SEVERITY_ORDER[f.severity])  # stable: keeps the given order
+        for n, f in enumerate(self.findings, 1):
+            f.id = f"F{n}"
+        return self
 
 class TestRun(BaseModel):
     """One suite run by the orchestrator."""

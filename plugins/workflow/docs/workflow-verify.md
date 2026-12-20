@@ -1,6 +1,6 @@
 # `/workflow-verify`: how it works
 
-You rarely run this skill by hand. `/workflow-implement` and the factory call it. The [plugin README](../README.md#skills-at-a-glance) lists it with the other skills.
+You rarely run this skill by hand. `/workflow-implement` and the factory call it. The [plugin README](../README.md#skills) describes it with the other skills.
 
 **Goal:** an independent, read-only check of a delivery against the PRD and the spec, always judged in a clean context. It never edits code.
 
@@ -15,6 +15,10 @@ You rarely run this skill by hand. `/workflow-implement` and the factory call it
 
 - Invoked from a working session (`/workflow-implement`, or by hand), it coordinates. It spawns one clean subagent. For a large feature (big diff, L/XL, fullstack) it spawns one subagent per review lens in parallel: one conformance lens with the acceptance matrix, and one code-review lens per stack. It merges their findings into one verdict.
 - In a clean headless session (the factory, `context: clean`) it runs the checks itself. It splits into lenses only above the same size threshold.
+
+## Finding ids
+
+Every finding has an id, so you can say "fix F3" or "ignore F5". Findings are numbered `F1`, `F2`, ... most severe first, in `review.md` (`/workflow-implement`) and in `verify.md` (the factory, also shown on the dashboard and in `wfactory status`). A re-review keeps the id of each finding still open and never reuses the id of one that was fixed. In the factory, the review of one unit numbers its findings with the unit as prefix (`S1-F1`), and the fix prompt sent back to the implementer lists them by id. The model does not number findings in the factory: the tool does, so ids are always unique and ordered.
 
 ## Verify step of `/workflow-implement`
 

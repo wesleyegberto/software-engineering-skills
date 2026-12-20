@@ -122,7 +122,7 @@ Units already ran their own tests and gates; none reviewed its code. This step c
 2. **E2E and extra gates.** If `spec.md` has `[e2e]` scenarios, run the E2E suite once (`references/quality.md`, "End-to-end suite"). Run any project gate the script does not cover. Record command and real result.
 3. **Failures.** For each failed test or gate, map it to its story (use the scenario ids in the test names and the plan's "Breakdown" table) and ask whether to auto-fix or let the user review. Auto-fix: spawn a targeted agent with the failing output and the story context. Re-run steps 1 and 2 after each fix.
 4. **Review.** Once tests and gates pass, load `workflow:workflow-verify` in mode `feature` **in this session** (`references/quality.md`, "Feature-level verification"), then record its result ("Recording the result").
-5. **Findings.** Critical and High findings, and "Not met" criteria, are fixed like failures in step 3; re-run steps 1 and 2 and re-review only the changed files. Medium and Low go to "Known issues / follow-up".
+5. **Findings.** The review numbers them (`F1`, `F2`, ...): refer to them by id when you report and when you ask the user. Critical and High findings, and "Not met" criteria, are fixed like failures in step 3; re-run steps 1 and 2 and re-review only the changed files. Medium and Low go to "Known issues / follow-up".
 6. **Bound.** At most **2 fix rounds in total** across steps 3 and 5. If something is still failing or unresolved, report it and stop; do not loop.
 7. Record results in the "Feature Verification" section: `python3 scripts/impl_status.py feature <folder> --file <table>` with the table `verify.sh` wrote (commands, results, counts, coverage, audit findings) plus the E2E and extra gates.
 

@@ -73,7 +73,7 @@ def _previous(node: Node) -> str | None:
         text = (f"{text or 'the test suite failed'}. `{last.command}` was failing; "
                 f"last output:\n{last.output_tail[-1500:]}")
     if node.reviews and node.reviews[-1].blocking:
-        findings = "; ".join(f"[{f.severity}] {f.file} {f.description}".strip()
+        findings = "; ".join(f"{f.id} [{f.severity}] {f.file} {f.description}".strip()
                              for f in node.reviews[-1].blocking)
         text = f"{text or 'review requested changes'}. Open review findings: {findings}"
     return text
@@ -334,6 +334,8 @@ async def _pipeline(run: RunFn, prog: _Progress, *, factory: Factory, node: Node
         review: Review = await call("reviewer",
                                     prompts.review_prompt(folder, factory, node, block, handoff),
                                     None, Review, "review-trace.jsonl")
+        for f in review.findings:
+            f.id = f"{node.id}-{f.id}"  # S1-F2: unique across the feature
         prog.reviews.append(review)
         if not review.blocking:
             return NodeStatus.DONE, None

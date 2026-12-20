@@ -789,7 +789,7 @@ function detailHtml(d) {
     rv.findings.map((f) => {
       const sev = ["critical", "high", "medium", "low"].includes(f.severity) ? f.severity : "low";
       const loc = f.file ? `<span class="loc">${esc(f.file)}${f.line ? ":" + esc(f.line) : ""}</span> ` : "";
-      return `<li><span class="sev sev-${sev}">${esc(f.severity)}</span> ${loc}${esc(f.description)}</li>`;
+      return `<li>${f.id ? `<b>${esc(f.id)}</b> ` : ""}<span class="sev sev-${sev}">${esc(f.severity)}</span> ${loc}${esc(f.description)}</li>`;
     }).join("") + `</ul>`;
   const t = x.tests && x.tests[x.tests.length - 1];
   if (t) h += `<h3>Last test run: ${t.passed ? "passed" : t.timed_out ? "timed out" : "failed (" + esc(t.exit_code) + ")"} · ${esc(t.duration_s?.toFixed?.(1) ?? "")}s</h3>

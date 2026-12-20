@@ -4,7 +4,7 @@ description: Independent verification of what a feature workflow delivered, agai
 metadata:
   scope: workflow
   author: Wesley Egberto
-  version: "1.4.0"
+  version: "1.5.0"
 ---
 # Workflow: Verify (delivery → PRD/spec)
 
@@ -57,6 +57,8 @@ Report only real defects you verified in the code; no style preferences, no prai
 - **medium**: a defect with a limited effect or an edge case.
 - **low**: minor.
 
+**Numbering.** Each finding has an id so people can refer to it ("fix F3"). In a report you write (`review.md`, or an answer with no schema), number the findings `F1`, `F2`, ... most severe first, and start each line with the id. In a re-review keep the id of every finding still open, give a new one the next free number and never reuse the id of a fixed one. In `unit` mode prefix the unit: `S1-F1`. With a schema, leave `id` empty: the caller numbers the findings.
+
 ## Verdict
 
 Derived from the findings only (after the merge, when coordinating); both fields must agree:
@@ -72,7 +74,7 @@ Derived from the findings only (after the merge, when coordinating); both fields
 ## Output
 
 - With a schema: answer with it and nothing else; notes with no field of their own (lenses run, partial coverage, items under "Not Covered") go in its summary.
-- With a file (e.g. `review.md`): write the assessment, the findings, the matrix, the pending list and the notes there, then summarize in at most five lines.
+- With a file (e.g. `review.md`): write the assessment, the numbered findings, the matrix, the pending list and the notes there, then summarize in at most five lines.
 - Neither: give that same report in your answer.
 
 > **IMPORTANT:** This skill ends with the report. Do not start fixes or invoke other workflow skills. What to do with the findings is the caller's and the user's decision.

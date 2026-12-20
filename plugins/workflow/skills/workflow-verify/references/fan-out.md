@@ -74,7 +74,7 @@ Coverage: complete | partial — <what was not checked, and why>
 ### Notes                  (same: VC-n / BR-n listed under "Not Covered", anything the coordinator must mention)
 ```
 
-No findings: write "None". No verdict: the coordinator derives it.
+No findings: write "None". No verdict and no finding ids: the coordinator derives the first and numbers the second.
 
 ## Re-review
 
@@ -86,7 +86,8 @@ As coordinator: send the re-review to the `conformance` lens (or the single suba
 
 1. **Collect.** Wait for every subagent. If the `conformance` lens (or the single subagent) failed or returned no matrix, spawn it once more. If it fails again, the verification is incomplete: verdict `changes_requested`, one **critical** `cross-unit` finding "verification incomplete: conformance lens failed", no matrix. A `code-review` lens that failed or came back `partial` is not re-run: name what it did not cover in the summary.
 2. **Deduplicate.** Two findings on the same file, within a few lines, with the same cause are one: keep the highest severity and the more specific fix.
-3. **Owner.** Keep the unit each lens gave; a finding without one gets it from the "Breakdown" table of `plan.md` and the files each unit owns, or `cross-unit`.
-4. **Matrix.** Taken as is from the `conformance` lens (or the single subagent); never edited by you.
-5. **Verdict.** From the merged findings only, with the table of `SKILL.md`.
-6. **Output.** As `SKILL.md` ("Output") says; the summary lists the lenses that ran and any partial coverage.
+3. **Number.** After deduplicating, number the findings as `SKILL.md` ("Numbering") says. In a re-review, findings kept from the previous report keep their ids.
+4. **Owner.** Keep the unit each lens gave; a finding without one gets it from the "Breakdown" table of `plan.md` and the files each unit owns, or `cross-unit`.
+5. **Matrix.** Taken as is from the `conformance` lens (or the single subagent); never edited by you.
+6. **Verdict.** From the merged findings only, with the table of `SKILL.md`.
+7. **Output.** As `SKILL.md` ("Output") says; the summary lists the lenses that ran and any partial coverage.
