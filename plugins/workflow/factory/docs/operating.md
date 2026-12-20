@@ -42,6 +42,9 @@ wfactory status $F                                   # displays detailed reasons
 wfactory answer $F readiness "Only CSV, no XLSX"     # answer a stage that asked a question
 wfactory answer $F S1 --file answers.md              # answer a unit that asked a question
 wfactory answer $F S1 --file answers.md --then-run   # answer and automatically continue the run
+wfactory review $F                                   # at a gate: read it, then approve, ask for changes or leave
+wfactory revise $F spec "Include cancelled orders"   # ask for changes: the stage edits the document, back to the gate
+wfactory act $F spec                                 # list the suggestions the stage offered; `act $F spec s1` takes one
 wfactory reset  $F S1                                # reset attempts or clear a killed process
 wfactory run    $F                                   # continue
 ```
@@ -87,6 +90,15 @@ With `--in-place` or `--no-worktree` the factory creates no worktrees or factory
 | `wfactory approve <folder> <gate>` | Approve `readiness` (the PRD the factory wrote), `spec`, `plan` or `pr`; on a readiness waiting for answers, `readiness` vouches for the PRD |
 | `wfactory check <folder>` | Check by id that `spec.md` covers `prd.md` and `plan.md` covers `spec.md`; exit 1 on gaps (no `factory.json` needed; the skills call it too) |
 | `wfactory answer <folder> <id> "<text>"` | Answer a unit or stage in `needs_human` and resume it (`--file <path>` reads the answers from a file; `--then-run` then takes the feature forward as `run` does) |
+| `wfactory revise <folder> <gate> "<feedback>"` | At a gate of the document the factory wrote (`readiness`, `spec` or `plan`): the document goes back to `draft`, the stage edits it in place with your feedback (`--file <path>` reads it from a file), runs the coverage check and returns to the gate. By default it is a fresh pass that reads the document, what it is built from and the earlier rounds; `--resume` continues the stage's own session instead (it keeps what it knew, but the history is billed again once the prompt cache expired), with a fresh pass as the fallback. Each round is kept in `factory.json` (`stages[].revisions`). Refused once units have started |
+| `wfactory act <folder> <stage> [id]` | List the suggestions a stage offered at its gate, or take one: `revise` and `answer` suggestions run a revision with the suggestion as feedback, `run` resets the unit it points to |
+| `wfactory review <folder>` | Interactive gate in the terminal: approve, ask for changes or take a suggestion |
+| `wfactory inbox [--json]` | What waits for you across every registered feature: gates, questions, failures, plus the interactive sessions that report here through hooks (a Claude session started with the hook settings of `inbox.session_settings`). Reads `factory.json`, the document statuses and `<state dir>/inbox/<session>.json` |
+| `wfactory summary <folder>` / `--all` [`--json`] | Where each feature stands: stage or gate, units done, last activity, what waits for you, and the last notes of its `memory.md` (local, never versioned) |
+| `wfc idea <name> (--clipboard\|--file <path>\|--stdin)` | Create `.specs/features/<date>-<slug>/source.md` with the text byte for byte (a script, never the model) and print the folder |
+| `wfc pane <folder> [--reopen\|--status]` | Open a tmux pane with a real `claude` session in the project for `/workflow-explore-idea` (hooks report to `wfactory inbox`; the session id is recorded so a dead pane reopens with `--resume`); `--status` says `none`, `exploring`, `prd-draft` (done) or `prd-approved` |
+| `wfc` | Start the `factory-conductor` agent in a tmux session `wfc` (or attach to it); inside tmux it starts in the current pane |
+| `wfactory chat [idea\|pane ...]` | The same as `wfc`: one more way in, for those who already type `wfactory` (`wfactory chat idea ...` is `wfc idea ...`) |
 | `wfactory reset <folder> <id>` | Return a unit or stage to `pending` |
 | `wfactory next <folder>` | List the units that are ready, need attention or are waiting |
 | `wfactory run-unit <folder> <id>` | Run a single unit |
@@ -117,7 +129,7 @@ With `--in-place` or `--no-worktree` the factory creates no worktrees or factory
 | `--scan <dir>` | Find `.specs/features/*/factory.json` below `<dir>` and register them; repeatable |
 | `--prune` | Remove registered features whose `factory.json` is gone (the board shows them as orphans) |
 | `--list` | List the registered features and exit |
-| `--read-only` | Hide the answer, approve and resume buttons and refuse the actions on the server |
+| `--read-only` | Hide the answer, approve, request-changes, suggestion and resume buttons and refuse the actions on the server |
 | `--no-serve` | Apply `--scan` / `--prune` and exit without starting the server |
 
 #### Registry, heartbeat and security
@@ -127,4 +139,4 @@ With `--in-place` or `--no-worktree` the factory creates no worktrees or factory
 - **Security:** The server uses only the standard library:
   - It rejects requests whose `Host` header is not local (DNS rebinding) and addresses features by an opaque id, never by a path taken from the URL.
   - Documents are served only from the list it builds itself (Markdown files of the feature folder and of `artifacts/`, no symlinks), so no other file can be read through it.
-  - Mutating actions (approve, answer, resume run) are `POST` requests that require a random per-session token embedded in the page (`X-WFactory-Token`) and a local `Origin`.
+  - Mutating actions (approve, answer, request changes, suggestions, resume run) are `POST` requests that require a random per-session token embedded in the page (`X-WFactory-Token`) and a local `Origin`.

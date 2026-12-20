@@ -99,15 +99,22 @@ _PROFILE_OF_ACCESS: dict[Access | None, str | None] = {"read_only_subagents": "v
                                                        "no_tools": "no_tools"}
 
 
-def _env() -> dict[str, str]:
-    """Ensures the subscription is used: with ANTHROPIC_API_KEY the CLI bills per token."""
+def _env(policy: Policy | None = None) -> dict[str, str]:
+    """Ensures the subscription is used (with ANTHROPIC_API_KEY the CLI bills per token) and
+    passes the prompt-cache TTL the policy asks for."""
+    env: dict[str, str] = {}
     if os.environ.get("ANTHROPIC_API_KEY"):
         warnings.warn(
             "ANTHROPIC_API_KEY is set: cleared in the child process so the subscription is used.",
             stacklevel=2,
         )
-        return {"ANTHROPIC_API_KEY": ""}
-    return {}
+        env["ANTHROPIC_API_KEY"] = ""
+    ttl = policy.cache_ttl if policy else "default"
+    if ttl == "1h":
+        env["ENABLE_PROMPT_CACHING_1H"] = "1"
+    elif ttl == "5m":
+        env["FORCE_PROMPT_CACHING_5M"] = "1"
+    return env
 
 
 def build_options(
@@ -152,7 +159,7 @@ def build_options(
         resume=resume,
         setting_sources=sources,  # type: ignore[arg-type]
         plugins=plugins,  # type: ignore[arg-type]
-        env=_env(),
+        env=_env(policy),
         # No MCP: the account connectors join after the first turn, add tens of thousands
         # of tokens per request and invalidate the prompt cache. The factory does not use them.
         # MCP: none unless the resolution lists servers for this stack and task

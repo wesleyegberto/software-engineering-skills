@@ -250,6 +250,65 @@ def answer_action(key: str, item: str, text: str, then_run: bool,
             "message": f"answers sent to {item}; {what} (pid {pid})"}
 
 
+def _revise_problem(factory: Factory, folder: Path, stage: str) -> str | None:
+    """Why `stage` cannot be revised now (same rules as `wfactory revise`)."""
+    if stage not in ("readiness", "spec", "plan"):
+        return f"only readiness, spec and plan can be revised (not {stage})"
+    try:
+        st = factory.stage(stage)
+    except KeyError:
+        return f"this feature has no {stage} stage"
+    if st.status is not NodeStatus.DONE or st.provided or state.pending_gate(factory, folder) != stage:
+        return f"{stage} is not waiting at its gate"
+    if any(n.status is not NodeStatus.PENDING for n in factory.nodes):
+        return "units already started; reset them before revising the plan"
+    return None
+
+
+def revise_action(key: str, stage: str, text: str, launch=_launch, resume: bool = False) -> dict[str, Any]:
+    """Saves the feedback next to the artifacts and starts `wfactory revise` in the background."""
+    folder = Path(_entry(key).folder)
+    text = text.strip()
+    if not text:
+        raise ActionError(HTTPStatus.BAD_REQUEST, "say what to change: the feedback is empty")
+    if len(text) > MAX_ANSWER_CHARS:
+        raise ActionError(HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+                          f"the feedback is longer than {MAX_ANSWER_CHARS} characters")
+    problem = _revise_problem(state.load(folder), folder, stage)
+    if problem:
+        raise ActionError(HTTPStatus.CONFLICT, problem)
+    if heartbeat.liveness(folder)[0] == "alive":
+        raise ActionError(HTTPStatus.CONFLICT, "a process is running this feature; wait for it")
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    feedback = folder / "artifacts" / "answers" / f"revise-{stage}-{stamp}.md"
+    feedback.parent.mkdir(parents=True, exist_ok=True)
+    feedback.write_text(text + "\n")
+    log = _log(folder)
+    pid = launch(folder, ["revise", str(folder), stage, "--file", str(feedback),
+                          *(["--resume"] if resume else [])], log)
+    return {"ok": True, "pid": pid, "log": str(log), "feedback": str(feedback),
+            "message": f"changes sent to {stage}; the agent edits the document (pid {pid})"}
+
+
+def act_action(key: str, stage: str, suggestion_id: str, launch=_launch) -> dict[str, Any]:
+    """Takes a suggestion of a stage at its gate, in the background."""
+    folder = Path(_entry(key).folder)
+    try:
+        _, sg = pipeline.suggestion(folder, stage, suggestion_id)
+    except engine.UnitError as exc:
+        raise ActionError(HTTPStatus.NOT_FOUND, str(exc)) from exc
+    if sg.kind != "run":
+        problem = _revise_problem(state.load(folder), folder, stage)
+        if problem:
+            raise ActionError(HTTPStatus.CONFLICT, problem)
+    if heartbeat.liveness(folder)[0] == "alive":
+        raise ActionError(HTTPStatus.CONFLICT, "a process is running this feature; wait for it")
+    log = _log(folder)
+    pid = launch(folder, ["act", str(folder), stage, suggestion_id], log)
+    return {"ok": True, "pid": pid, "log": str(log),
+            "message": f"{sg.label}: started (pid {pid})"}
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "wfactory-dashboard"
 
@@ -349,6 +408,13 @@ class Handler(BaseHTTPRequestHandler):
             key = str(body.get("f", ""))
             if url.path == "/api/approve":
                 self._json(approve_action(key, str(body.get("gate", "")).lower()))
+            elif url.path == "/api/revise":
+                self._json(revise_action(key, str(body.get("stage", "")).lower(),
+                                         str(body.get("text", "")), self.server.launch,
+                                         bool(body.get("resume"))))
+            elif url.path == "/api/action":
+                self._json(act_action(key, str(body.get("stage", "")).lower(),
+                                      str(body.get("id", "")), self.server.launch))
             elif url.path == "/api/run":
                 self._json(run_action(key, self.server.launch))
             elif url.path == "/api/answer":

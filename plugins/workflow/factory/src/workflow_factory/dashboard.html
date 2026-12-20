@@ -369,6 +369,11 @@ function actionsHtml(c, lane, withDocs = true) {
     data-f="${esc(lane.key)}">✍ Answer</button>`);
   if (!READ_ONLY && c.approve) btns.push(`<button class="btn ${c.approve === "readiness" ? "" : "primary"}"
     data-approve="${esc(c.approve)}" data-f="${esc(lane.key)}">${esc(APPROVE_LABEL[c.approve] || "Approve")}</button>`);
+  if (!READ_ONLY && c.revise) btns.push(`<button class="btn" data-revise="${esc(c.revise)}"
+    data-f="${esc(lane.key)}">✎ Request changes${c.revisions ? ` (${c.revisions})` : ""}</button>`);
+  if (!READ_ONLY && c.suggestions) for (const sg of c.suggestions) btns.push(`<button class="btn"
+    data-suggest="${esc(sg.id)}" data-stage="${esc(c.id)}" data-f="${esc(lane.key)}"
+    title="${esc(sg.kind)}">💡 ${esc(sg.label)}</button>`);
   return btns.length ? `<div class="actions">${btns.join("")}</div>` : "";
 }
 
@@ -494,6 +499,24 @@ async function approve(btn) {
   finally { btn.disabled = false; }
 }
 
+async function reviseStage(btn) {
+  const key = btn.dataset.f, stage = btn.dataset.revise;
+  const text = prompt(`What should change in the ${stage}? The agent edits the document and it returns to this gate.`);
+  if (!text || !text.trim()) return;
+  btn.disabled = true;
+  try { const d = await post("/api/revise", {f: key, stage, text}); toast(d.message); setTimeout(refresh, 1500); }
+  catch (err) { toast("could not request changes: " + err.message, true); }
+  finally { btn.disabled = false; }
+}
+
+async function takeSuggestion(btn) {
+  btn.disabled = true;
+  try { const d = await post("/api/action", {f: btn.dataset.f, stage: btn.dataset.stage, id: btn.dataset.suggest});
+        toast(d.message); setTimeout(refresh, 1500); }
+  catch (err) { toast("could not apply the suggestion: " + err.message, true); }
+  finally { btn.disabled = false; }
+}
+
 async function startRun(key) {
   try { const d = await post("/api/run", {f: key}); toast(d.message); setTimeout(refresh, 1500); }
   catch (err) { toast("could not start the run: " + err.message, true); }
@@ -506,6 +529,10 @@ function handleAction(e) {
   if (dc) { e.stopPropagation(); openDocs(dc.dataset.docs, dc.dataset.doc); return true; }
   const a = e.target.closest("[data-approve]");
   if (a) { e.stopPropagation(); approve(a); return true; }
+  const rv = e.target.closest("[data-revise]");
+  if (rv) { e.stopPropagation(); reviseStage(rv); return true; }
+  const sg = e.target.closest("[data-suggest]");
+  if (sg) { e.stopPropagation(); takeSuggestion(sg); return true; }
   const r = e.target.closest("[data-run]");
   if (r) {
     e.stopPropagation(); const lane = laneByKey(r.dataset.run);

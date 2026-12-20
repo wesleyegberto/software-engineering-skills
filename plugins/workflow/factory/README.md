@@ -1,6 +1,6 @@
 # workflow-factory
 
-The unattended orchestrator of the `workflow` plugin. It takes a feature from a PRD, a technical spec or an approved plan to a pull request. Headless agents write the missing documents, implement each unit, test it and review it. You approve a few gates on the way.
+The unattended orchestrator of the `workflow` plugin. It takes a feature from a PRD, a technical spec or an approved plan to a pull request. Headless agents write the missing documents, implement each unit, test it and review it. You approve a few gates on the way. To also do the discovery from the same terminal, start the conductor agent with `wfc` (see the [plugin README](../README.md#agent-factory-conductor-and-the-wfc-launcher)).
 
 The order of the work, the retries, the tests, the merges and the approvals are plain code. Models are called only to write documents, implement units and review them. All state lives in `factory.json`.
 
@@ -34,7 +34,7 @@ The `workflow` plugin must be installed ([plugin README](../README.md#install-an
 
 3. The skill asks how to run (autonomy, pull request, isolation, test suites), starts the factory in the background and relays questions and gates to you in the chat. Review each document it asks about, approve it and the run goes on. At the end it reports the pull request.
 
-A gate is a pause where the factory waits for you. With the default autonomy (`gated`) it stops for the PRD (when the tool wrote it), the spec, the plan, the final verification and the pull request.
+A gate is a pause where the factory waits for you. The gate reads the `status` in the frontmatter of the document (`draft`, then `approved`): `wfactory approve` writes it, and so does a hand edit. To ask for changes instead, use `wfactory revise` (or *Request changes* in the dashboard): the stage edits the document and comes back to the gate. With the default autonomy (`gated`) it stops for the PRD (when the tool wrote it), the spec, the plan, the final verification and the pull request.
 
 **Following a run.** Open the [dashboard](#watching-a-run) in another terminal. To try it before you run anything, use [sample data](#try-it-without-agents).
 
@@ -138,7 +138,7 @@ Questions from the readiness check, the spec and the plan stop the run until you
 | Result | Exit code | Meaning | What to do next |
 |--------|-----------|---------|-----------------|
 | `complete` | 0 | Everything the policy allows is done | Review the pull request or the integration branch |
-| `gate` | 4 | A gate is waiting for approval | Review, `wfactory approve`, then `wfactory run` again |
+| `gate` | 4 | A gate is waiting for approval | Review, then `wfactory approve` (or `wfactory revise` to ask for changes, or `wfactory review` to pick interactively), then `wfactory run` again |
 | `attention` | 1 | A stage or unit needs a person | `wfactory answer`, fix the cause, or `wfactory reset`; then `wfactory run` again |
 | `rate_limit` | 5 | The account's 5-hour or weekly usage limit was reached | With `/workflow-factory`, nothing: it resumes after the reset. In a terminal, `wfactory run` again after the time in the message (see [Usage limits](docs/operating.md#usage-limits-pause-and-resume)) |
 | — | 2 | Usage or precondition error (bad option, missing file, unit not runnable, ...) | Read the `error:` line, fix it, run again |
@@ -191,6 +191,8 @@ Every choice is made when the run is created (`wfactory init`, which the skill r
 | Stop at the branch, without publishing or opening a PR | `--no-pr` |
 | Implement several independent units at the same time | `--parallel <n>` (worktrees only) |
 | Run on my local branch, without worktrees | `--in-place` |
+| Let the plan continue the spec's agent session (when I approve the spec quickly) | `--stage-context chain` |
+| Ask the Claude CLI for a 1-hour prompt cache for the agents | `--cache-ttl 1h` |
 | Use a test command other than the detected one | `--test-command "<cmd>"` |
 | Run the end-to-end suite at the end | `--e2e-command "<cmd>"` |
 

@@ -867,3 +867,66 @@ def test_the_lane_carries_the_cost_of_the_whole_development(tmp_path):
     assert first["tokens"] == {"input": 15, "cache_write": 1, "cache_read": 3, "output": 5}  # summed across units
     assert groups["Reviewer"]["tokens"] is None
     assert "cost_by_card" not in out  # the overview only: no card-by-card list
+
+
+# --------------------------------------------------------------------------- revise and suggestions
+
+
+def _at_gate(tmp_path: Path, **spec) -> tuple[Path, str]:
+    from workflow_factory.models import Suggestion
+    sg = [Suggestion(id="s1", label="Add a rate limit scenario"),
+          Suggestion(id="u1", label="Run S1 again", kind="run", target="S1")]
+    stages = [Stage(name="readiness", status=NodeStatus.DONE, provided=True),
+              Stage(name="spec", status=NodeStatus.DONE, suggestions=sg, **spec), Stage(name="plan")]
+    folder = _feature(tmp_path, "f", _factory(nodes=[], stages=stages))
+    registry.register(folder, tmp_path)
+    return folder, board.feature_key(folder)
+
+
+def test_board_offers_revise_and_suggestions_at_the_gate_only(tmp_path):
+    folder, _ = _at_gate(tmp_path)
+    cards = _cards(board.feature_lane(folder, state.load(folder), str(tmp_path)))
+    assert cards["spec"]["revise"] == "spec" and cards["spec"]["approve"] == "spec"
+    assert [s["id"] for s in cards["spec"]["suggestions"]] == ["s1", "u1"]
+    assert cards["plan"]["revise"] is None and cards["plan"]["suggestions"] == []
+    assert cards["readiness"]["revise"] is None  # provided: not the factory's document
+
+
+def test_revise_endpoint_saves_the_feedback_and_starts_the_revision(tmp_path, action_server):
+    url, launched, _ = action_server
+    folder, key = _at_gate(tmp_path)
+    status, data = _post(url + "/api/revise", {"f": key, "stage": "spec", "text": "  add refunds  "})
+    assert status == 200 and data["pid"] == 4242
+    saved = Path(data["feedback"])
+    assert saved.read_text() == "add refunds\n" and saved.parent == folder / "artifacts" / "answers"
+    assert launched_args[-1] == ["revise", str(folder), "spec", "--file", str(saved)]
+
+
+@pytest.mark.parametrize("stage, text, status, message", [
+    ("spec", "  ", 400, "empty"),
+    ("plan", "x", 409, "plan is not waiting at its gate"),
+    ("pr", "x", 409, "only readiness, spec and plan"),
+])
+def test_revise_endpoint_rejects_bad_requests(tmp_path, action_server, stage, text, status, message):
+    url, launched, _ = action_server
+    _, key = _at_gate(tmp_path)
+    got, data = _post(url + "/api/revise", {"f": key, "stage": stage, "text": text})
+    assert got == status and message in data["error"] and launched == []
+
+
+def test_revise_endpoint_waits_for_a_live_run_and_needs_the_token(tmp_path, action_server):
+    url, launched, _ = action_server
+    folder, key = _at_gate(tmp_path)
+    assert _post(url + "/api/revise", {"f": key, "stage": "spec", "text": "x"}, token="bad")[0] == 403
+    _write_run(folder)
+    got, data = _post(url + "/api/revise", {"f": key, "stage": "spec", "text": "x"})
+    assert got == 409 and "is running" in data["error"] and launched == []
+
+
+def test_action_endpoint_takes_a_suggestion(tmp_path, action_server):
+    url, _, _ = action_server
+    folder, key = _at_gate(tmp_path)
+    got, data = _post(url + "/api/action", {"f": key, "stage": "spec", "id": "s1"})
+    assert got == 200 and launched_args[-1] == ["act", str(folder), "spec", "s1"]
+    got, data = _post(url + "/api/action", {"f": key, "stage": "spec", "id": "zz"})
+    assert got == 404 and "no suggestion `zz`" in data["error"]

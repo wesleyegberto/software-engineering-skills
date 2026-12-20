@@ -123,6 +123,8 @@ The cost shown by `wfactory status` is the nominal API price reported by Claude 
 | Agents | `--agent <cli>` | Agent CLI that runs the roles (default `claude`; see [Agent CLIs](internals.md#agent-clis)). `init` warns when its binary is missing | `agent`, `agents` |
 | Agents | `--implementer skill\|internal` | `skill` (default): the stack's `*-feature-development` skill; `internal`: the built-in stack profiles (`profiles.py`) | `implementer` |
 | Agents | `--context lean\|full` | `lean` (default) loads only the plugins a role needs; `full` loads everything the user has installed | `context` |
+| Agents | `--stage-context fresh\|chain` | `fresh` (default): every stage starts an empty session and the documents are the only hand-over. `chain`: the plan continues the session that wrote the spec, only while that session is younger than the prompt-cache TTL (otherwise it starts fresh) | `stage_context` |
+| Agents | `--cache-ttl default\|5m\|1h` | Prompt-cache TTL asked of the Claude CLI for the agents: `1h` sets `ENABLE_PROMPT_CACHING_1H` (a 1-hour cache write costs twice a 5-minute one), `5m` sets `FORCE_PROMPT_CACHING_5M`, `default` leaves the CLI's own rule. Whether the CLI honours it for headless runs depends on its version and plan | `cache_ttl` |
 | Agents | `--no-resolution` | Do not pick plugins, skills and MCP servers by stack, task and project from `resolution.toml` (see [Configure the factory](configuration.md#skills-plugins-and-mcp-servers-by-stack-and-task-wfactory-resolve)); only the plugins of the stack load | `resolution: false` |
 | Delivery | `--no-pr` | Do not publish the branch or open the pull request | `open_pr: false` |
 | Delivery | `--base <branch>` | Branch the pull request goes to (default: the repo's default branch). When `init` runs on it, it creates and checks out `feature/<folder>` | `base_branch` (top level) |
@@ -188,6 +190,8 @@ The cost shown by `wfactory status` is the nominal API price reported by Claude 
 |-------|---------|---------|-------------|
 | `implementer` | `skill` | `skill`: follows stack's `*-feature-development` skill; `internal`: uses built-in stack profiles (`profiles.py`) | `--implementer` |
 | `context` | `lean` | Which plugins the agents load | `--context` |
+| `stage_context` | `fresh` | `chain`: the plan continues the spec's session while it is within the cache TTL | `--stage-context` |
+| `cache_ttl` | `default` | Prompt-cache TTL asked of the Claude CLI (`default`, `5m`, `1h`); also the age limit of `stage_context: chain` (5 minutes unless `1h`) | `--cache-ttl` |
 | `resolution` | `true` | In `lean` context, pick plugins, skills and MCP servers by stack, task and project from `<wfactory_dir>/resolution.toml` | `--no-resolution` |
 | `validations` | `{}` | Project folder → checks run after that project's tests (lint, types, build); filled at `init` from `projects.<folder>.validate` of `resolution.toml` | none |
 | `agent` | `claude` | Agent CLI that runs the roles | `--agent` |

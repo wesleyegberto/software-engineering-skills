@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 import time
@@ -11,7 +12,7 @@ from contextlib import contextmanager
 from collections.abc import Iterator
 from pathlib import Path
 
-from . import (agents, coverage, engine, heartbeat, pipeline, plan, profiles, registry, resolution,
+from . import (agents, coverage, engine, heartbeat, inbox, pipeline, plan, profiles, registry, resolution,
                stacks, state, tester, worktree)
 from .models import DEFAULT_MODELS, Autonomy, Factory, NodeStatus, ProjectRef
 from .worktree import WorktreeError
@@ -131,6 +132,7 @@ def _init(a: argparse.Namespace) -> int:
     policy.context = a.context
     policy.resolution = not a.no_resolution
     policy.autonomy = Autonomy(a.autonomy)
+    policy.stage_context, policy.cache_ttl = a.stage_context, a.cache_ttl
     policy.parallel = a.parallel
     policy.open_pr = not a.no_pr
     policy.verify = not a.no_verify
@@ -226,7 +228,7 @@ def _next(folder: Path) -> int:
     """Tells what to run next. Exit: 0 units are ready; 3 everything is done; 1 nothing is ready."""
     factory = state.load(folder.resolve())
     open_stage = next((s for s in factory.stages if s.status is not NodeStatus.DONE), None)
-    gate = state.pending_gate(factory)
+    gate = state.pending_gate(factory, folder.resolve())
     if open_stage or gate or not factory.nodes:
         what = f"gate {gate}" if gate else (
             f"{open_stage.name} ({open_stage.status.value})" if open_stage else "no units")
@@ -305,6 +307,83 @@ def _run(a: argparse.Namespace) -> int:
         outcome = _advance_waiting(a.folder, parallel=a.parallel, wait=a.wait_on_limit,
                                    max_wait_h=a.max_wait)
     return _report(a.folder, outcome)
+
+
+def _gate_summary(folder: Path, factory: Factory, gate: str) -> list[str]:
+    """What a person needs to decide at a gate: the document, the rounds so far, the suggestions."""
+    lines = [f"gate {gate}: review {state.GATE_DOCS.get(gate, gate + '.md')} in {folder}"]
+    if gate in STAGES:
+        st = factory.stage(gate)
+        if st.revisions:
+            lines.append(f"revisions so far: {len(st.revisions)} (last: {st.revisions[-1].feedback[:80]})")
+        for n, sg in enumerate(st.suggestions, 1):
+            lines.append(f"  [{n}] {sg.label} ({sg.kind})")
+    return lines
+
+
+def _act(a: argparse.Namespace) -> int:
+    """`wfactory act <folder> <stage> [id]`: lists the stage's suggestions, or takes one."""
+    folder = a.folder.resolve()
+    stage = a.target.lower()
+    if stage not in STAGES:
+        raise engine.UnitError(f"suggestions belong to a stage: {', '.join(STAGES)}")
+    if not a.suggestion:
+        sgs = state.load(folder).stage(stage).suggestions
+        for sg in sgs:
+            print(f"{sg.id}\t{sg.kind}\t{sg.label}")
+        if not sgs:
+            print(f"{stage} offers no suggestions")
+        return 0
+    with _running(folder, f"act {stage} {a.suggestion}"):
+        print(pipeline.act(folder, stage, a.suggestion))
+    return _show(folder)
+
+
+def _review(folder: Path) -> int:
+    """Interactive gate: approve, ask for changes (the text goes to `revise`), or leave."""
+    folder = folder.resolve()
+    factory = state.load(folder)
+    gate = state.pending_gate(factory, folder)
+    if gate is None:
+        print("no gate is waiting for a decision")
+        return 0
+    print("\n".join(_gate_summary(folder, factory, gate)))
+    while True:
+        choice = input("[a]pprove, [r]equest changes, [number] take a suggestion, [q]uit: ").strip().lower()
+        if choice in ("a", "approve"):
+            pipeline.approve(folder, gate)
+            return _show(folder)
+        if choice in ("r", "revise") and gate in STAGES:
+            text = input("what to change: ").strip()
+            if text:
+                with _running(folder, f"revise {gate}"):
+                    pipeline.revise(folder, gate, text)
+                return _show(folder)
+        elif choice.isdigit() and gate in STAGES:
+            sgs = factory.stage(gate).suggestions
+            if 1 <= int(choice) <= len(sgs):
+                with _running(folder, f"act {gate} {sgs[int(choice) - 1].id}"):
+                    print(pipeline.act(folder, gate, sgs[int(choice) - 1].id))
+                return _show(folder)
+        elif choice in ("q", "quit", ""):
+            return 0
+
+
+def _summary(a: argparse.Namespace) -> int:
+    """`wfactory summary [folder | --all] [--json]`: where each feature stands."""
+    if a.all:
+        found = [(f, fac) for f, fac, _ in inbox.features() if fac is not None]
+    elif a.folder:
+        found = [(a.folder.resolve(), state.load(a.folder.resolve()))]
+    else:
+        raise engine.UnitError("give a feature folder, or --all")
+    rows = [inbox.summarize(f, fac) for f, fac in found]
+    rows.sort(key=lambda r: r["last_activity"], reverse=True)
+    if a.json:
+        print(json.dumps(rows, indent=2, ensure_ascii=False))
+    else:
+        print("\n\n".join(inbox.render_summary(r) for r in rows) if rows else "no registered features")
+    return 0
 
 
 def _clean(a: argparse.Namespace) -> int:
@@ -490,6 +569,11 @@ def main(argv: list[str] | None = None) -> int:
                         "stack profile kept by the factory (see `wfactory stacks`)")
     i.add_argument("--agent", choices=agents.AVAILABLE, default="claude",
                    help="agent CLI that runs the roles (per role: policy.agents in factory.json)")
+    i.add_argument("--stage-context", choices=["fresh", "chain"], default="fresh",
+                   help="fresh: every stage starts an empty session; chain: the plan continues the spec's "
+                        "session while it is within the prompt-cache TTL")
+    i.add_argument("--cache-ttl", choices=["default", "5m", "1h"], default="default",
+                   help="prompt-cache TTL asked of the Claude CLI for the agents (1h costs twice to write)")
     i.add_argument("--no-pr", action="store_true", help="do not push the branch or open a PR")
     i.add_argument("--no-verify", action="store_true",
                    help="do not verify the integrated feature against the PRD and the spec")
@@ -523,6 +607,16 @@ def main(argv: list[str] | None = None) -> int:
     cmd("next", "list the units ready to run (dependencies done)")
     cmd("check", "check by id that spec.md covers prd.md and plan.md covers spec.md (exit 1 on gaps)")
     cmd("approve", "approve a gate", target="gate: readiness, spec, plan, verify, pr (readiness waiting for answers: vouch for the PRD)")
+    rv = cmd("revise", "ask for changes in the document waiting at its gate; the stage edits it and "
+                       "returns to the gate", target="gate: readiness, spec or plan")
+    rv.add_argument("text", nargs="?", help="what to change (or use --file)")
+    rv.add_argument("--file", type=Path, help="file with the feedback")
+    rv.add_argument("--resume", action="store_true",
+                    help="continue the stage's own session (it knows what it did) instead of a fresh pass "
+                         "that reads the documents; a fresh pass takes over if the session cannot continue")
+    ac = cmd("act", "take a suggestion a stage offered at its gate", target="stage: readiness, spec or plan")
+    ac.add_argument("suggestion", nargs="?", help="suggestion id (omit to list them)")
+    cmd("review", "at the gate: read the document, then approve it, ask for changes or leave")
     cmd("run-unit", "run a single unit", target="unit (E1, S1, ...)")
     ans = cmd("answer", "answer a unit or stage in needs_human and resume it",
               target=unit_or_stage)
@@ -563,6 +657,21 @@ def main(argv: list[str] | None = None) -> int:
                         "no keywords); sends skill names and descriptions, costs a few cents")
     r.add_argument("--model", help=f"--classify: model (default {resolution.CLASSIFY_MODEL})")
     r.add_argument("--apply", action="store_true", help="suggest: add the suggestions to the config file")
+    ib = sub.add_parser("inbox", help="what waits for you across every registered feature (gates, "
+                                      "questions, failures) and in the interactive sessions that report here")
+    ib.add_argument("--json", action="store_true", help="machine-readable output")
+    sm = sub.add_parser("summary", help="where a feature stands, what waits for you and the tail of its "
+                                        "memory.md; --all for every registered feature")
+    sm.add_argument("folder", nargs="?", type=Path, help="feature folder (omit with --all)")
+    sm.add_argument("--all", action="store_true", help="every registered feature")
+    sm.add_argument("--json", action="store_true", help="machine-readable output")
+    ch = sub.add_parser("chat", help="start the factory-conductor agent in tmux (same as the `wfc` command); "
+                                     "`chat idea ...` and `chat pane ...` work as `wfc idea` and `wfc pane`")
+    ch.add_argument("rest", nargs=argparse.REMAINDER, help="optional: idea|pane and their arguments")
+    ev = sub.add_parser("inbox-event", help=argparse.SUPPRESS)  # run by the hooks of an interactive session
+    ev.add_argument("--feature", default="")
+    ev.add_argument("--folder", default="")
+    ev.add_argument("--pane", default="")
     st = sub.add_parser("stacks", help="show the profile of each stack (team, structure, gates)")
     st.add_argument("stack", nargs="?", help="one stack: java, python, node, react, nextjs, angular, ruby, php, go, rust, dotnet")
     a = p.parse_args(argv)
@@ -570,6 +679,18 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if a.cmd == "stacks":
             return _stacks(a.stack)
+        if a.cmd == "inbox":
+            items = inbox.inbox()
+            print(inbox.inbox_json(items) if a.json else inbox.render_inbox(items))
+            return 0
+        if a.cmd == "chat":
+            from . import wf
+            return wf.main(a.rest)
+        if a.cmd == "summary":
+            return _summary(a)
+        if a.cmd == "inbox-event":
+            inbox.record_event(sys.stdin.read(), feature=a.feature, folder=a.folder, pane=a.pane)
+            return 0  # a hook never blocks the session it observes
         if a.cmd == "resolve":
             return _resolve_cmd(a)
         if a.cmd == "dashboard":
@@ -588,6 +709,17 @@ def main(argv: list[str] | None = None) -> int:
             return _clean(a)
         if a.cmd == "approve":
             pipeline.approve(a.folder, a.target)
+            return _show(a.folder)
+        if a.cmd == "review":
+            return _review(a.folder)
+        if a.cmd == "act":
+            return _act(a)
+        if a.cmd == "revise":
+            text = a.file.read_text() if a.file else a.text
+            if not text:
+                raise engine.UnitError("say what to change (text or --file)")
+            with _running(a.folder, f"revise {a.target}"):
+                pipeline.revise(a.folder, a.target, text, resume=a.resume)
             return _show(a.folder)
         stage = a.target.lower() in STAGES
         if a.cmd == "run-unit":

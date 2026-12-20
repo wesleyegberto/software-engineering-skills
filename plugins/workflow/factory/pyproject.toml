@@ -10,6 +10,7 @@ dev = ["pytest", "pytest-asyncio"]
 
 [project.scripts]
 wfactory = "workflow_factory.cli:main"
+wfc = "workflow_factory.wf:main"
 
 [build-system]
 requires = ["hatchling"]

@@ -13,6 +13,8 @@ It works with any methodology (Scrum, Kanban, Shape Up) and at any size: a featu
 
 Install the plugin from the [repository README](../../README.md#install).
 
+For the `wfactory` and `wfc` commands (factory mode), run `./install_factory.sh` from the root of this repository. It puts both on the PATH with `uv`.
+
 - **Interactive mode:** Claude Code, Cursor, Codex or Antigravity. `python3` is enough. `tmux` is only needed for `--monitor`.
 - **Factory mode:** Claude Code only, plus `uv` and `git`.
 
@@ -39,6 +41,8 @@ The first command asks questions about the idea and saves `prd.md`. The date-and
 
 You do not need to decide the size. The skills suggest a path and you choose.
 
+**One terminal for everything.** `wfc` starts the *conductor*, a Claude Code agent that runs inside a tmux session. You talk to it in plain words ("explore this idea in `~/projects/shop`", "run the export feature", "where did we stop?"). It saves your idea, opens the discovery interview in a second tmux pane (a normal Claude Code session in your project, where you answer the questions), and then runs the factory and tells you when something needs your approval. Needs `./install_factory.sh`, `tmux` and `claude`. Details in [the conductor section](#agent-factory-conductor-and-the-wfc-launcher).
+
 ## Choose a mode
 
 Two words appear throughout this page:
@@ -56,9 +60,9 @@ The documents are the same in both modes (`prd.md`, `spec.md`, `plan.md`), so yo
 | Ends with | Changes in your working tree. You commit. | A pull request |
 | Needs | Any supported CLI | Claude Code, `uv`, `git` |
 
-Start in interactive mode. Use the factory when you already have an approved PRD, spec or plan and want it built unattended. Terms are in the [glossary](#glossary).
+Start in interactive mode. Use the factory when you already have an approved PRD, spec or plan and want it built unattended.
 
-> **Planned, not available yet:** a factory that also guides you through discovery while it runs. Until then, run the interviews in interactive mode and hand the approved PRD, spec or plan to the factory.
+> **Discovery and factory in one terminal:** start the conductor with `wfc`. It runs the discovery interview in a tmux pane, where you answer, and then the implementation in the factory.
 
 ## Recommended Flow
 
@@ -118,8 +122,8 @@ The plugin detects the stack of each project (from files such as `pom.xml` or `p
 | Next.js | `package.json` + `next.config.*` | `frontend:frontend-developer` | `frontend:nextjs-feature-development` |
 | React (SPA) | `package.json` + `src/App.tsx` | `frontend:frontend-developer` | `frontend:react-feature-development` |
 | Python | `pyproject.toml`, `Pipfile`, `requirements.txt` | `python:python-developer` | `python:python-feature-development` |
-| Angular | `angular.json` | `frontend:frontend-developer` (+ `frontend:angular-expert`) | generic |
-| Ruby, PHP, Go, Rust, .NET | `Gemfile`, `composer.json`, `go.mod`, `Cargo.toml`, `*.csproj` | `programming-skills:software-engineer` | generic |
+| Angular | `angular.json` | `frontend:frontend-developer` (+ `frontend:angular-expert`) | |
+| Ruby, PHP, Go, Rust, .NET | `Gemfile`, `composer.json`, `go.mod`, `Cargo.toml`, `*.csproj` | `programming-skills:software-engineer` | |
 | Fullstack / monorepo | one stack per project | `[Backend]` and `[Frontend]` stories can run in parallel | |
 
 **How each mode picks the skills**
@@ -129,7 +133,7 @@ The plugin detects the stack of each project (from files such as `pom.xml` or `p
 
 **Customizing the autonomous mode.** Run `/workflow-setup` and choose *Factory*. It shows what it detected, lets you map your own plugins, skills and MCP servers to stacks and task types (by words or with a model), and sets the validation group of each project in a monorepo. The result is saved in `.wfactory/resolution.toml`. The same flow is available later through `/workflow-factory` ("map my skills to stacks"). Details in [`docs/workflow-factory.md`](docs/workflow-factory.md#configuring-what-the-agents-load).
 
-A stack with no row in the table runs with the generic agent. To fix the stack or the test command of one project, edit the `## Projects` table in the feature's `codebase-analysis.md`. It wins over detection in both modes.
+A stack with no row in the table runs with `programming-skills:software-engineer`. To fix the stack or the test command of one project, edit the `## Projects` table in the feature's `codebase-analysis.md`. It wins over detection in both modes.
 
 ## What gets created
 
@@ -148,19 +152,23 @@ Interactive mode never commits. You decide what to version. The factory commits 
 
 The full list of files, their ids and owners is in [`docs/files.md`](docs/files.md).
 
-## Skills at a glance
+## Agent `factory-conductor` and the `wfc` launcher
 
-| Skill | Use it to | More |
-|---|---|---|
-| [`/workflow-setup`](#workflow-setup) | Prepare the project: folders, stacks and agents, factory, tools | |
-| [`/workflow-quick-fix`](#workflow-quick-fix) | Fix a small bug without the full flow | |
-| [`/workflow-explore-idea`](#workflow-explore-idea) | Turn an idea into a PRD | |
-| [`/workflow-specify`](#workflow-specify) | Turn the PRD into a spec with test scenarios | [steps](docs/workflow-specify.md) |
-| [`/workflow-plan`](#workflow-plan) | Turn the spec into enablers and stories | [steps](docs/workflow-plan.md) |
-| [`/workflow-implement`](#workflow-implement) | Build the plan with one agent per unit | [steps](docs/workflow-implement.md) |
-| [`/workflow-factory`](#workflow-factory) | Build the plan unattended, up to a pull request | [steps](docs/workflow-factory.md) |
-| `/workflow-verify` | Check a delivery against the PRD and spec. Other skills call it. | [details](docs/workflow-verify.md) |
-| `/workflow-intake` | Import a Jira issue, file or pasted text. Other skills call it. | |
+**Goal:** run and follow the factory for several projects from one terminal, started from any directory.
+
+```bash
+wfc                                  # tmux session with the conductor in the first pane
+wfactory chat                        # the same, from the factory command
+```
+
+Say what you want ("explore this idea in `~/projects/shop`", "run the export feature", "where did we stop?"). The conductor finds the project and the feature folder (a path you give, or the factory registry), runs `wfactory` there, relays questions and gates, and never approves for you.
+
+- **Discovery:** it saves your idea in `source.md` (`wfc idea`, byte for byte, from the clipboard, a file or stdin) and opens a pane running a real `claude` session in the project (`wfc pane`) with `/workflow-explore-idea`. You answer the interview there. The first time in a new directory Claude Code asks whether to trust the folder; only you can answer. When `prd.md` shows up with `status: draft`, the conductor offers the next step: the factory, or the skills by hand in the same pane.
+- **What waits for you:** `wfactory inbox` lists the gates, questions and failures of every registered feature and the discovery panes that wait (a permission, a question, the end of a turn). `wfactory summary --all` says where each feature stands.
+- **Memory:** it keeps no state of its own. It reads the documents (`status` in the frontmatter), `factory.json` and the registry, plus a local, unversioned `memory.md` per feature, where it writes notes and decisions.
+- **Requirements:** `./install_factory.sh` installs `wfc` next to `wfactory`; `wfc` needs `tmux` and `claude`. Without `wfc`, start the agent with `claude --plugin-dir <this plugin> --agent workflow:factory-conductor`.
+
+The rules, the command list and the conventions are in [`agents/factory-conductor.agent.md`](agents/factory-conductor.agent.md).
 
 ## Skills
 
@@ -251,7 +259,8 @@ python3 plugins/workflow/factory/scripts/demo_implement.py
 **How it works:** the `wfactory` tool (in `factory/`) orchestrates, not the conversation.
 - For each unit it makes a git worktree and a branch, runs a headless agent, runs the tests, has a separate agent review the work, and commits the approved unit.
 - At the end it merges the branches, runs the suite again and opens the pull request.
-- It pauses at gates for you to approve: the spec, the plan and the pull request (autonomy `gated`, the default). The skill relays questions and gates in the chat.
+- It pauses at gates for you to approve: the spec, the plan and the pull request (autonomy `gated`, the default). The skill relays questions and gates in the chat. At a gate you can also ask for changes in words: the stage edits the document and returns to the same gate (`wfactory revise`, or *Request changes* in the dashboard).
+- The gates follow the `status` in the frontmatter of `prd.md`, `spec.md` and `plan.md`, so approving by hand in the file works too.
 - It resumes after a failure or a usage limit without losing work.
 
 **Requirements:** Claude Code, `uv` and a git repository. Start it with `/workflow-factory <feature folder>`.
@@ -266,33 +275,10 @@ wfactory dashboard --open   # http://localhost:8765
 
 The steps, the configuration of what the agents load, branches, usage limits, the dashboard and the comparison with `/workflow-implement` are in [`docs/workflow-factory.md`](docs/workflow-factory.md). The tool is in [`factory/README.md`](factory/README.md).
 
-## Glossary
-
-| Term | Meaning |
-|---|---|
-| PRD | `prd.md`: what to build and why, in product terms |
-| Spec | `spec.md`: how the system behaves, with Given/When/Then test scenarios |
-| Plan | `plan.md`: the work split into units, in dependency order |
-| Unit | One enabler or one story of the plan. One agent builds one unit. |
-| Enabler | A technical prerequisite, such as infrastructure, with no user-facing behavior |
-| Story | A vertical slice of user-facing behavior across layers |
-| Scenario (`SC-n`) | One Given/When/Then test case of the spec. Tests are named with its id. |
-| Tier | A group of stories that do not depend on each other and can run in parallel |
-| Gate | A pause where the factory waits for your approval |
-| Worktree | A second checkout of the repository on its own branch, so a unit's work stays isolated |
-
-## Compatibility
-
-| Methodology | Suggested granularity | Notes |
-|-------------|----------------------|-------|
-| Scrum | Feature / Epic | One full cycle per sprint or epic; start from the Jira issue |
-| Kanban | Story / Task | Enter at `/workflow-quick-fix`, `/workflow-specify` or `/workflow-plan` |
-| Shape Up | Shape / Pitch | Use `/workflow-explore-idea` as betting table prep |
-| Solo dev | Feature / Task | Use the full flow, or just quick-fix and implement |
-
 ## More documentation
 
 - [Files and ids](docs/files.md)
-- [`/workflow-verify`](docs/workflow-verify.md), [`/workflow-factory`](docs/workflow-factory.md)
-- [Factory tool](factory/README.md), [internals](factory/docs/internals.md), [operating guide](factory/docs/operating.md)
+- Steps per skill: [`/workflow-specify`](docs/workflow-specify.md), [`/workflow-plan`](docs/workflow-plan.md), [`/workflow-implement`](docs/workflow-implement.md), [`/workflow-verify`](docs/workflow-verify.md), [`/workflow-factory`](docs/workflow-factory.md)
+- The conductor: [`agents/factory-conductor.agent.md`](agents/factory-conductor.agent.md)
+- The factory: [factory README](factory/README.md), [internals](factory/docs/internals.md), [operating guide](factory/docs/operating.md)
 - [Design notes for maintainers](docs/design.md)

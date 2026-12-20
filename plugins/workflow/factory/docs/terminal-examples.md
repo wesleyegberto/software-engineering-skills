@@ -13,6 +13,9 @@ wfactory init $F                 # default autonomy: gated
 wfactory run $F                  # readiness check, then spec stage -> stops at gate spec
                                  # (from source.md: stops first at gate readiness, to review prd.md)
 wfactory approve $F spec         # after reviewing spec.md (and architecture.md)
+                                 # or, to ask for changes first (back to the same gate):
+                                 #   wfactory revise $F spec "Include cancelled orders"
+                                 #   wfactory review $F      (interactive: approve, request changes, suggestions)
 wfactory run $F                  # plan stage                      -> stops at gate plan
 wfactory approve $F plan         # after reviewing plan.md
 wfactory run $F                  # unit execution, then integration -> stops at gate pr
@@ -67,3 +70,15 @@ wfactory run $F                  # one commit per unit on my-feature-branch; the
 ```
 
 A unit only starts on a clean checkout; otherwise `run` stops with `attention` and lists the files. See [Isolation](options.md#isolation-worktrees-in-place-or-none).
+
+## 6. One terminal for the discovery and the factory (`wfc`)
+
+```bash
+wfc                                   # tmux with the factory-conductor agent
+# in the chat: "explore this idea in ~/projects/shop" (the clipboard holds the text)
+#   -> wfc idea export-orders --clipboard --project ~/projects/shop
+#   -> wfc pane <folder>              # a pane with the interview; you answer there
+wfc pane <folder> --status            # prd-draft: the PRD is ready to review
+# in the chat: "run it"               # the agent runs wfactory and relays the gates
+wfactory inbox                        # what waits for you, across every feature
+```

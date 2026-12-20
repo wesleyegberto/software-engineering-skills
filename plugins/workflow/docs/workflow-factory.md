@@ -29,8 +29,8 @@ The skill starts the tool, waits, relays questions and gates to you, and reports
 |------|--------|
 | 0 — Locate the feature | Finds the folder (argument or list); imports a Jira issue or file with `/workflow-intake` |
 | 1 — Preflight | Checks `uv`, `claude`, the factory folder and the git repository |
-| 2 — Create or resume | Asks autonomy, pull request and parallelism; `wfactory init`, or resumes an existing `factory.json` |
-| 3 — Run | `wfactory run` in the background, repeated until it completes; gates wait for your approval, questions go to you, failures wait for a decision |
+| 2 — Create or resume | Asks autonomy, pull request, isolation, whether the plan continues the spec's session and the test suites; `wfactory init`, or resumes an existing `factory.json` |
+| 3 — Run | `wfactory run` in the background, repeated until it completes; gates wait for your approval or your requested changes (`wfactory revise`), questions go to you, failures wait for a decision |
 | 4 — Report | Pull request or integration branch, units, warnings |
 
 ## Configuring what the agents load
@@ -84,6 +84,16 @@ The skill runs the copy of the factory shipped with the plugin (`uv run --projec
 ```bash
 ./install_factory.sh   # checks the requirements and puts wfactory on the PATH
 ```
+
+## One terminal with the `factory-conductor` agent
+
+To explore an idea, specify and run the factory from one terminal, for several projects, start the conductor:
+
+```bash
+wfc                  # or: wfactory chat
+```
+
+It saves your idea in `source.md` (`wfc idea`), opens the discovery in a tmux pane running a real `claude` session in the project (`wfc pane`), then runs `wfactory`, relays the gates and tells you what waits for you (`wfactory inbox`). It never approves for you. `wfc` needs `tmux` and `claude`; `./install_factory.sh` installs it next to `wfactory`. Details: the plugin's `README.md` and `agents/factory-conductor.agent.md`.
 
 ## Following a run on the dashboard
 

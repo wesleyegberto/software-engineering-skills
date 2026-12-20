@@ -37,6 +37,12 @@ BIN="$(uv tool dir --bin)"
 [ -x "$BIN/wfactory" ] || fail "wfactory was not installed in $BIN"
 "$BIN/wfactory" --help >/dev/null || fail "$BIN/wfactory does not run"
 ok "wfactory installed in $BIN"
+if [ -x "$BIN/wfc" ] && "$BIN/wfc" --help >/dev/null 2>&1; then
+  ok "wfc installed in $BIN (one terminal for discovery and the factory; needs tmux and claude)"
+else
+  warn "wfc was not installed: run this script again"
+fi
+has tmux || warn "tmux not found: only \`wfc\` needs it (the conductor and the discovery panes)"
 
 case ":$PATH:" in
   *":$BIN:"*) ok "$BIN is on the PATH" ;;
@@ -49,4 +55,7 @@ Next steps, from a project root:
   wfactory init .specs/features/<folder>
   wfactory run .specs/features/<folder>
   wfactory dashboard --open
+
+Or from any directory, in one terminal (needs tmux):
+  wfc                      # starts the factory-conductor agent
 EOF

@@ -20,7 +20,8 @@ The feature's documents are versioned with the code, as GitHub Spec Kit and Kiro
 
 - **Init:** on the repo's default branch (or the one given with `--base`), `init` creates `feature/<folder>` and checks it out; the feature folder goes along, as with `git switch`. On any other branch, that branch is the feature branch. Uncommitted changes elsewhere also go along and are listed as a warning; the factory never commits them (in place, they keep the first unit from starting until you commit or stash them).
 - **Documents commits:** after `init` and after each stage (readiness, spec, plan), the documents are committed on the feature branch (`docs(<folder>): …`), and only them. Every unit worktree therefore has the spec and the plan.
-- **Run state stays out of git:** `factory.json`, `.factory.*`, the whole `artifacts/` folder (the units' phase documents, traces, logs, answers) and `implementation-status.md` (rewritten on every change; committed once, at the end) go to the local `.git/info/exclude`, as do the factory worktrees. The rule holds on every branch, so switching back to the default branch and pulling the merged pull request never collides with local files.
+- **The documents decide the stage gates:** `readiness`, `spec` and `plan` are satisfied when `prd.md`, `spec.md` (and `architecture.md`) or `plan.md` has `status: approved` (the plan also when `implementing`, `verifying` or `done`); `factory.approvals` is a cache kept in line with the files at each `run`, and it decides only for documents without a status (older runs). `approve` and `revise` (which returns the document to `draft`) write the field. See `artifacts.py`.
+- **Run state stays out of git:** `factory.json`, `.factory.*`, the whole `artifacts/` folder (the units' phase documents, traces, logs, answers), `memory.md` (the conductor's notes) and `implementation-status.md` (rewritten on every change; committed once, at the end) go to the local `.git/info/exclude`, as do the factory worktrees. The rule holds on every branch, so switching back to the default branch and pulling the merged pull request never collides with local files.
 - **Pull request:** from the integration branch (in place: the feature branch) into the default branch (or `--base`).
 - **During the run**, keep the checkout on the feature branch: `run` stops and asks you to switch back otherwise. After the integration you can switch freely.
 - **Other isolation modes:** `--in-place` keeps the feature branch and the documents commits but creates no `factory/...` branches: each unit is committed straight on the feature branch, and the PR goes from it. `--no-worktree` creates no branches and no commits. See [Isolation](options.md#isolation-worktrees-in-place-or-none).
@@ -50,6 +51,8 @@ The feature's documents are versioned with the code, as GitHub Spec Kit and Kiro
 .wfactory/worktrees/factory-<folder>-integration/    working directory of the integration (worktrees only)
 
 ~/.local/state/wfactory/registry.json             features known to the dashboard
+~/.local/state/wfactory/inbox/<session>.json      one interactive session that reports through hooks (`wfc pane`)
+~/.local/state/wfactory/panes/<hash>.json          the discovery pane and Claude session of a feature folder
 .git/info/exclude                                  run state and factory worktrees, kept out of git
 refs/factory-attempts/<folder>/<slug>/<n>          a unit's earlier attempt, saved before a retry
 ```
@@ -263,7 +266,10 @@ Choose it with `wfactory init --agent <name>`, or per role with `policy.agents`.
 | `heartbeat.py` | `.factory.run` heartbeat of a running process and its liveness check |
 | `board.py` | Kanban model: columns, cards, swimlanes, feature documents and trace summaries |
 | `dashboard.py`, `dashboard.html` | HTTP server (board, documents, traces, approve and run actions) and the single-page board with its Markdown renderer |
-| `cli.py` | `wfactory` command |
+| `artifacts.py` | The documents as gate state: `status` in the frontmatter of `prd.md`, `spec.md` and `plan.md` |
+| `inbox.py` | What waits for you (gates, questions, failures, sessions that report through hooks); `summary` |
+| `wf.py` | The `wfc` command: `idea` (source.md), `pane` (tmux pane with a real `claude` session), and the launcher of the `factory-conductor` agent |
+| `cli.py` | `wfactory` command (`wfactory chat` starts the same launcher as `wfc`) |
 
 ### Shared with `/workflow-implement`
 

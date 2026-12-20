@@ -77,6 +77,13 @@ class Policy(BaseModel):
     # agent CLI that runs the roles (see workflow_factory.agents), and per-role overrides
     agent: str = "claude"
     agents: dict[str, str] = Field(default_factory=dict)
+    # Stage agents: `fresh` starts every stage with an empty session (the documents are the only
+    # hand-over); `chain` lets the plan continue the session that wrote the spec (same role), only
+    # while the spec session is younger than the prompt-cache TTL, else it starts fresh.
+    stage_context: Literal["fresh", "chain"] = "fresh"
+    # Prompt-cache TTL asked of the Claude CLI for the agent runs: `default` leaves the CLI's own
+    # rule, `1h` sets ENABLE_PROMPT_CACHING_1H (a 1-hour write costs twice), `5m` forces 5 minutes.
+    cache_ttl: Literal["default", "5m", "1h"] = "default"
     context: Literal["lean", "full"] = "lean"  # lean: only the role's plugins
     # lean context: pick plugins, skills and MCP servers by stack and task from
     # .wfactory/resolution.toml (see resolution.py); False: only the plugins of the stack
@@ -152,6 +159,26 @@ class Policy(BaseModel):
         return set(_PRESETS[self.autonomy])
 
 
+class Suggestion(BaseModel):
+    """An action a stage offers at its gate, for the person to take with one click or command.
+
+    kind: `revise` (apply this change to the document: `label` is the feedback), `answer` (accept
+    the assumption stated in `label`), `run` (a follow-up on `target`, a unit id: run it again).
+    """
+
+    id: str
+    label: str
+    kind: Literal["revise", "answer", "run"] = "revise"
+    target: str | None = None
+
+
+class Revision(BaseModel):
+    """One round of `wfactory revise`: when it was asked and what for."""
+
+    at: str
+    feedback: str
+
+
 class GateResult(BaseModel):
     """Result of a check the implementer ran (build, lint, tests, ...)."""
 
@@ -173,9 +200,14 @@ class Handoff(BaseModel):
     # one entry per acceptance criterion with a test: "SC-3: <test file>::<test name>"
     scenario_tests: list[str] = Field(default_factory=list)
     notes: str = ""
+    suggestions: list[Suggestion] = Field(default_factory=list)  # stage handoffs: actions for the gate
+
+
+_SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 
 
 class Finding(BaseModel):
+    id: str = ""  # F1, F2, ... (S1-F1 in a unit review); numbered by the tool, never by the model
     severity: Literal["critical", "high", "medium", "low"]
     file: str = ""
     line: int | None = None
@@ -191,6 +223,16 @@ class Review(BaseModel):
     findings: list[Finding] = Field(default_factory=list)
     summary: str = ""
 
+    @model_validator(mode="after")
+    def _number_findings(self) -> "Review":
+        """Most severe first, numbered F1, F2, ... so a person can say "fix F3"."""
+        if all(f.id for f in self.findings):
+            return self  # read back from factory.json: keep the ids it was given
+        self.findings.sort(key=lambda f: _SEVERITY_ORDER[f.severity])  # stable: keeps the given order
+        for n, f in enumerate(self.findings, 1):
+            f.id = f"F{n}"
+        return self
+
     @property
     def blocking(self) -> list[Finding]:
         """Findings that block approval, even when the verdict says approved."""
@@ -200,14 +242,9 @@ class Review(BaseModel):
 
 
 class MatrixRow(BaseModel):
-    suggestions: list[Suggestion] = Field(default_factory=list)  # stage handoffs: actions for the gate
-
-
-_SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
     """One scenario of the acceptance matrix of the feature verification."""
 
     scenario: str
-    id: str = ""  # F1, F2, ... (S1-F1 in a unit review); numbered by the tool, never by the model
     unit: str = ""
     level: str = ""
     proves: str = ""
@@ -222,16 +259,6 @@ class VerifyResult(Review):
     matrix: list[MatrixRow] = Field(default_factory=list)
     pending_for_person: list[str] = Field(default_factory=list)  # not verifiable by code
 
-
-    @model_validator(mode="after")
-    def _number_findings(self) -> "Review":
-        """Most severe first, numbered F1, F2, ... so a person can say "fix F3"."""
-        if all(f.id for f in self.findings):
-            return self  # read back from factory.json: keep the ids it was given
-        self.findings.sort(key=lambda f: _SEVERITY_ORDER[f.severity])  # stable: keeps the given order
-        for n, f in enumerate(self.findings, 1):
-            f.id = f"F{n}"
-        return self
 
 class TestRun(BaseModel):
     """One suite run by the orchestrator."""
@@ -295,6 +322,7 @@ class Readiness(BaseModel):
     missing: list[str] = Field(default_factory=list)
     questions: list[str] = Field(default_factory=list)
     summary: str = ""
+    suggestions: list[Suggestion] = Field(default_factory=list)
 
 
 class Stage(BaseModel):
@@ -313,6 +341,10 @@ class Stage(BaseModel):
     notes: str = ""
     warnings: list[str] = Field(default_factory=list)
     trace: str | None = None
+    finished_at: str | None = None  # when the last agent run of the stage ended (UTC, ISO)
+    revisions: list[Revision] = Field(default_factory=list)  # rounds of `wfactory revise`
+    suggestions: list[Suggestion] = Field(default_factory=list)  # offered at the gate
+    taken: list[str] = Field(default_factory=list)  # labels of the suggestions already taken
 
     @field_validator("name", mode="before")
     @classmethod

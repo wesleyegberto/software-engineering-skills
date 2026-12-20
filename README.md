@@ -24,8 +24,10 @@ Plugins are available for specific stacks: Java, Node.js, Python, Angular, React
   - [Quick Plugin Reference](#quick-plugin-reference)
   - [Install](#install)
     - [Claude Code](#claude-code)
+    - [Antigravity](#antigravity)
     - [Cursor](#cursor)
     - [Codex](#codex)
+    - [Claude Code tools on other hosts](#claude-code-tools-on-other-hosts)
   - [Usage](#usage)
   - [Plugins](#plugins)
     - [Agent Colors](#agent-colors)
@@ -40,6 +42,7 @@ Plugins are available for specific stacks: Java, Node.js, Python, Angular, React
     - [`workflow` — Development Lifecycle Orchestration](#workflow--development-lifecycle-orchestration)
   - [Recommendations](#recommendations)
     - [Elephant-Goldfish Model (EGM)](#elephant-goldfish-model-egm)
+    - [Archify](#archify)
   - [Scripts](#scripts)
   - [Contributing](#contributing)
   - [Resources](#resources)
@@ -81,15 +84,15 @@ programming-skills  (base — required by all)
 
 | Plugin | 🤖 Agents | ⚡ Commands | 🧰 Skills | Stack |
 |--------|:---------:|:----------:|:---------:|-------|
-| [`programming-skills`](#programming-skills) | 11 | 18 | 26 | Any — foundation for all plugins |
-| [`java`](#java) | 5 | 7 | 11 | Java / Spring Boot |
-| [`python`](#python) | 2 | 3 | 21 | Python / Django / FastAPI |
-| [`node`](#node) | 1 | 2 | 7 | Node.js / JavaScript / TypeScript |
-| [`frontend`](#frontend) | 4 | 2 | 19 | React / Angular / Next.js / Mobile |
-| [`devops`](#devops) | 10 | 1 | 20 | CI/CD / Kubernetes / Terraform |
-| [`docs`](#docs) | 1 | 5 | 2 | Technical Writing / Documentation |
-| [`architecture`](#architecture) | 5 | 6 | 9 | System Design / C4 / ADRs |
-| [`workflow`](#workflow) | 0 | 2 | 9 | Development Lifecycle / Any methodology |
+| [`programming-skills`](#programming-skills--foundation-for-all-stacks) | 11 | 18 | 26 | Any — foundation for all plugins |
+| [`java`](#java--java--spring-boot-development) | 5 | 7 | 12 | Java / Spring Boot |
+| [`python`](#python--modern-python-development) | 2 | 3 | 21 | Python / Django / FastAPI |
+| [`node`](#node--nodejs--javascript--typescript) | 1 | 2 | 7 | Node.js / JavaScript / TypeScript |
+| [`frontend`](#frontend--react-angular-nextjs--mobile) | 4 | 2 | 19 | React / Angular / Next.js / Mobile |
+| [`devops`](#devops--infrastructure-cicd--platform-engineering) | 10 | 1 | 20 | CI/CD / Kubernetes / Terraform |
+| [`docs`](#docs--technical-writing--documentation) | 1 | 6 | 2 | Technical Writing / Documentation |
+| [`architecture`](#architecture--system-design-c4--adrs) | 5 | 6 | 9 | System Design / C4 / ADRs |
+| [`workflow`](#workflow--development-lifecycle-orchestration) | 1 | 2 | 9 | Development Lifecycle / Any methodology |
 
 ## Install
 
@@ -214,13 +217,13 @@ Foundation plugin with general software engineering knowledge. All other plugins
 
 Agents, commands and skills for Java development with Spring Boot.
 
-**5 agents** · **7 commands** · **11 skills**
+**5 agents** · **7 commands** · **12 skills**
 
 | Category | Items |
 |----------|-------|
 | 🤖 Agents | `java-architect`, `java-build-resolver`, `java-developer`, `java-mcp-developer`, `java-reviewer` |
 | ⚡ Commands | `/create-project`, `/docs`, `/junit`, `/mcp-server-generator`, `/refactoring-extract-method`, `/refactoring-remove-parameter`, `/spring-boot` |
-| 🧰 Skills | `java-code-review`, `java-coding-standards`, `java-feature-development`, `java-jackknife`, `java-performance`, `java-spring-boot-expert`, `java-spring-boot-security`, `java-spring-boot-testing`, `java-spring-boot-verification-loop`, `java-test-log`, `java-tools` |
+| 🧰 Skills | `java-code-review`, `java-coding-standards`, `java-feature-development`, `java-jackknife`, `java-performance`, `java-spring-boot-expert`, `java-spring-boot-security`, `java-spring-boot-testing`, `java-spring-boot-verification-loop`, `java-test-log`, `java-tools`, `java-verification-suite` |
 
 ---
 
@@ -284,12 +287,12 @@ Agents, commands and skills for DevOps, infrastructure and platform engineering.
 
 Agents, commands and skills for technical writing and documentation generation.
 
-**1 agent** · **5 commands** · **2 skills**
+**1 agent** · **6 commands** · **2 skills**
 
 | Category | Items |
 |----------|-------|
 | 🤖 Agents | `technical-writer` |
-| ⚡ Commands | `/code-exemplars-blueprint-generator`, `/code-explain`, `/doc-generate`, `/readme-blueprint-generator`, `/write-coding-standards-from-file` |
+| ⚡ Commands | `/code-exemplars-blueprint-generator`, `/code-explain`, `/doc-generate`, `/doc-review`, `/readme-blueprint-generator`, `/write-coding-standards-from-file` |
 | 🧰 Skills | `code-documenter`, `technical-writing` |
 
 ---
@@ -312,10 +315,11 @@ Agents, commands and skills for software architecture design and documentation.
 
 Skills to orchestrate the software development lifecycle — from a raw idea, a Jira issue or a file to implementation. Compatible with any methodology (Scrum, Kanban, Shape Up) and applicable at any granularity: feature, story, or fix. It also ships the **workflow factory** (`wfactory`), which runs the whole flow unattended on Claude Code.
 
-**0 agents** · **2 commands** · **9 skills**
+**1 agent** · **2 commands** · **9 skills**
 
 | Category | Items |
 |----------|-------|
+| 🤖 Agents | `factory-conductor` (discovery in a tmux pane and the factory from one terminal: `wfc`) |
 | ⚡ Commands | `/recall`, `/catch-up` |
 | 🧰 Skills | `workflow-explore-idea`, `workflow-specify`, `workflow-plan`, `workflow-implement`, `workflow-verify`, `workflow-factory`, `workflow-quick-fix`, `workflow-intake`, `workflow-setup` |
 
@@ -337,7 +341,7 @@ Recommended flow:
 Raw idea | Jira issue | file ─┬─ small fix ──────────────→ workflow-quick-fix
                               └─ feature → workflow-explore-idea (prd.md) → workflow-specify (spec.md)
                                            → workflow-plan (plan.md) → workflow-implement
-                                             (or workflow-factory: unattended, Claude Code only;
+                                             (or workflow-factory: unattended, Claude Code only; `wfc` drives discovery and factory;
                                               it can also start from the PRD and open the PR)
 (workflow-intake imports the Jira issue / file / pasted content for the skills above;
  workflow-setup configures the doc folders and the CLAUDE.md pointers once per project)

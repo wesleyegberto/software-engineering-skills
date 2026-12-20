@@ -448,7 +448,11 @@ def _tag(name: str) -> str:
     return f"[factory stage: {name}]"
 
 
-def stage_prompt(name: str, folder: Path, previous: str | None = None) -> str:
+def stage_prompt(name: str, folder: Path, previous: str | None = None, chained: bool = False) -> str:
+    if chained:  # the plan continues the session that wrote the spec
+        return stage_prompt(name, folder, previous) + (
+            "\n\nYou are continuing the session that wrote the spec: use what you already know, "
+            "but the files in the folder are the source of truth; re-read one when unsure.\n")
     retry = (f"\n## Previous attempt\nA previous attempt of this stage ended with: {previous}\n"
              "Fix that.\n" if previous else "")
     if name == "readiness":
@@ -480,6 +484,7 @@ data, integrations, NFRs) are not PRD items: the next stage covers them.
 - covered / missing: the checklist items.
 - questions: one precise question per missing decision, answerable in a sentence or two.
 - summary: two or three sentences.
+- suggestions (optional, at most three): see the handoff of the other stages.
 """
     if name == "spec":
         return f"""{_tag(name)}
@@ -511,6 +516,9 @@ scenario (`← VC-n`); a PRD item deliberately left out goes to "Not Covered" wi
 - status "needs_human": a decision belongs to the user; put the questions in questions.
 - status "blocked": you could not finish; explain in notes.
 - files: the files you wrote. notes: the main decisions you took.
+- suggestions (optional, at most three): changes the person may want at the gate, each with an `id`, a
+  `label` written as an instruction and kind `revise`, or kind `answer` when it states an assumption you
+  made that they should confirm.
 """
     if name == "plan":
         return f"""{_tag(name)}
@@ -547,8 +555,53 @@ Keep units small enough to be implemented and reviewed one at a time.
 - status "needs_human": a decision belongs to the user; put the questions in questions.
 - status "blocked": you could not finish; explain in notes.
 - files: the files you wrote. notes: the main decisions you took.
+- suggestions (optional, at most three): changes the person may want at the gate, each with an `id`, a
+  `label` written as an instruction and kind `revise`, or kind `answer` when it states an assumption you
+  made that they should confirm.
 """
     raise ValueError(f"unknown stage: {name}")
+
+
+# What each stage's document is built from: read before editing it.
+_CHAIN = {"readiness": ("source.md",),
+          "spec": ("prd.md", "codebase-analysis.md"),
+          "plan": ("spec.md", "architecture.md", "codebase-analysis.md")}
+
+
+def stage_revise_prompt(name: str, folder: Path, feedback: str, rounds: list[str] | None = None,
+                        resumed: bool = False) -> str:
+    docs = {"readiness": "`prd.md`", "spec": "`spec.md` (and `architecture.md`, if there is one)",
+            "plan": "`plan.md`"}[name]
+    output = ("Finish with the same Readiness output as before." if name == "readiness"
+              else "Finish with the same handoff as before (status done, files, notes).")
+    sources = [f"`{f}`" for f in _CHAIN[name] if (folder / f).exists()]
+    read = (f"Before editing, read {docs} as it is now (it may have been edited by hand)"
+            + (f", and what it is built from: {', '.join(sources)}" if sources else "") + ".")
+    if resumed:
+        read += (" You are continuing the session that wrote it: trust the files over your "
+                 "memory, and re-read a file when unsure.")
+    earlier = ("\n## Earlier rounds (already applied; do not undo them)\n"
+               + "\n".join(f"{i}. {r}" for i, r in enumerate(rounds, 1)) + "\n") if rounds else ""
+    return f"""{_tag(name)}
+The person reviewed the {name} stage's document and asked for changes.
+
+Feature folder: {folder}
+Document: {docs}
+{read}
+{earlier}
+## Requested changes
+{feedback}
+
+Edit the document in place; do not start over. Change what was asked and what it forces you to
+change, nothing else. Keep every existing id (`J-n`, `BR-n`, `VC-n`, `UC-n`, `SC-n`, `API-n`,
+`DATA-n`, `INT-n`, `NFR-n`, the unit headings and numbers of the plan): never renumber. A new item
+takes the next free id. Keep the `status: draft` line of the frontmatter. If the request is
+ambiguous in a way that changes the result, do not guess: answer with needs_human and the question.
+{_HEADLESS}
+
+{output} In `suggestions` you may offer up to three next changes you noticed but did not make
+(`id`, a `label` written as an instruction, kind `revise`).
+"""
 
 
 def stage_answer_prompt(name: str, answers: str) -> str:

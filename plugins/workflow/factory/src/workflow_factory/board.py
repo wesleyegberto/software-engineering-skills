@@ -139,6 +139,11 @@ def _stage_card(factory: Factory, folder: Path, s: Stage, prev_done: bool, gate:
         "reason": reason, "action": action, "flags": flags, "tests": None, "review": None,
         "has_trace": bool(files), "cost_breakdown": cost_breakdown(files), "approve": approve,
         "answer": s.status is NodeStatus.NEEDS_HUMAN and bool(s.session_id),
+        # at its gate the document can also be revised: the person asks, the stage edits it
+        "revise": s.name if (s.status is NodeStatus.DONE and s.name == gate and not s.provided) else None,
+        "revisions": len(s.revisions),
+        "suggestions": ([sg.model_dump(exclude_none=True) for sg in s.suggestions]
+                        if s.name == gate and s.status is NodeStatus.DONE else []),
     }
 
 
@@ -193,7 +198,7 @@ def _integration_card(factory: Factory, folder: Path, all_done: bool, live: str)
 def feature_lane(folder: Path, factory: Factory, repo: str) -> dict[str, Any]:
     """One swimlane: the feature summary and all its cards."""
     live, info = heartbeat.liveness(folder)
-    gate = state.pending_gate(factory)
+    gate = state.pending_gate(factory, folder)
     cards: list[dict[str, Any]] = []
     prev_done = True
     for s in factory.stages:

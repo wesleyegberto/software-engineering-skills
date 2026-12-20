@@ -7,17 +7,20 @@ it reached a gate waiting for approval, or something needs a person's attention.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import re
 import subprocess
 from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from . import coverage, engine, plan, prompts, stacks, state, tester, worktree
+from . import artifacts, coverage, engine, plan, prompts, stacks, state, tester, worktree
 from .engine import RunFn, UnitError
-from .models import Factory, Handoff, Node, NodeStatus, Policy, Readiness, Stage, VerifyResult
+from .models import (Factory, Handoff, Node, NodeStatus, Policy, Readiness, Revision, Stage,
+                     Suggestion, VerifyResult)
 from . import agents
 from .agents import AgentError, AgentRequest
 
@@ -126,14 +129,36 @@ def _evaluate(name: str, folder: Path, repo: Path, output: Any,
 
 
 def run_stage(folder: Path, name: str, *, repo: Path | None = None, run: RunFn = agents.run,
-              answers: str | None = None) -> Stage:
-    """Runs (or resumes, with `answers`) a stage before the plan."""
+              answers: str | None = None, revise: str | None = None,
+              resume: bool = False) -> Stage:
+    """Runs (or resumes, with `answers`) a stage before the plan.
+
+    With `revise` (the person's feedback) the stage that waits at its gate runs again over its
+    document: it goes back to `draft`, the agent edits it in place, and it returns to the gate.
+    `resume` continues the stage's own session instead of a fresh pass (a fresh one takes over when
+    there is none or the resumed run fails).
+    """
     name = {"prd": "spec"}.get(name.lower(), name.lower())  # stage name before workflow 2.0
     folder = folder.resolve()
     repo = (repo or engine.repo_root(folder)).resolve()
     with state.transaction(folder) as factory:
         st = _stage(factory, name)
-        if answers is not None:
+        if revise is not None:
+            if not revise.strip():
+                raise UnitError("say what to change: the feedback is empty")
+            if st.status is not NodeStatus.DONE or st.provided:
+                raise UnitError(f"{name} is not a document the factory wrote and holds at a gate")
+            if state.pending_gate(factory, folder) != name:
+                raise UnitError(f"{name} is not waiting at its gate (revise only applies to the "
+                                "document waiting for approval)")
+            if any(n.status is not NodeStatus.PENDING for n in factory.nodes):
+                raise UnitError("units already started; reset them before revising the plan")
+            st.revisions.append(Revision(at=_now(), feedback=revise.strip()))
+            st.drafted = st.drafted or name == "readiness"
+            st.suggestions = []
+            artifacts.write_draft(folder, name)
+            factory.approvals = [a for a in factory.approvals if a != name]
+        elif answers is not None:
             if st.status is not NodeStatus.NEEDS_HUMAN:
                 raise UnitError(f"{name} is not waiting for an answer (status: {st.status.value})")
             if not st.session_id:
@@ -155,10 +180,13 @@ def run_stage(folder: Path, name: str, *, repo: Path | None = None, run: RunFn =
             if name == "readiness" and not (folder / "prd.md").exists():
                 st.drafted = True  # the agent writes the PRD: it goes through the gate
         prior = st.model_copy(deep=True)
-        if answers is None:
+        if answers is None and revise is None:
             prior.attempts -= 1  # the attempt counted above does not count if the usage limit interrupts it
-        previous = None if answers is not None else st.error
+        previous = None if answers is not None or revise is not None else st.error
         session = st.session_id
+        rounds = [r.feedback for r in st.revisions[:-1]] if revise is not None else []
+        chain_from = (_chain_session(factory, name)
+                      if revise is None and answers is None else None)
         st.status = NodeStatus.RUNNING
         policy = factory.policy.model_copy(deep=True)
 
@@ -169,15 +197,20 @@ def run_stage(folder: Path, name: str, *, repo: Path | None = None, run: RunFn =
     trace = art / f"{name}-trace.jsonl"
     before = _outside(repo, folder, policy.wfactory_dir)
     result: dict[str, Any] = {"status": NodeStatus.FAILED, "error": None, "questions": [],
-                              "notes": "", "nodes": None, "cost": 0.0, "session": session}
+                              "notes": "", "nodes": None, "cost": 0.0, "session": session,
+                              "suggestions": []}
 
     def save() -> Stage:
         with state.transaction(folder) as factory:
             st = factory.stage(name)
             st.status, st.error = result["status"], result["error"]
             st.questions, st.notes = result["questions"], result["notes"]
+            taken = {t.casefold() for t in st.taken}  # an agent may offer again what was applied
+            st.suggestions = ([x for x in result["suggestions"] if x.label.strip().casefold() not in taken]
+                              if result["status"] is NodeStatus.DONE else [])
             st.cost_usd += result["cost"]
             st.session_id, st.trace = result["session"], str(trace)
+            st.finished_at = _now()
             st.warnings = [f"changed outside the feature folder: {p}"
                            for p in sorted(_outside(repo, folder, policy.wfactory_dir) - before)]
             if result["nodes"] is not None:
@@ -186,18 +219,36 @@ def run_stage(folder: Path, name: str, *, repo: Path | None = None, run: RunFn =
 
     start = worktree.head(repo) if worktree.has_commits(repo) else None
     try:
-        prompt = (prompts.stage_answer_prompt(name, answers) if answers is not None
-                  else prompts.stage_prompt(name, folder, previous))
+        use_resume = bool(revise is not None and resume and session)
+        prompt = (prompts.stage_revise_prompt(name, folder, revise, rounds, resumed=use_resume)
+                  if revise is not None
+                  else prompts.stage_answer_prompt(name, answers) if answers is not None
+                  else prompts.stage_prompt(name, folder, previous, chained=bool(chain_from)))
         request = AgentRequest(role="analyst" if readiness else "planner", cwd=repo,
                                policy=policy, stack=stacks.detect(repo), add_dirs=(folder,),
-                               resume=session if answers is not None else None, schema=schema,
+                               resume=(session if (answers is not None and revise is None) or use_resume
+                                       else chain_from),
+                               schema=schema,
                                resolved=engine._resolve(policy, repo, "analyst" if readiness else "planner",
                                                         stacks.detect(repo)))
-        res = asyncio.run(run(prompt, request, trace_path=trace,
-                              timeout_s=policy.timeout_s_per_unit, schema=schema))
+        try:
+            res = asyncio.run(run(prompt, request, trace_path=trace,
+                                  timeout_s=policy.timeout_s_per_unit, schema=schema))
+        except AgentError as exc:
+            if exc.rate_limited or not (use_resume or chain_from) or request.resume is None:
+                raise
+            # the session could not be continued (gone, other model): a fresh pass instead
+            if revise is not None:
+                prompt = prompts.stage_revise_prompt(name, folder, revise, rounds)
+            else:
+                prompt = prompts.stage_prompt(name, folder, previous)
+            request = dataclasses.replace(request, resume=None)
+            res = asyncio.run(run(prompt, request, trace_path=trace,
+                                  timeout_s=policy.timeout_s_per_unit, schema=schema))
         result["cost"], result["session"] = res.cost_usd, res.session_id or session
         (result["status"], result["error"], result["questions"], result["notes"],
          result["nodes"]) = _evaluate(name, folder, repo, res.output)
+        result["suggestions"] = list(getattr(res.output, "suggestions", []))
     except AgentError as exc:
         if exc.rate_limited:
             with state.transaction(folder) as factory:
@@ -216,6 +267,8 @@ def run_stage(folder: Path, name: str, *, repo: Path | None = None, run: RunFn =
     # itself (sync_docs below).
     undone = worktree.unwind(repo, start) if start else 0
     st = save()
+    if revise is not None:  # the revised document is a draft again, whatever the agent wrote
+        artifacts.write_draft(folder, name)
     if undone:
         with state.transaction(folder) as factory:
             factory.stage(name).warnings.append(
@@ -228,6 +281,68 @@ def run_stage(folder: Path, name: str, *, repo: Path | None = None, run: RunFn =
                 factory.stage(name).warnings.append(warning)
                 st = factory.stage(name)
     return st
+
+
+CACHE_TTL_S = {"default": 300, "5m": 300, "1h": 3600}
+
+
+def _chain_session(factory: Factory, name: str) -> str | None:
+    """Session of the spec stage for the plan to continue, when `stage_context` is `chain`, the
+    spec session exists and is younger than the prompt-cache TTL (an older one costs more than
+    it saves). Same role (planner) only; anything else starts fresh."""
+    if name != "plan" or factory.policy.stage_context != "chain":
+        return None
+    try:
+        spec = factory.stage("spec")
+    except KeyError:
+        return None
+    if not spec.session_id or spec.status is not NodeStatus.DONE or spec.provided or not spec.finished_at:
+        return None
+    age = (datetime.now(timezone.utc) - datetime.fromisoformat(spec.finished_at)).total_seconds()
+    return spec.session_id if age <= CACHE_TTL_S[factory.policy.cache_ttl] else None
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def revise(folder: Path, gate: str, feedback: str, *, repo: Path | None = None,
+           run: RunFn = agents.run, resume: bool = False) -> Stage:
+    """Asks for changes in the document waiting at `gate` (readiness, spec or plan)."""
+    gate = {"prd": "spec"}.get(gate.lower(), gate.lower())
+    if gate not in ("readiness", "spec", "plan"):
+        raise UnitError(f"only readiness, spec and plan can be revised (not {gate})")
+    return run_stage(folder, gate, repo=repo, run=run, revise=feedback, resume=resume)
+
+
+def suggestion(folder: Path, stage: str, suggestion_id: str) -> tuple[Stage, Suggestion]:
+    """The suggestion `suggestion_id` that `stage` offered at its gate."""
+    st = _stage(state.load(folder.resolve()), stage)
+    for sg in st.suggestions:
+        if sg.id == suggestion_id:
+            return st, sg
+    raise UnitError(f"{stage} offers no suggestion `{suggestion_id}` "
+                    f"(have: {', '.join(x.id for x in st.suggestions) or 'none'})")
+
+
+def act(folder: Path, stage: str, suggestion_id: str, *, repo: Path | None = None,
+        run: RunFn = agents.run) -> str:
+    """Takes a suggestion of a stage: `revise` runs the revision with its label as feedback, `answer`
+    records the assumption as a revision too (the document is rewritten with it), `run` resets
+    the unit it points to so the next `run` does it again. Returns what it did."""
+    _, sg = suggestion(folder, stage, suggestion_id)
+    with state.transaction(folder.resolve()) as factory:
+        taken = factory.stage(stage).taken
+        if sg.label.strip() not in taken:
+            taken.append(sg.label.strip())
+    if sg.kind == "run":
+        if not sg.target:
+            raise UnitError(f"suggestion `{sg.id}` has no unit to run")
+        engine.reset_unit(folder.resolve(), sg.target)
+        return f"unit {sg.target} reset; run again to do it"
+    prefix = "Accept this assumption and state it in the document: " if sg.kind == "answer" else ""
+    revise(folder, stage, prefix + sg.label, repo=repo, run=run)
+    return f"{stage} revised with: {sg.label}"
 
 
 def reset_verification(folder: Path) -> None:
@@ -247,6 +362,27 @@ def reset_stage(folder: Path, name: str) -> Stage:
     return st
 
 
+def _sync_gates(folder: Path) -> Factory:
+    """Loads the factory with `approvals` aligned to the documents (a hand edit of a status).
+
+    Starting from a document is approving it (conventions.md): a provided stage, or a provided
+    plan with the spec and the PRD behind it, is written as `approved` when it still says `draft`.
+    """
+    factory = state.load(folder)
+    if not factory.stages:
+        provided = ["readiness", "spec", "plan"]
+    else:
+        provided = [s.name for s in factory.stages if s.provided]
+    for gate in provided:
+        if artifacts.gate_state(folder, gate) == "draft":
+            artifacts.write_approval(folder, gate)
+    if artifacts.sync_approvals(folder, factory.approvals) != factory.approvals:
+        with state.transaction(folder) as f:
+            f.approvals = artifacts.sync_approvals(folder, f.approvals)
+            factory = f
+    return factory
+
+
 def approve(folder: Path, gate: str) -> Factory:
     """Approves a gate (readiness, spec, plan, pr). On a readiness waiting for answers, treats the
     PRD as mature instead."""
@@ -259,7 +395,8 @@ def approve(folder: Path, gate: str) -> Factory:
             if st.status is NodeStatus.RUNNING:
                 raise UnitError("readiness is running")
             if st.status is NodeStatus.DONE and not st.provided:
-                if gate not in factory.approvals:  # the PRD the agent wrote
+                artifacts.write_approval(folder, gate)  # the PRD the agent wrote
+                if gate not in factory.approvals:
                     factory.approvals.append(gate)
             elif not (folder / "prd.md").exists() and not (folder / "spec.md").exists():
                 raise UnitError("there is no prd.md to vouch for (nor a legacy spec.md); write "
@@ -269,6 +406,7 @@ def approve(folder: Path, gate: str) -> Factory:
         elif gate in ("spec", "plan"):
             if _stage(factory, gate).status is not NodeStatus.DONE:
                 raise UnitError(f"{gate} is not ready for approval yet")
+            artifacts.write_approval(folder, gate)
             if gate not in factory.approvals:
                 factory.approvals.append(gate)
         elif gate == "verify":
@@ -291,7 +429,9 @@ def approve(folder: Path, gate: str) -> Factory:
 # (a .gitignore of the feature branch disappears when the checkout goes back to main).
 # `artifacts/` holds the units' phase documents, traces, test logs and answers: the dashboard reads
 # them here; the pull request carries the factory.json-derived implementation-status.md instead.
-RUN_STATE = ("factory.json", ".factory.*", "*.tmp", "implementation-status.md", "artifacts/")
+# The conductor's notes (memory.md and its archive) are local too: never versioned.
+NOTES = ("memory.md", "memory-archive.md")
+RUN_STATE = ("factory.json", ".factory.*", "*.tmp", "implementation-status.md", "artifacts/", *NOTES)
 
 
 def exclude_run_state(folder: Path, repo: Path, worktrees_dir: str = ".wfactory/worktrees") -> None:
@@ -383,11 +523,13 @@ def feature_docs(folder: Path) -> list[Path]:
     """Markdown documents of the feature that go to the pull request with the code.
 
     Only the top-level ones (source, PRD, spec, architecture, plan, codebase analysis,
-    implementation status). `artifacts/` (the units' phase documents, traces, logs and the answers
-    given to the agents) is run state and stays local: the handoffs and reviews are in factory.json
-    and the summary in implementation-status.md and the pull request body.
+    implementation status), not the local notes (`memory.md`). `artifacts/` (the units' phase
+    documents, traces, logs and the answers given to the agents) is run state and stays local: the
+    handoffs and reviews are in factory.json and the summary in implementation-status.md and the
+    pull request body.
     """
-    return sorted(p for p in folder.glob("*.md") if p.is_file() and not p.is_symlink())
+    return sorted(p for p in folder.glob("*.md")
+                  if p.is_file() and not p.is_symlink() and p.name not in NOTES)
 
 
 def _commit_docs(folder: Path, repo: Path, path: Path, feature: str) -> str | None:
@@ -760,16 +902,8 @@ def clean(folder: Path, *, repo: Path | None = None, apply: bool = False,
 # --- verification of the integrated feature ---------------------------------
 
 def set_plan_status(folder: Path, status: str) -> bool:
-    """Sets `status:` in the frontmatter of plan.md; False when there is no plan or no field."""
-    path = folder / "plan.md"
-    if not path.exists():
-        return False
-    text = path.read_text()
-    new = re.sub(r"(?m)^(status:[ \t]*)\S+[ \t]*$", lambda m: f"{m.group(1)}{status}", text, count=1)
-    if new == text:
-        return False
-    path.write_text(new)
-    return True
+    """Sets `status:` in the frontmatter of plan.md; False when there is no plan or no frontmatter."""
+    return artifacts.set_status(folder / "plan.md", status)
 
 
 def verify_base(factory: Factory) -> str | None:
@@ -1012,8 +1146,8 @@ def advance(folder: Path, *, repo: Path | None = None, run: RunFn = agents.run,
 
     # 1. Stages before the plan
     while True:
-        factory = state.load(folder)
-        gate = state.pending_gate(factory)
+        factory = _sync_gates(folder)
+        gate = state.pending_gate(factory, folder)
         if gate:
             doc = state.GATE_DOCS.get(gate, f"{gate}.md")
             return Outcome(GATE, f"gate {gate}: review {doc} and approve it with "
@@ -1039,6 +1173,8 @@ def advance(folder: Path, *, repo: Path | None = None, run: RunFn = agents.run,
     factory = state.load(folder)
     if not factory.nodes:
         return Outcome(ATTENTION, "the plan has no units")
+    if artifacts.read_status(folder / "plan.md") in ("draft", "approved"):
+        set_plan_status(folder, "implementing")  # never lowers verifying or done
     # The units start from the feature branch: whatever changed in the documents goes in first.
     sync_docs(folder, repo, factory, f"docs({factory.feature}): update the feature documents")
     # A broken integration (left by an earlier run) would break every unit that starts from it:

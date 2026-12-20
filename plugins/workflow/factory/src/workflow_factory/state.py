@@ -8,6 +8,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from . import artifacts
 from .models import DEFAULT_MODELS, Factory, Node, NodeStatus, Stage
 
 STATE_FILE = "factory.json"
@@ -82,11 +83,12 @@ GATE_DOCS = {"readiness": "prd.md", "spec": "spec.md (and architecture.md, if an
              "verify": "artifacts/_verify/verify.md"}
 
 
-def pending_gate(factory: Factory) -> str | None:
+def pending_gate(factory: Factory, folder: Path | None = None) -> str | None:
     """Stage gate (readiness, spec, plan) waiting for approval, if any.
 
     readiness is a gate only when the stage wrote prd.md itself: a PRD written or reviewed by a
-    person needs no approval before the spec.
+    person needs no approval before the spec. With `folder`, the status in the documents decides
+    (artifacts.py); `factory.approvals` only when they have none.
     """
     gates = factory.policy.active_gates()
     for s in factory.stages:
@@ -94,7 +96,7 @@ def pending_gate(factory: Factory) -> str | None:
             return None
         if s.name == "readiness" and not s.drafted:
             continue
-        if s.name in gates and not s.provided and s.name not in factory.approvals:
+        if s.name in gates and not s.provided and not artifacts.is_approved(factory.approvals, folder, s.name):
             return s.name
     return None
 
@@ -135,10 +137,10 @@ def _review(n: Node) -> str:
     return f"{mark} ({len(n.reviews)})"
 
 
-def _stage_lines(factory: Factory) -> list[str]:
+def _stage_lines(factory: Factory, folder: Path | None = None) -> list[str]:
     if not factory.stages:
         return []
-    gate = pending_gate(factory)
+    gate = pending_gate(factory, folder)
 
     def cell(s: Stage) -> str:
         extra = " (provided)" if s.provided else " (waiting for approval)" if s.name == gate else ""
@@ -208,7 +210,7 @@ def render_status(factory: Factory, folder: Path | None = None) -> str:
     lines = [
         f"Feature: {factory.feature}",
         "",
-        *_stage_lines(factory),
+        *_stage_lines(factory, folder),
         "| # | Type | Title | Stack | Depends on | Status | Tests | Review | Att. | Cost |",
         "|---|------|-------|-------|------------|--------|-------|--------|------|------|",
     ]
