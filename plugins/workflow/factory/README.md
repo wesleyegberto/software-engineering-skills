@@ -159,8 +159,16 @@ wfactory dashboard --scan ~/projects   # registers all features across projects
 
 <img src="img/dashboard-example.png" alt="wfactory dashboard" width="1000px" />
 
-- **What you can see:** Swimlanes per feature, cards for each stage and unit, live agent terminal traces, test logs, cost metrics (hover a card's cost for where it went; hover the lane's total for the whole development: by kind of run across every unit and stage, and the feature verification), and an integrated Markdown reader for all feature docs (`prd.md`, `spec.md`, `architecture.md`, `plan.md`, `implementation-status.md`, unit artifacts).
-- **What you can do:** One-click approvals (*Approve spec/plan/PR*), answering agent questions directly in the browser form (*✍ Answer*), and resuming runs (*▶ Resume run*) without switching back to the CLI.
+- **What you can see:** Swimlanes per feature, cards for each stage and unit, live agent terminal traces (*▤ Live trace* on a running card, or *⤢ Full screen* in the drawer, opens the whole trace almost full screen like a terminal: it follows the output until you scroll up, with one tab per agent), test logs, cost metrics (hover a card's cost for where it went; hover the lane's total for the whole development: by kind of run across every unit and stage, and the feature verification), and an integrated Markdown reader for all feature docs (`prd.md`, `spec.md`, `architecture.md`, `plan.md`, `implementation-status.md`, unit artifacts).
+- **What you can do:** One-click approvals (*Approve spec/plan/PR*), answering agent questions in a pop-up with one field per question (*✍ Answer*; the text stays in the browser until you send it), asking for changes at a gate (*✎ Request changes*) and resuming runs (*▶ Resume run*) without switching back to the CLI.
+- **Answering and reviewing at the discovery gates (PRD, spec, plan):** the pop-up of *✍ Answer* and of *✎ Request changes* opens with the stage document beside the form, with the tree of the feature's documents to click through, so you read and answer together. Hover a line of the document and click the **+** to comment on it, as in a pull request review (paragraphs, headings, list items, table rows, code blocks). The line comments stay in your browser until you send; they go to the agent quoted with their line (`spec.md, line 12: > the line / your comment`), together with the answers or the general text. You can also comment while you read the document in *Docs*; the button there says what sending does:
+
+  | Button in *Docs* | When | What it does |
+  |---|---|---|
+  | *✎ Request changes (n)* | The stage waits at its gate, and the factory wrote the document | Sends the review; the stage edits the document |
+  | *✍ Answer (n)* | The stage waits for your answers | Opens the answers with your line comments attached |
+  | *📋 Copy review (n)* | The document is still `draft` and none of the above applies, for example a PRD you wrote yourself | Copies the review to the clipboard, to paste in the session where you work on the document |
+
 - **Try it with sample data:** Run `uv run python scripts/demo_dashboard.py --dir /tmp/wf-demo --live`, then open `WFACTORY_STATE_DIR=/tmp/wf-demo/state uv run wfactory dashboard --open` (see [Try it without agents](#try-it-without-agents)).
 
 ### Board columns

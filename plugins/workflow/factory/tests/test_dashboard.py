@@ -930,3 +930,32 @@ def test_action_endpoint_takes_a_suggestion(tmp_path, action_server):
     assert got == 200 and launched_args[-1] == ["act", str(folder), "spec", "s1"]
     got, data = _post(url + "/api/action", {"f": key, "stage": "spec", "id": "zz"})
     assert got == 404 and "no suggestion `zz`" in data["error"]
+
+
+def test_the_page_uses_its_own_modal_not_the_browser_dialogs():
+    """Questions, requests for changes and confirmations share one form modal: no `prompt()`,
+    `confirm()` or `alert()` of the browser, and no free-text textarea for the answers."""
+    html = (Path(__file__).resolve().parents[1] / "src" / "workflow_factory" / "dashboard.html").read_text()
+    for call in ("prompt(", "confirm(", "alert("):
+        assert call not in html.replace("askConfirm(", "").replace("openModal(", ""), call
+    assert 'id="modal"' in html and "openAnswerModal" in html and "answer-text" not in html
+
+
+def test_the_page_has_a_full_screen_trace_view():
+    html = (Path(__file__).resolve().parents[1] / "src" / "workflow_factory" / "dashboard.html").read_text()
+    for needle in ('id="term"', "openTerm(", "data-term-card", "data-term-open", 'id="term-follow"'):
+        assert needle in html, needle
+
+
+def test_the_page_has_line_comments_and_the_document_beside_the_form():
+    html = (Path(__file__).resolve().parents[1] / "src" / "workflow_factory" / "dashboard.html").read_text()
+    for needle in ("enableComments(", "composeReview(", "data-line", "mountSideDocs(", "docsReviewCtx(", 'id="docs-review"'):
+        assert needle in html, needle
+    # the buttons of the document tree sit inside the form: they must not submit it
+    assert 'nav += `<button type="button"' in html
+
+
+def test_draft_documents_can_be_reviewed_and_the_answer_fields_are_tall():
+    html = (Path(__file__).resolve().parents[1] / "src" / "workflow_factory" / "dashboard.html").read_text()
+    for needle in ("docStatus(", 'kind: "copy"', "copyReview(", "📋 Copy review", "rows: doc ? 8 : 6"):
+        assert needle in html, needle

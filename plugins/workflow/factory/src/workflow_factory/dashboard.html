@@ -190,12 +190,95 @@
   .md hr { border: 0; border-top: 1px solid var(--line); margin: 1.5em 0; }
   .md a { color: var(--run); }
   .md .front { font-size: 12px; margin-bottom: 1.2em; }
-  form.answer textarea { width: 100%; font: 13px/1.5 ui-monospace, Menlo, monospace; color: inherit;
+  /* terminal view: the whole trace of an agent on (almost) the whole screen */
+  dialog.term { --bg: #0d1117; --panel: #161b22; --text: #e6edf3; --muted: #8b949e; --line: #30363d;
+                width: 97vw; height: 95vh; max-width: none; max-height: none; padding: 0; border: 1px solid var(--line);
+                border-radius: 10px; background: var(--bg); color: var(--text); box-shadow: 0 20px 60px rgb(0 0 0 / .5); }
+  dialog.term::backdrop { background: rgb(0 0 0 / .6); }
+  dialog.term[open] { display: flex; flex-direction: column; }
+  .term .top { display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: var(--panel);
+               border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .term .top h2 { font-size: 14px; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40vw; }
+  .term .top .tabs { margin: 0; flex: 1; }
+  .term .top .tabs button { background: var(--bg); }
+  .term .top .close { font: inherit; background: none; border: 1px solid var(--line); color: inherit;
+                      border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+  .term .screen:focus { outline: none; }
+  .term .screen { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 4px; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .term .screen .ev { border-bottom: 0; padding: 2px 14px; }
+  .term .screen .ev.user, .term .screen .ev.result { background: rgb(255 255 255 / .04); }
+  .term .status { padding: 4px 14px; border-top: 1px solid var(--line); background: var(--panel); color: var(--muted);
+                  font-size: 12px; display: flex; gap: 14px; }
+  .term .status .spacer { flex: 1; }
+
+  /* a form modal with the document beside it (answers and requests for changes at PRD, spec and plan) */
+  dialog.modal.wide { width: 97vw; height: 94vh; max-width: none; max-height: none; }
+  dialog.modal.wide form { height: 100%; max-height: none; }
+  .modal .split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(380px, 1fr); }
+  .modal .split > .mbody { border-left: 1px solid var(--line); }
+  .modal .side { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
+  .modal .side .shead { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--line);
+                        background: var(--panel); color: var(--muted); font: 12px ui-monospace, Menlo, monospace; }
+  .modal .side .swrap { display: flex; flex: 1; min-height: 0; }
+  .modal .side nav { width: 200px; border-right: 1px solid var(--line); overflow-y: auto; padding: 6px; flex-shrink: 0; }
+  .modal .side nav .grp { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; margin: 8px 6px 3px; }
+  .modal .side nav button { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: none;
+                            border: 0; border-radius: 6px; padding: 3px 8px; cursor: pointer; overflow: hidden;
+                            text-overflow: ellipsis; white-space: nowrap; }
+  .modal .side nav button:hover { background: var(--panel); }
+  .modal .side nav button[aria-current=true] { background: var(--panel); font-weight: 600; box-shadow: inset 2px 0 0 var(--run); }
+  .modal .side .content { flex: 1; min-width: 0; overflow-y: auto; padding: 14px 22px 30px; }
+  @media (max-width: 1000px) {
+    .modal .split { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+    .modal .split > .mbody { border-left: 0; border-top: 1px solid var(--line); }
+    .modal .side nav { width: 140px; }
+  }
+
+  /* line comments */
+  .md.commentable { padding-left: 30px; position: relative; }
+  .cmt-host { position: relative; }
+  .cmt-add { position: absolute; left: -28px; top: .15em; width: 20px; height: 20px; padding: 0; line-height: 18px; text-align: center;
+             font: 700 14px/18px system-ui, sans-serif; color: #fff; background: var(--run); border: 0; border-radius: 5px;
+             cursor: pointer; opacity: 0; transition: opacity .1s; }
+  tr > .cmt-host .cmt-add, td.cmt-host .cmt-add, th.cmt-host .cmt-add { left: -26px; }
+  .cmt-host:hover > .cmt-add, .cmt-add:focus-visible { opacity: 1; }
+  .cbox, .cbubble { margin: 6px 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel);
+                    font: 13px/1.5 system-ui, sans-serif; color: var(--text); text-align: left; font-weight: 400; }
+  .cbubble { border-left: 3px solid var(--human); padding: 6px 10px; }
+  .cbubble .chead { display: flex; gap: 8px; color: var(--muted); font-size: 12px; margin-bottom: 2px; }
+  .cbubble .ctext { white-space: pre-wrap; word-break: break-word; }
+  .cbubble .spacer, .cbox .spacer { flex: 1; }
+  .cbubble .link { font: inherit; font-size: 12px; background: none; border: 0; color: var(--run); cursor: pointer; padding: 0; }
+  .cbox { padding: 8px; border-color: var(--human); }
+  .cbox .cquote { color: var(--muted); font: 12px ui-monospace, Menlo, monospace; margin-bottom: 6px; white-space: pre-wrap; word-break: break-word; }
+  .cbox textarea { width: 100%; font: 13px/1.5 system-ui, sans-serif; color: inherit; background: var(--bg);
+                   border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; resize: vertical; }
+  .cbox .crow { display: flex; align-items: center; gap: 8px; margin-top: 6px; } .cbox .hint { color: var(--muted); font-size: 12px; }
+  .modal .side .shead .spacer { flex: 1; }
+
+  /* form modal: questions, requests for changes, confirmations */
+  dialog.modal { width: min(760px, 94vw); max-height: 90vh; padding: 0; border: 1px solid var(--line);
+                 border-radius: 10px; background: var(--panel); color: var(--text);
+                 box-shadow: 0 20px 60px rgb(0 0 0 / .35); }
+  dialog.modal::backdrop { background: rgb(0 0 0 / .45); }
+  dialog.modal[open] { display: flex; flex-direction: column; }
+  dialog.modal form { display: flex; flex-direction: column; min-height: 0; max-height: 90vh; }
+  .modal .top { display: flex; align-items: flex-start; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .modal .top h2 { font-size: 15px; margin: 0; flex: 1; }
+  .modal .close { font: inherit; background: none; border: 1px solid var(--line); color: inherit;
+                  border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+  .modal .mbody { overflow-y: auto; padding: 12px 16px; flex: 1; }
+  .modal .intro { margin: 0 0 12px; color: var(--muted); white-space: pre-wrap; }
+  .modal .field { margin-bottom: 14px; }
+  .modal .field label { display: block; font-weight: 600; margin-bottom: 4px; white-space: pre-wrap; word-break: break-word; }
+  .modal .field .num { color: var(--human); margin-right: 4px; }
+  .modal textarea { width: 100%; font: 13px/1.5 ui-monospace, Menlo, monospace; color: inherit;
     background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; resize: vertical; }
-  form.answer textarea:focus { outline: 2px solid var(--human); outline-offset: 0; }
-  .answer-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
-  .answer-row .spacer { flex: 1; } .answer-row .hint { color: var(--muted); font-size: 12px; }
-  p.sent { color: var(--ok); }
+  .modal textarea:focus { outline: 2px solid var(--human); outline-offset: 0; }
+  .modal .merr { color: var(--bad); margin: 0; white-space: pre-wrap; }
+  .modal .mfoot { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  .modal .mfoot .spacer { flex: 1; } .modal .mfoot .hint { color: var(--muted); font-size: 12px; }
+  .modal .progress { color: var(--muted); font-size: 12px; }
   .live { color: var(--run); font-size: 12px; margin-left: 6px; }
 </style>
 </head>
@@ -218,10 +301,23 @@
 
 <dialog class="docs" id="docs" aria-labelledby="docs-title">
   <div class="top"><h2 id="docs-title"></h2><span class="path" id="docs-path"></span>
+    <span class="live" id="docs-count"></span>
+    <button class="btn" id="docs-review" hidden></button>
     <button class="btn" id="docs-approve" hidden></button>
     <button class="close" id="docs-close" aria-label="close">✕</button></div>
   <div class="wrap"><nav id="docs-nav" aria-label="documents"></nav>
     <div class="content"><article class="md" id="docs-body"></article></div></div>
+</dialog>
+
+<dialog class="modal" id="modal" aria-labelledby="modal-title"></dialog>
+
+<dialog class="term" id="term" aria-labelledby="term-title">
+  <div class="top"><h2 id="term-title"></h2><span class="live" id="term-live"></span>
+    <div class="tabs" id="term-tabs" role="tablist"></div>
+    <label class="toggle"><input type="checkbox" id="term-follow" checked> follow</label>
+    <button class="close" id="term-close" aria-label="close">✕</button></div>
+  <div class="screen" id="term-screen" tabindex="0"></div>
+  <div class="status"><span id="term-count"></span><span class="spacer"></span><span>Esc closes · scroll up to stop following</span></div>
 </dialog>
 
 <aside id="drawer" aria-hidden="true">
@@ -365,6 +461,8 @@ function docButton(lane, path, label) {
 function actionsHtml(c, lane, withDocs = true) {
   const btns = [];
   if (withDocs && c.approve && c.docs && c.docs.length) btns.push(docButton(lane, c.docs[0], "Read " + c.docs[0].split("/").pop()));
+  if (withDocs && c.status === "running") btns.push(`<button class="btn run" data-term-card="${esc(c.id)}"
+    data-f="${esc(lane.key)}" title="Follow the agent live, full screen">▤ Live trace</button>`);
   if (!READ_ONLY && c.answer && withDocs) btns.push(`<button class="btn primary" data-answer-open="${esc(c.id)}"
     data-f="${esc(lane.key)}">✍ Answer</button>`);
   if (!READ_ONLY && c.approve) btns.push(`<button class="btn ${c.approve === "readiness" ? "" : "primary"}"
@@ -468,6 +566,130 @@ $("#root").addEventListener("keydown", (e) => {
   e.preventDefault(); t.click();
 });
 
+// ---------------------------------------------------------------- modal
+// One dialog for every form: a field per item (textarea), an optional checkbox, Cancel / submit.
+// openModal resolves with the values (and the checkbox) after `onSubmit` succeeds, or null when
+// cancelled. A failure in `onSubmit` stays inside the modal, so what was typed is not lost; a
+// `draftKey` also keeps the text in this browser until it is sent.
+const modal = {resolve: null, progress: null};
+
+function openModal({title, intro = "", fields = [], check = null, submit = "OK", draftKey = null, onSubmit = null,
+                    side = null, note = null}) {
+  const dlg = $("#modal");
+  if (modal.resolve) modal.resolve(null);
+  let draft = [];
+  if (draftKey) { try { draft = JSON.parse(localStorage.getItem(draftKey) || "[]"); } catch { draft = []; } }
+  const many = fields.length > 1;
+  dlg.classList.toggle("wide", !!side);
+  const sideHtml = side ? `<div class="side" id="modal-side">
+      <div class="shead"><span id="side-path">loading…</span><span class="spacer"></span><span class="live" id="side-count"></span></div>
+      <div class="swrap"><nav id="side-nav" aria-label="documents"></nav>
+        <div class="content" id="side-content"><article class="md" id="side-body"></article></div></div></div>` : "";
+  dlg.innerHTML = `<form id="modal-form" novalidate>
+    <div class="top"><h2 id="modal-title">${esc(title)}</h2>
+      <button type="button" class="close" data-cancel aria-label="close">✕</button></div>
+    ${side ? '<div class="split">' + sideHtml : ""}<div class="mbody">
+      ${intro ? `<p class="intro">${esc(intro)}</p>` : ""}
+      ${fields.map((f, i) => `<div class="field">
+        ${f.label ? `<label for="mf-${i}">${many ? `<span class="num">${i + 1}.</span>` : ""}${esc(f.label)}</label>` : ""}
+        <textarea id="mf-${i}" rows="${f.rows || 3}" spellcheck="true"
+          placeholder="${esc(f.placeholder || "")}">${esc(draft[i] ?? f.value ?? "")}</textarea></div>`).join("")}
+      ${check ? `<label class="toggle"><input type="checkbox" id="mf-check"${check.checked ? " checked" : ""}${check.disabled ? " disabled" : ""}>
+        ${esc(check.label)}</label>` : ""}
+      <p class="merr" id="modal-err" role="alert" hidden></p>
+    </div>${side ? "</div>" : ""}
+    <div class="mfoot">
+      <span class="progress" id="modal-progress"></span><span class="spacer"></span>
+      ${fields.length ? `<span class="hint">⌘/Ctrl + Enter</span>` : ""}
+      <button type="button" class="btn" data-cancel>Cancel</button>
+      <button type="submit" class="btn primary" id="modal-submit">${esc(submit)}</button>
+    </div></form>`;
+  const form = $("#modal-form"), err = $("#modal-err"), area = (i) => $(`#mf-${i}`);
+  const isRequired = (f) => typeof f.required === "function" ? f.required() : f.required !== false;
+  const progress = () => {
+    if (note) { $("#modal-progress").textContent = note(); return; }
+    if (!many) return;
+    const done = fields.filter((_, i) => area(i).value.trim()).length;
+    $("#modal-progress").textContent = `${done} of ${fields.length} answered`;
+  };
+  const saveDraft = () => { if (draftKey) { const v = fields.map((_, i) => area(i).value);
+    try { v.some((x) => x.trim()) ? localStorage.setItem(draftKey, JSON.stringify(v)) : localStorage.removeItem(draftKey); } catch {} } };
+  form.addEventListener("input", () => { progress(); saveDraft(); });
+  form.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); form.requestSubmit(); }
+  });
+  form.addEventListener("click", (e) => {
+    if (e.target.closest("[data-cancel]")) { finishModal(null); return; }
+    const nb = e.target.closest("[data-side-path]"); if (nb) { showSideDoc(nb.dataset.sidePath); return; }
+    const link = e.target.closest("#modal-side a[data-doc-link]");
+    if (link) { e.preventDefault(); showSideDoc(resolveDocLink(sideDocs.path, link.dataset.docLink)); }
+  });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const values = fields.map((_, i) => area(i).value.trim());
+    const missing = fields.findIndex((f, i) => isRequired(f) && !values[i]);
+    if (missing >= 0) {
+      err.textContent = many ? `Answer question ${missing + 1} (write "n/a" when it does not apply).`
+        : note ? "Write a comment, or comment on a line of the document." : "Write something first.";
+      err.hidden = false; area(missing).focus(); return;
+    }
+    err.hidden = true;
+    const btn = $("#modal-submit"); btn.disabled = true;
+    const out = Object.assign(values, {checked: !!($("#mf-check") && $("#mf-check").checked && !$("#mf-check").disabled)});
+    try { if (onSubmit) await onSubmit(out); }
+    catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; return; }
+    if (draftKey) { try { localStorage.removeItem(draftKey); } catch {} }
+    finishModal(out);
+  });
+  progress(); modal.progress = progress;
+  if (side) mountSideDocs(side.key, side.path, side.review);
+  if (!dlg.open) dlg.showModal();
+  (fields.length ? area(0) : $("#modal-submit")).focus();
+  return new Promise((resolve) => { modal.resolve = resolve; });
+}
+
+// The document shown beside a form: the tree of the feature's documents and the Markdown reader.
+const sideDocs = {key: null, path: null, review: null};
+
+async function mountSideDocs(key, startPath, review = null) {
+  Object.assign(sideDocs, {key, path: null, review});
+  try {
+    const r = await fetch(`/api/docs?f=${encodeURIComponent(key)}`); const d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    if (sideDocs.key !== key || !$("#side-nav")) return;
+    if (!d.docs.length) { $("#side-body").innerHTML = "<p>No Markdown documents in this feature yet.</p>"; $("#side-path").textContent = ""; return; }
+    $("#side-nav").innerHTML = docNavHtml(d.docs, "data-side-path");
+    showSideDoc(startPath && d.docs.includes(startPath) ? startPath : d.docs[0]);
+  } catch (err) { if ($("#side-body")) $("#side-body").innerHTML = `<pre class="err">${esc(err.message)}</pre>`; }
+}
+
+async function showSideDoc(path) {
+  if (!$("#side-body")) return;
+  sideDocs.path = path;
+  document.querySelectorAll("#side-nav button").forEach((b) => b.setAttribute("aria-current", String(b.dataset.sidePath === path)));
+  $("#side-path").textContent = path;
+  try {
+    const r = await fetch(`/api/doc?f=${encodeURIComponent(sideDocs.key)}&path=${encodeURIComponent(path)}`);
+    const d = await r.json(); if (!r.ok) throw new Error(d.error || r.status);
+    if (sideDocs.path !== path || !$("#side-body")) return;
+    $("#side-body").innerHTML = renderMarkdown(d.content, !!sideDocs.review);
+    $("#side-content").scrollTop = 0;
+    enableComments($("#side-body"), sideDocs.review, path, d.content);
+  } catch (err) { if ($("#side-body")) $("#side-body").innerHTML = `<pre class="err">${esc(err.message)}</pre>`; }
+}
+
+function finishModal(value) {
+  const r = modal.resolve; modal.resolve = null;
+  if (r) r(value);
+  sideDocs.key = null; sideDocs.review = null; modal.progress = null;
+  const dlg = $("#modal"); if (dlg.open) dlg.close();
+}
+$("#modal").addEventListener("close", () => finishModal(null));
+
+async function askConfirm(message, {title = "Confirm", ok = "OK"} = {}) {
+  return !!await openModal({title, intro: message, submit: ok});
+}
+
 // ---------------------------------------------------------------- actions
 function toast(msg, err = false) {
   const t = $("#toast"); t.textContent = msg; t.className = "toast" + (err ? " err" : "");
@@ -487,26 +709,42 @@ function laneByKey(key) { return data?.lanes.find((l) => l.key === key); }
 
 async function approve(btn) {
   const key = btn.dataset.f, gate = btn.dataset.approve, lane = laneByKey(key);
-  if (!confirm((APPROVE_CONFIRM[gate] || "Approve %s?").replace("%s", lane ? lane.feature : key))) return;
+  if (!await askConfirm((APPROVE_CONFIRM[gate] || "Approve %s?").replace("%s", lane ? lane.feature : key),
+        {title: "Approve", ok: "Approve"})) return;
   btn.disabled = true;
   try {
     const d = await post("/api/approve", {f: key, gate});
     await refresh();
     const l = laneByKey(key);
-    if (l && l.can_run && confirm(`${d.message}. Resume the run of “${l.feature}” now?`)) await startRun(key);
+    if (l && l.can_run && await askConfirm(`${d.message}.\n\nResume the run of “${l.feature}” now?`,
+          {title: "Resume the run", ok: "Resume run"})) await startRun(key);
     else toast(d.message);
   } catch (err) { toast("could not approve: " + err.message, true); }
   finally { btn.disabled = false; }
 }
 
+// Request changes at a gate. Besides the general text, the person can comment on lines of the
+// document (the `+` beside a line, as in a pull request review); the comments are sent quoted.
 async function reviseStage(btn) {
   const key = btn.dataset.f, stage = btn.dataset.revise;
-  const text = prompt(`What should change in the ${stage}? The agent edits the document and it returns to this gate.`);
-  if (!text || !text.trim()) return;
-  btn.disabled = true;
-  try { const d = await post("/api/revise", {f: key, stage, text}); toast(d.message); setTimeout(refresh, 1500); }
-  catch (err) { toast("could not request changes: " + err.message, true); }
-  finally { btn.disabled = false; }
+  const lane = laneByKey(key), ctx = {key, stage}, doc = stageDoc(key, stage);
+  const count = () => loadReview(ctx).length;
+  const sent = await openModal({
+    title: `Request changes · ${stage}${lane ? " · " + lane.feature : ""}`,
+    intro: doc ? `Read the document and click the + beside a line to comment on it, as in a pull request review. `
+      + `Use the box below for what is not about one line. The agent edits the document and it returns to this gate.`
+      : `What should change in the ${stage}? The agent edits the document and it returns to this gate.`,
+    fields: [{label: doc ? "General comments" : "Changes", rows: doc ? 10 : 12, required: () => count() === 0,
+              placeholder: doc ? "Optional when you commented on lines." : "One change per line works well."}],
+    submit: "Request changes", draftKey: `wf-revise:${key}:${stage}`,
+    side: doc ? {...doc, review: ctx} : null,
+    note: doc ? () => `${count()} line comment${count() === 1 ? "" : "s"}` : null,
+    onSubmit: async ([general]) => {
+      const d = await post("/api/revise", {f: key, stage, text: composeReview(loadReview(ctx), general)});
+      saveReview(ctx, []);
+      toast(d.message); setTimeout(refresh, 1500);
+    }});
+  return !!sent;
 }
 
 async function takeSuggestion(btn) {
@@ -523,8 +761,10 @@ async function startRun(key) {
 }
 
 function handleAction(e) {
+  const tc = e.target.closest("[data-term-card]");
+  if (tc) { e.stopPropagation(); openTerm(tc.dataset.f, tc.dataset.termCard); return true; }
   const ao = e.target.closest("[data-answer-open]");
-  if (ao) { e.stopPropagation(); openDrawer(ao.dataset.f, ao.dataset.answerOpen, true); return true; }
+  if (ao) { e.stopPropagation(); openAnswerModal(ao.dataset.f, ao.dataset.answerOpen); return true; }
   const dc = e.target.closest("[data-docs]");
   if (dc) { e.stopPropagation(); openDocs(dc.dataset.docs, dc.dataset.doc); return true; }
   const a = e.target.closest("[data-approve]");
@@ -536,16 +776,184 @@ function handleAction(e) {
   const r = e.target.closest("[data-run]");
   if (r) {
     e.stopPropagation(); const lane = laneByKey(r.dataset.run);
-    if (confirm(`Run \`wfactory run\` on “${lane ? lane.feature : ""}” in the background? The agents run with your permissions.`)) {
-      r.disabled = true; startRun(r.dataset.run).finally(() => r.disabled = false);
-    }
+    askConfirm(`Run \`wfactory run\` on “${lane ? lane.feature : ""}” in the background? The agents run with your permissions.`,
+      {title: "Run the feature", ok: "Run"}).then((yes) => {
+      if (yes) { r.disabled = true; startRun(r.dataset.run).finally(() => r.disabled = false); }
+    });
     return true;
   }
   return false;
 }
 
+// ---------------------------------------------------------------- line comments (review)
+// The reader of a document waiting at a gate lets you comment on a line, like a pull request
+// review. The comments live in this browser until "Request changes" sends them, quoted, as the
+// feedback of the stage: {id, path, line, quote, text}.
+const reviewKey = (ctx) => `wf-review:${ctx.key}:${ctx.stage}`;
+function loadReview(ctx) { try { return JSON.parse(localStorage.getItem(reviewKey(ctx)) || "[]"); } catch { return []; } }
+function saveReview(ctx, items) {
+  try { items.length ? localStorage.setItem(reviewKey(ctx), JSON.stringify(items)) : localStorage.removeItem(reviewKey(ctx)); } catch {}
+  document.dispatchEvent(new Event("wf-review"));
+}
+
+// The stage whose document this is, when it waits at a gate where changes can be requested.
+// `kind` is what sending does: ask for changes (the stage waits at its gate), answer (it waits for
+// answers) or copy (a document still in `draft` that the factory cannot send changes to, for example
+// one you wrote yourself: the review is copied to paste where you work on it).
+function docsReviewCtx(lane, path, status = null) {
+  if (READ_ONLY || !lane) return null;
+  const c = lane.cards.find((x) => (x.revise || x.answer) && (x.docs || []).includes(path));
+  if (c) return {key: lane.key, stage: c.id, kind: c.revise ? "revise" : "answer"};
+  const s = status === "draft" && lane.cards.find((x) => (x.docs || []).includes(path));
+  return s ? {key: lane.key, stage: s.id, kind: "copy"} : null;
+}
+
+// The `status:` of the frontmatter of a Markdown document ("draft", "approved", ...).
+function docStatus(content) {
+  const lines = content.replace(/\r\n?/g, "\n").split("\n");
+  if (lines[0] !== "---") return null;
+  const end = lines.indexOf("---", 1);
+  const m = lines.slice(1, end > 0 ? end : 1).map((l) => l.match(/^status:\s*["']?([\w-]+)/)).find(Boolean);
+  return m ? m[1].toLowerCase() : null;
+}
+
+async function copyReview(ctx) {
+  const text = composeReview(loadReview(ctx), "");
+  if (!text) { toast("comment on a line first (the + beside it)", true); return; }
+  try { await navigator.clipboard.writeText(text); }
+  catch { toast("could not copy: the browser blocked the clipboard", true); return; }
+  const n = loadReview(ctx).length;
+  toast(`review copied (${n} comment${n === 1 ? "" : "s"}): paste it in the session where you work on this document`);
+}
+
+// The feedback text: each line comment with the line it is about, then the general text.
+function composeReview(items, general) {
+  const parts = [];
+  if (items.length) {
+    parts.push("Review comments, each one with the line of the document it is about:");
+    items.forEach((it, n) => parts.push(`${n + 1}. ${it.path}, line ${it.line}:\n   > ${it.quote}\n   ${it.text.replace(/\n/g, "\n   ")}`));
+  }
+  if (general && general.trim()) parts.push((items.length ? "General comments:\n" : "") + general.trim());
+  return parts.join("\n\n");
+}
+
+function updateReviewUi() {
+  const ctx = docsState.ctx, n = ctx ? loadReview(ctx).length : 0;
+  const rb = $("#docs-review");
+  if (rb) { rb.hidden = !ctx; rb.textContent = `${ctx && ctx.kind === "answer" ? "✍ Answer" : ctx && ctx.kind === "copy" ? "📋 Copy review" : "✎ Request changes"}${n ? ` (${n})` : ""}`; }
+  const dc = $("#docs-count"); if (dc) dc.textContent = ctx ? `${n} line comment${n === 1 ? "" : "s"}` : "";
+  const sc = $("#side-count"); if (sc && sideDocs.review) { const m = loadReview(sideDocs.review).length;
+    sc.textContent = `${m} line comment${m === 1 ? "" : "s"}`; }
+}
+document.addEventListener("wf-review", () => { updateReviewUi(); if (modal.progress) modal.progress(); });
+
+function commentBox(it, quote, line) {
+  const box = document.createElement("div"); box.className = "cbox";
+  box.innerHTML = `<div class="cquote">line ${line}: ${esc(quote)}</div>
+    <textarea rows="4" spellcheck="true" placeholder="Leave a comment"></textarea>
+    <div class="crow"><span class="hint">⌘/Ctrl + Enter</span><span class="spacer"></span>
+      <button type="button" class="btn" data-cmt-cancel>Cancel</button>
+      <button type="button" class="btn primary" data-cmt-save>${it ? "Update comment" : "Add comment"}</button></div>`;
+  box.querySelector("textarea").value = it ? it.text : "";
+  return box;
+}
+
+function placeAfter(el, node) {
+  if (el.tagName === "TR") {
+    const tr = document.createElement("tr"); tr.className = "cline";
+    const td = document.createElement("td"); td.colSpan = 99; td.appendChild(node); tr.appendChild(td); el.after(tr); return tr;
+  }
+  if (el.tagName === "LI") {  // inside the item, before its nested list
+    const nested = el.querySelector(":scope > ul, :scope > ol");
+    nested ? el.insertBefore(node, nested) : el.appendChild(node); return node;
+  }
+  el.after(node); return node;
+}
+
+function bubbleHtml(it) {
+  return `<div class="chead">💬 line ${it.line}<span class="spacer"></span>
+    <button type="button" class="link" data-cmt-edit="${esc(it.id)}">edit</button>
+    <button type="button" class="link" data-cmt-del="${esc(it.id)}">delete</button></div>
+    <div class="ctext">${esc(it.text)}</div>`;
+}
+
+function enableComments(article, ctx, path, content) {
+  updateReviewUi();
+  if (!article) return;
+  article.classList.remove("commentable"); article.onclick = null;  // the article is reused between documents
+  if (!ctx) return;
+  const raw = content.replace(/\r\n?/g, "\n").split("\n");
+  const quoteOf = (line) => { const q = (raw[line - 1] || "").trim().replace(/\s+/g, " ");
+    return q.length > 160 ? q.slice(0, 157) + "…" : q; };
+  const elOf = (line) => article.querySelector(`[data-line="${line}"]`);
+  article.classList.add("commentable");
+  article.querySelectorAll("[data-line]").forEach((el) => {
+    const host = el.tagName === "TR" ? el.firstElementChild : el;
+    host.classList.add("cmt-host");
+    const b = document.createElement("button"); b.type = "button"; b.className = "cmt-add"; b.textContent = "+";
+    b.dataset.cmtLine = el.dataset.line; b.title = "Comment on this line"; host.prepend(b);
+  });
+  const paint = () => {  // the saved comments of this document, under their lines
+    article.querySelectorAll(".cbubble, tr.cline:not(.open)").forEach((n) => n.remove());
+    for (const it of loadReview(ctx).filter((x) => x.path === path)) {
+      const el = elOf(it.line); if (!el) continue;
+      const bub = document.createElement("div"); bub.className = "cbubble"; bub.dataset.cid = it.id; bub.innerHTML = bubbleHtml(it);
+      placeAfter(el, bub);
+    }
+  };
+  const closeBoxes = () => article.querySelectorAll(".cbox").forEach((b) => (b.closest("tr.cline") || b).remove());
+  const openEditor = (line, it = null) => {
+    closeBoxes(); const el = elOf(line); if (!el) return;
+    const box = commentBox(it, quoteOf(line), line); const holder = placeAfter(el, box);
+    if (holder.tagName === "TR") holder.classList.add("open");
+    const ta = box.querySelector("textarea"); ta.focus();
+    const save = () => {
+      const text = ta.value.trim(); if (!text) { ta.focus(); return; }
+      const items = loadReview(ctx);
+      if (it) items.find((x) => x.id === it.id).text = text;
+      else items.push({id: Math.random().toString(36).slice(2, 10), path, line, quote: quoteOf(line), text});
+      items.sort((a, b) => a.path === b.path ? a.line - b.line : a.path.localeCompare(b.path));
+      saveReview(ctx, items); closeBoxes(); paint();
+    };
+    box.addEventListener("click", (e) => {
+      if (e.target.closest("[data-cmt-save]")) save();
+      if (e.target.closest("[data-cmt-cancel]")) closeBoxes();
+    });
+    ta.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.stopPropagation(); save(); }
+      else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeBoxes(); }  // not the whole dialog
+    });
+  };
+  article.onclick = (e) => {
+    const add = e.target.closest("[data-cmt-line]"); if (add) { e.stopPropagation(); openEditor(+add.dataset.cmtLine); return; }
+    const ed = e.target.closest("[data-cmt-edit]");
+    if (ed) { const it = loadReview(ctx).find((x) => x.id === ed.dataset.cmtEdit); if (it) openEditor(it.line, it); return; }
+    const del = e.target.closest("[data-cmt-del]");
+    if (del) { saveReview(ctx, loadReview(ctx).filter((x) => x.id !== del.dataset.cmtDel)); paint(); }
+  };
+  paint();
+}
+
 // ---------------------------------------------------------------- documents
-const docsState = {key: null, path: null};
+const docsState = {key: null, path: null, ctx: null};
+
+// The tree of documents of a feature, grouped by folder; `attr` marks each button with its path.
+function docNavHtml(docs, attr) {
+  let grp = null, nav = "";
+  for (const p of docs) {
+    const g = p.includes("/") ? p.split("/").slice(1, -1).join("/") : "feature";
+    if (g !== grp) { nav += `<div class="grp">${esc(g)}</div>`; grp = g; }
+    nav += `<button type="button" ${attr}="${esc(p)}" title="${esc(p)}">${esc(p.split("/").pop())}</button>`;
+  }
+  return nav;
+}
+
+// A relative link of a document (`../x.md`) resolved against the path of the document that has it.
+function resolveDocLink(fromPath, link) {
+  const base = fromPath.split("/").slice(0, -1);
+  for (const part of link.split("/")) { if (part === "..") base.pop(); else if (part !== ".") base.push(part); }
+  return base.join("/");
+}
 
 async function openDocs(key, path) {
   const lane = laneByKey(key); const dlg = $("#docs");
@@ -557,13 +965,7 @@ async function openDocs(key, path) {
     const r = await fetch(`/api/docs?f=${encodeURIComponent(key)}`); const d = await r.json();
     if (!r.ok) throw new Error(d.error || r.status);
     if (!d.docs.length) { $("#docs-body").innerHTML = `<p>No Markdown documents in this feature yet.</p>`; return; }
-    let grp = null, nav = "";
-    for (const p of d.docs) {
-      const g = p.includes("/") ? p.split("/").slice(1, -1).join("/") : "feature";
-      if (g !== grp) { nav += `<div class="grp">${esc(g)}</div>`; grp = g; }
-      nav += `<button data-path="${esc(p)}" title="${esc(p)}">${esc(p.split("/").pop())}</button>`;
-    }
-    $("#docs-nav").innerHTML = nav;
+    $("#docs-nav").innerHTML = docNavHtml(d.docs, "data-path");
     showDoc(path && d.docs.includes(path) ? path : d.docs[0]);
   } catch (err) { $("#docs-body").innerHTML = `<pre class="err">${esc(err.message)}</pre>`; }
 }
@@ -575,6 +977,8 @@ async function showDoc(path) {
   // approve button when the document is the one waiting for approval
   const lane = laneByKey(docsState.key);
   const gateCard = lane?.cards.find((c) => c.approve && c.approve !== "readiness" && c.docs?.[0] === path);
+  const ctx = docsReviewCtx(lane, path);
+  docsState.ctx = ctx; updateReviewUi();
   const ab = $("#docs-approve");
   ab.hidden = READ_ONLY || !gateCard;
   if (gateCard) { ab.dataset.approve = gateCard.approve; ab.dataset.f = lane.key;
@@ -583,8 +987,11 @@ async function showDoc(path) {
     const r = await fetch(`/api/doc?f=${encodeURIComponent(docsState.key)}&path=${encodeURIComponent(path)}`);
     const d = await r.json(); if (!r.ok) throw new Error(d.error || r.status);
     if (docsState.path !== path) return;
-    $("#docs-body").innerHTML = renderMarkdown(d.content);
+    const ctx = docsReviewCtx(lane, path, docStatus(d.content));
+    docsState.ctx = ctx;
+    $("#docs-body").innerHTML = renderMarkdown(d.content, !!ctx);
     $(".docs .content").scrollTop = 0;
+    enableComments($("#docs-body"), ctx, path, d.content);
   } catch (err) { $("#docs-body").innerHTML = `<pre class="err">${esc(err.message)}</pre>`; }
 }
 
@@ -593,10 +1000,15 @@ $("#docs").addEventListener("click", (e) => {
   if (e.target === $("#docs")) { $("#docs").close(); return; }  // click on the backdrop
   const nb = e.target.closest("#docs-nav [data-path]"); if (nb) { showDoc(nb.dataset.path); return; }
   const link = e.target.closest("a[data-doc-link]");
-  if (link) { e.preventDefault(); const base = docsState.path.split("/").slice(0, -1);
-    for (const part of link.dataset.docLink.split("/")) { if (part === "..") base.pop(); else if (part !== ".") base.push(part); }
-    showDoc(base.join("/")); return; }
-  const ab = e.target.closest("#docs-approve"); if (ab) { approve(ab); }
+  if (link) { e.preventDefault(); showDoc(resolveDocLink(docsState.path, link.dataset.docLink)); return; }
+  const ab = e.target.closest("#docs-approve"); if (ab) { approve(ab); return; }
+  const rb = e.target.closest("#docs-review");
+  if (rb && docsState.ctx) {
+    const c = docsState.ctx;
+    if (c.kind === "copy") copyReview(c);
+    else (c.kind === "answer" ? openAnswerModal(c.key, c.stage) : reviseStage({dataset: {f: c.key, revise: c.stage}}))
+      .then((sent) => { if (sent) $("#docs").close(); });
+  }
 });
 
 // Markdown -> HTML. Escapes everything before formatting; links only to http(s), anchors or other .md files.
@@ -620,7 +1032,10 @@ function inline(text) {
 
 function slug(t) { return t.toLowerCase().replace(/<[^>]+>/g, "").replace(/[^\p{L}\p{N}\s-]/gu, "").trim().replace(/\s+/g, "-"); }
 
-function renderMarkdown(src) {
+// With `withLines`, headings, paragraphs, list items, table rows, code blocks and quotes carry
+// `data-line` (their first line in the file): the hook for the line comments of a review.
+function renderMarkdown(src, withLines = false) {
+  const ln = (n) => withLines ? ` data-line="${n + 1}"` : "";
   const lines = src.replace(/\r\n?/g, "\n").split("\n");
   let i = 0, out = "";
   if (lines[0] === "---") {  // frontmatter YAML
@@ -639,26 +1054,26 @@ function renderMarkdown(src) {
     if (!line.trim()) { i++; continue; }
     let m;
     if ((m = line.match(/^\s*(```+|~~~+)\s*([\w+-]*)/))) {  // code block
-      const fence = m[1]; const body = []; i++;
+      const fence = m[1], at = i; const body = []; i++;
       while (i < lines.length && !lines[i].trim().startsWith(fence)) body.push(lines[i++]);
-      i++; out += `<pre><code>${esc(body.join("\n"))}</code></pre>`; continue;
+      i++; out += `<pre${ln(at)}><code>${esc(body.join("\n"))}</code></pre>`; continue;
     }
     if ((m = line.match(/^(#{1,6})\s+(.*?)\s*#*\s*$/))) {
-      const h = inline(m[2]); out += `<h${m[1].length} id="${esc(slug(h))}">${h}</h${m[1].length}>`; i++; continue;
+      const h = inline(m[2]); out += `<h${m[1].length} id="${esc(slug(h))}"${ln(i)}>${h}</h${m[1].length}>`; i++; continue;
     }
     if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { out += "<hr>"; i++; continue; }
     if (line.includes("|") && i + 1 < lines.length && isTableSep(lines[i + 1])) {
-      const head = cells(line); i += 2; let rows = "";
+      const head = cells(line), headAt = i; i += 2; let rows = "";
       while (i < lines.length && lines[i].includes("|") && lines[i].trim()) {
-        rows += `<tr>${cells(lines[i]).map((c) => `<td>${inline(c)}</td>`).join("")}</tr>`; i++;
+        rows += `<tr${ln(i)}>${cells(lines[i]).map((c) => `<td>${inline(c)}</td>`).join("")}</tr>`; i++;
       }
-      out += `<table><thead><tr>${head.map((c) => `<th>${inline(c)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>`;
+      out += `<table><thead><tr${ln(headAt)}>${head.map((c) => `<th>${inline(c)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>`;
       continue;
     }
     if (/^\s*>/.test(line)) {
       const body = [];
       while (i < lines.length && /^\s*>/.test(lines[i])) body.push(lines[i++].replace(/^\s*>\s?/, ""));
-      out += `<blockquote>${renderMarkdown(body.join("\n"))}</blockquote>`; continue;
+      out += `<blockquote${ln(i - body.length)}>${renderMarkdown(body.join("\n"))}</blockquote>`; continue;
     }
     if (listRe.test(line)) {  // lists, nested by indentation; the open <li> is closed later
       const stack = [];
@@ -675,18 +1090,18 @@ function renderMarkdown(src) {
         if (!stack.length || indent > top().indent) { out += `<${tag}>`; stack.push({indent, tag}); }
         else out += "</li>";
         const task = lm[3].match(/^\[([ xX])\]\s+(.*)$/);
-        out += task ? `<li class="task">${task[1] === " " ? "☐" : "☑"} ${inline(task[2])}` : `<li>${inline(lm[3])}`;
+        out += task ? `<li class="task"${ln(i)}>${task[1] === " " ? "☐" : "☑"} ${inline(task[2])}` : `<li${ln(i)}>${inline(lm[3])}`;
         i++;
       }
       while (stack.length) out += `</li></${stack.pop().tag}>`;
       continue;
     }
-    const para = [];
+    const para = [], paraAt = i;
     while (i < lines.length && lines[i].trim() && !/^(#{1,6}\s|\s*```|\s*~~~|\s*>)/.test(lines[i])
            && !listRe.test(lines[i]) && !(lines[i].includes("|") && i + 1 < lines.length && isTableSep(lines[i + 1])))
       para.push(lines[i++]);
-    if (para.length) out += `<p>${para.map(inline).join(" ")}</p>`;
-    else { out += `<p>${inline(lines[i])}</p>`; i++; }
+    if (para.length) out += `<p${ln(paraAt)}>${para.map(inline).join(" ")}</p>`;
+    else { out += `<p${ln(i)}>${inline(lines[i])}</p>`; i++; }
   }
   return out;
 }
@@ -716,7 +1131,7 @@ function closeDrawer() {
 $("#d-close").addEventListener("click", closeDrawer);
 document.addEventListener("keydown", (e) => {
   // Esc in the answer box would throw the typed answers away
-  if (e.key === "Escape" && !$("#docs").open && e.target.id !== "answer-text") closeDrawer();
+  if (e.key === "Escape" && !$("#docs").open && !$("#modal").open && !$("#term").open) closeDrawer();
 });
 
 function findCard(key, id) {
@@ -749,7 +1164,7 @@ function summaryHtml(lane, c) {
   return h;
 }
 
-async function openDrawer(key, id, focusAnswer = false) {
+async function openDrawer(key, id) {
   clearInterval(drawer.timer);
   Object.assign(drawer, {key, id, who: null, offset: 0});
   const [lane, card] = findCard(key, id);
@@ -762,43 +1177,49 @@ async function openDrawer(key, id, focusAnswer = false) {
     if (!r.ok) throw new Error(d.error || r.status);
     if (drawer.key !== key || drawer.id !== id) return;
     $("#d-detail").innerHTML = detailHtml(d);
-    const ta = $("#answer-text");
-    if (ta && focusAnswer) { ta.scrollIntoView({block: "center"}); ta.focus();
-      const at = ta.value.indexOf("→ "); if (at >= 0) ta.setSelectionRange(at + 2, at + 2); }
     if (d.traces.length) selectTrace(d.traces.includes("implementer") ? "implementer" : d.traces[0]);
   } catch (err) { $("#d-detail").innerHTML = `<pre class="err">${esc(err.message)}</pre>`; }
 }
 
-function answerFormHtml(qs, lane) {
-  const draft = qs.length ? qs.map((q, i) => `${i + 1}. ${q}\n→ `).join("\n\n") : "";
-  const busy = lane.run_state === "running";
-  return `<form class="answer" id="answer-form">
-    <h3><label for="answer-text">Your answers</label></h3>
-    <textarea id="answer-text" rows="${Math.min(16, 3 + qs.length * 3)}" spellcheck="true"
-      placeholder="Answer each question; the agent resumes its session with this text.">${esc(draft)}</textarea>
-    <div class="answer-row">
-      <label class="toggle"><input type="checkbox" id="answer-then-run"${busy ? " disabled" : " checked"}>
-        ${busy ? "a run is already going on; it picks this up by itself" : "resume the run after the agent finishes"}</label>
-      <span class="spacer"></span>
-      <span class="hint">⌘/Ctrl + Enter</span>
-      <button class="btn primary" type="submit" id="answer-send">Send answers</button>
-    </div>
-  </form>`;
-}
+// The questions of a unit or stage, one field each; the text sent is "N. question / → answer",
+// the same format the agent has always received.
+// At a stage (PRD readiness, spec, plan) the document is shown beside the form, to read and answer together.
+const stageDoc = (key, id) => (["readiness", "spec", "plan"].includes(id) && (findCard(key, id)[1]?.docs || [])[0])
+  ? {key, path: findCard(key, id)[1].docs[0]} : null;
 
-async function sendAnswer() {
-  const btn = $("#answer-send"), text = $("#answer-text").value.trim();
-  if (!text) { toast("write the answers first", true); return; }
-  const lane = laneByKey(drawer.key);
-  btn.disabled = true;
+async function openAnswerModal(key, id) {
+  const lane = laneByKey(key), card = (findCard(key, id) || [])[1];
+  let qs = [];
   try {
-    const d = await post("/api/answer", {f: drawer.key, id: drawer.id, text,
-      then_run: $("#answer-then-run").checked && !$("#answer-then-run").disabled});
-    toast(d.message);
-    $("#answer-form").outerHTML = `<p class="sent">✓ Answers sent at ${esc(new Date().toLocaleTimeString())}. ` +
-      `Saved in <code>${esc(d.answers)}</code>; the agent output goes to <code>${esc(d.log)}</code>.</p>`;
-    setTimeout(refresh, 1200);
-  } catch (err) { toast("could not send the answers: " + err.message, true); btn.disabled = false; }
+    const r = await fetch(`/api/card?f=${encodeURIComponent(key)}&id=${encodeURIComponent(id)}`);
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    const ho = d.data.handoff;
+    qs = (ho && ho.questions) || d.data.questions || [];
+  } catch (err) { toast("could not load the questions: " + err.message, true); return; }
+  const busy = lane && lane.run_state === "running";
+  const doc = stageDoc(key, id), ctx = {key, stage: id};
+  const nComments = () => loadReview(ctx).length;
+  const answered = () => [...document.querySelectorAll("#modal textarea[id^=mf-]")].filter((x) => x.value.trim()).length;
+  const fields = qs.length ? qs.map((q) => ({label: q, rows: doc ? 8 : 6, placeholder: "Your answer"}))
+    : [{label: "", rows: doc ? 14 : 12, placeholder: "Answer the agent; it resumes its session with this text."}];
+  return !!await openModal({
+    title: `${id} · ${card ? card.title : ""}`,
+    intro: (qs.length ? `${qs.length} question${qs.length === 1 ? "" : "s"} from the agent. The agent resumes its session with your answers.`
+      : "The agent is waiting for your answer.")
+      + (doc ? " Click the + beside a line of the document to comment on it; the comments go with your answers." : ""),
+    fields, submit: "Send answers", draftKey: `wf-answer:${key}:${id}`, side: doc ? {...doc, review: ctx} : null,
+    note: doc ? () => `${qs.length > 1 ? answered() + " of " + qs.length + " answered · " : ""}${nComments()} line comment${nComments() === 1 ? "" : "s"}` : null,
+    check: {label: busy ? "a run is already going on; it picks this up by itself" : "resume the run after the agent finishes",
+            checked: !busy, disabled: busy},
+    onSubmit: async (vals) => {
+      const answers = qs.length ? qs.map((q, i) => `${i + 1}. ${q}\n→ ${vals[i]}`).join("\n\n") : vals[0];
+      const comments = composeReview(loadReview(ctx), "");
+      const text = comments ? `${answers}\n\n${comments}` : answers;
+      const d = await post("/api/answer", {f: key, id, text, then_run: vals.checked});
+      saveReview(ctx, []);
+      toast(d.message); setTimeout(refresh, 1200);
+    }});
 }
 
 function detailHtml(d) {
@@ -806,8 +1227,9 @@ function detailHtml(d) {
   const ho = x.handoff;
   const qs = (ho && ho.questions) || x.questions || [];
   if (qs.length) h += `<h3>Questions</h3><ul class="plain">${qs.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>`;
-  const [lane, card] = findCard(drawer.key, drawer.id);
-  if (!READ_ONLY && card && card.answer) h += answerFormHtml(qs, lane);
+  const [, card] = findCard(drawer.key, drawer.id);
+  if (!READ_ONLY && card && card.answer) h += `<div class="actions"><button class="btn primary" data-answer-open="${esc(drawer.id)}"
+    data-f="${esc(drawer.key)}">✍ Answer${qs.length > 1 ? " the " + qs.length + " questions" : ""}</button></div>`;
   if (ho && ho.criteria_unmet && ho.criteria_unmet.length)
     h += `<h3>Unmet criteria</h3><ul class="plain">${ho.criteria_unmet.map((q) => `<li>${esc(q)}</li>`).join("")}</ul>`;
   if (ho && ho.notes) h += `<h3>Implementer notes</h3><pre>${esc(ho.notes)}</pre>`;
@@ -826,7 +1248,8 @@ function detailHtml(d) {
   if (x.error) h += `<h3>Error</h3><pre>${esc(x.error)}</pre>`;
   if (x.attempt_refs && x.attempt_refs.length) h += `<h3>Earlier attempts</h3><p style="color:var(--muted)">
     Saved before each retry; inspect in the terminal:</p><pre>${x.attempt_refs.map((r) => "git show --stat " + esc(r)).join("\n")}</pre>`;
-  if (d.traces.length) h += `<h3>Trace <span class="live" id="d-live"></span></h3>
+  if (d.traces.length) h += `<h3>Trace <span class="live" id="d-live"></span>
+    <button class="btn" data-term-open title="Open the whole trace on the whole screen">⤢ Full screen</button></h3>
     <div class="tabs" role="tablist">${d.traces.map((w) =>
       `<button role="tab" data-who="${esc(w)}" aria-selected="false">${esc(w)}</button>`).join("")}</div>
     <div class="trace" id="d-trace"></div>`;
@@ -834,17 +1257,95 @@ function detailHtml(d) {
   return h;
 }
 
-$("#d-body").addEventListener("submit", (e) => {
-  if (e.target.id === "answer-form") { e.preventDefault(); sendAnswer(); }
-});
-$("#d-body").addEventListener("keydown", (e) => {
-  if (e.target.id === "answer-text" && e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); sendAnswer(); }
-});
 $("#d-body").addEventListener("click", (e) => {
   if (handleAction(e)) return;
+  if (e.target.closest("[data-term-open]")) { openTerm(drawer.key, drawer.id, drawer.who); return; }
   const tab = e.target.closest("[data-who]"); if (tab) selectTrace(tab.dataset.who);
   const cp = e.target.closest("[data-copy]");
   if (cp) navigator.clipboard?.writeText(cp.dataset.copy).then(() => { cp.textContent = "copied"; setTimeout(() => cp.textContent = "copy", 1200); });
+});
+
+// ---------------------------------------------------------------- terminal view
+// The full trace of one agent in a dialog that fills the screen: it follows the end of the output
+// like a terminal, until you scroll up (or untick "follow").
+const term = {key: null, id: null, who: null, offset: 0, count: 0, timer: null, listTimer: null};
+
+async function openTerm(key, id, who = null) {
+  stopTerm();
+  Object.assign(term, {key, id, who, offset: 0, count: 0});
+  const [lane, card] = findCard(key, id);
+  $("#term-title").textContent = `${lane ? lane.feature : ""} · ${id}${card ? " · " + card.title : ""}`;
+  $("#term-tabs").innerHTML = ""; $("#term-screen").innerHTML = ""; $("#term-count").textContent = "";
+  $("#term-follow").checked = true;
+  if (!$("#term").open) $("#term").showModal();
+  $("#term-screen").focus();
+  await loadTermTabs();
+}
+
+async function loadTermTabs() {
+  const {key, id} = term; if (!key) return;
+  try {
+    const r = await fetch(`/api/card?f=${encodeURIComponent(key)}&id=${encodeURIComponent(id)}`);
+    const d = await r.json(); if (!r.ok) throw new Error(d.error || r.status);
+    if (term.key !== key || term.id !== id) return;
+    if (!d.traces.length) {
+      $("#term-screen").innerHTML = `<div class="ev system">Waiting for the first output of this agent…</div>`;
+      term.listTimer = setTimeout(loadTermTabs, 2000); return;
+    }
+    $("#term-tabs").innerHTML = d.traces.map((w) =>
+      `<button role="tab" data-term-who="${esc(w)}" aria-selected="false">${esc(w)}</button>`).join("");
+    selectTerm(d.traces.includes(term.who) ? term.who : d.traces.includes("implementer") ? "implementer" : d.traces[0]);
+  } catch (err) { $("#term-screen").innerHTML = `<div class="ev err">${esc(err.message)}</div>`; }
+}
+
+function selectTerm(who) {
+  clearInterval(term.timer);
+  Object.assign(term, {who, offset: 0, count: 0});
+  document.querySelectorAll("#term-tabs [data-term-who]").forEach((b) =>
+    b.setAttribute("aria-selected", String(b.dataset.termWho === who)));
+  $("#term-screen").innerHTML = ""; $("#term-follow").checked = true;
+  pollTerm(); term.timer = setInterval(pollTerm, 1000);
+}
+
+async function pollTerm() {
+  const {key, id, who, offset} = term; if (!key || !who) return;
+  try {
+    const r = await fetch(`/api/trace?f=${encodeURIComponent(key)}&id=${encodeURIComponent(id)}&who=${encodeURIComponent(who)}&offset=${offset}`);
+    const d = await r.json();
+    if (term.key !== key || term.id !== id || term.who !== who) return;
+    const box = $("#term-screen");
+    if (d.events.length) {
+      box.insertAdjacentHTML("beforeend", d.events.map(evHtml).join(""));
+      term.count += d.events.length;
+      if ($("#term-follow").checked) termToEnd();
+    }
+    term.offset = d.offset;
+    const [, card] = findCard(key, id);
+    $("#term-live").textContent = card && card.status === "running" ? "● live" : "";
+    $("#term-count").textContent = `${term.count} events`;
+  } catch { /* the next cycle tries again */ }
+}
+
+// Scrolls to the end; the flag lets the scroll handler tell this scroll from the person's.
+function termToEnd() {
+  const box = $("#term-screen"), before = box.scrollTop;
+  box.scrollTop = box.scrollHeight;
+  term.autoScroll = box.scrollTop !== before;
+}
+
+function stopTerm() { clearInterval(term.timer); clearTimeout(term.listTimer); term.key = null; }
+$("#term-close").addEventListener("click", () => $("#term").close());
+$("#term").addEventListener("close", stopTerm);
+$("#term-tabs").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-term-who]"); if (b) selectTerm(b.dataset.termWho);
+});
+$("#term-screen").addEventListener("scroll", () => {
+  const box = $("#term-screen"), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  if (term.autoScroll) { term.autoScroll = false; return; }  // our own scroll to the end
+  $("#term-follow").checked = atEnd;                         // the person scrolled: up stops, the end resumes
+});
+$("#term-follow").addEventListener("change", (e) => {
+  if (e.target.checked) termToEnd();
 });
 
 function selectTrace(who) {
