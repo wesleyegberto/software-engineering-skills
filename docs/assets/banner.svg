@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 340" width="1280" height="340" role="img" aria-label="software-engineering-skills: agents, commands and skills for software engineering">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#0b1020"/><stop offset="1" stop-color="#1b1452"/>
+  </linearGradient>
+  <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#2563eb"/><stop offset="1" stop-color="#7c3aed"/>
+  </linearGradient>
+  <linearGradient id="belt" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#34407a"/><stop offset="1" stop-color="#1e2650"/>
+  </linearGradient>
+  <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+    <circle cx="2" cy="2" r="1" fill="#8b9cff" opacity=".13"/>
+  </pattern>
+  <radialGradient id="glow" cx=".78" cy=".6" r=".5">
+    <stop offset="0" stop-color="#7c3aed" stop-opacity=".38"/><stop offset="1" stop-color="#7c3aed" stop-opacity="0"/>
+  </radialGradient>
+</defs>
+<rect width="1280" height="340" fill="url(#bg)"/>
+<rect width="1280" height="340" fill="url(#dots)"/>
+<rect width="1280" height="340" fill="url(#glow)"/>
+<g transform="translate(64 44) scale(.875)"><defs>
+  <linearGradient id="wf-bg2" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#2563eb"/><stop offset="1" stop-color="#7c3aed"/>
+  </linearGradient>
+  <linearGradient id="wf-border2" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#1e40af"/><stop offset="1" stop-color="#5b21b6"/>
+  </linearGradient>
+  <pattern id="wf-dots2" width="8" height="8" patternUnits="userSpaceOnUse">
+    <circle cx="4" cy="4" r=".65" fill="#fff" opacity=".2"/>
+  </pattern>
+  <clipPath id="wf-clip2"><rect width="64" height="64" rx="15"/></clipPath>
+</defs>
+<rect width="64" height="64" rx="15" fill="url(#wf-bg2)"/>
+<g clip-path="url(#wf-clip2)">
+  <rect width="64" height="64" fill="url(#wf-dots2)"/>
+  <g fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M0 22H9L13 26H21"/><path d="M64 24H55L51 28H45"/>
+    <path d="M0 38H7L11 34H15"/><path d="M64 40H57L53 44"/>
+    <path d="M13 0V7L17 11"/><path d="M50 0V8L46 12"/>
+    <path d="M4 58V50L8 46"/><path d="M60 58V52L56 48"/>
+  </g>
+  <g fill="#fff" fill-opacity=".28">
+    <circle cx="21" cy="26" r="1.3"/><circle cx="45" cy="28" r="1.3"/><circle cx="15" cy="34" r="1.3"/>
+    <circle cx="53" cy="44" r="1.3"/><circle cx="17" cy="11" r="1.3"/><circle cx="46" cy="12" r="1.3"/>
+    <circle cx="8" cy="46" r="1.3"/><circle cx="56" cy="48" r="1.3"/>
+  </g>
+</g>
+<rect x="8" y="9" width="48" height="4" rx="2" fill="#fff" opacity=".55"/>
+<rect x="25" y="6" width="14" height="10" rx="3" fill="#fff"/>
+<path d="M32 16V23" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M27.5 31C18 33 20 44 25 49" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/>
+<path d="M36.5 31C46 33 44 44 39 49" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/>
+<polygon points="25.8,41.6 32,44.7 32,51 25.8,47.9" fill="#f59e0b"/><polygon points="32,44.7 38.2,41.6 38.2,47.9 32,51" fill="#d97706"/><polygon points="32,38.5 38.2,41.6 32,44.7 25.8,41.6" fill="#fde68a"/><path d="M28.9 43.15L35.1 40.05" stroke="#fff" stroke-width="1.736" stroke-linecap="round" opacity=".75"/>
+<circle cx="32" cy="28" r="7" fill="#fff"/>
+<circle cx="29.4" cy="27.4" r="1.9" fill="#4f46e5"/>
+<circle cx="34.6" cy="27.4" r="1.9" fill="#4f46e5"/>
+<polygon points="7.9,50 13.5,52.8 13.5,58 7.9,55.2" fill="#22d3ee"/><polygon points="13.5,52.8 19.1,50 19.1,55.2 13.5,58" fill="#0891b2"/><polygon points="13.5,47.2 19.1,50 13.5,52.8 7.9,50" fill="#a5f3fc"/><path d="M10.7 51.4L16.3 48.6" stroke="#fff" stroke-width="1.568" stroke-linecap="round" opacity=".75"/>
+<polygon points="44.9,48.4 50.5,51.2 50.5,58 44.9,55.2" fill="#4ade80"/><polygon points="50.5,51.2 56.1,48.4 56.1,55.2 50.5,58" fill="#16a34a"/><polygon points="50.5,45.6 56.1,48.4 50.5,51.2 44.9,48.4" fill="#bbf7d0"/><path d="M47.7 49.8L53.3 47" stroke="#fff" stroke-width="1.568" stroke-linecap="round" opacity=".75"/>
+<rect x="9" y="58" width="46" height="2.6" rx="1.3" fill="#fff" opacity=".55"/>
+<rect x=".75" y=".75" width="62.5" height="62.5" rx="14.25" fill="none" stroke="url(#wf-border2)" stroke-width="1.5"/></g>
+<text x="64" y="146" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="44" font-weight="800" fill="#ffffff" letter-spacing="-.5">software-engineering-skills</text>
+<text x="64" y="186" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#c7d2fe">Agents, commands and skills that make AI coding agents</text>
+<text x="64" y="213" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#c7d2fe">work the way experienced engineers do.</text>
+<rect x="64" y="242" width="56" height="30" rx="15" fill="#ffffff" fill-opacity=".08" stroke="#a5b4fc" stroke-opacity=".35"/>
+<text x="92.0" y="262" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#e0e7ff">Java</text>
+<rect x="128" y="242" width="72" height="30" rx="15" fill="#ffffff" fill-opacity=".08" stroke="#a5b4fc" stroke-opacity=".35"/>
+<text x="164.0" y="262" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#e0e7ff">Python</text>
+<rect x="208" y="242" width="56" height="30" rx="15" fill="#ffffff" fill-opacity=".08" stroke="#a5b4fc" stroke-opacity=".35"/>
+<text x="236.0" y="262" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#e0e7ff">Node</text>
+<rect x="272" y="242" width="64" height="30" rx="15" fill="#ffffff" fill-opacity=".08" stroke="#a5b4fc" stroke-opacity=".35"/>
+<text x="304.0" y="262" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#e0e7ff">React</text>
+<rect x="344" y="242" width="79" height="30" rx="15" fill="#ffffff" fill-opacity=".08" stroke="#a5b4fc" stroke-opacity=".35"/>
+<text x="383.5" y="262" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#e0e7ff">Angular</text>
+<rect x="431" y="242" width="72" height="30" rx="15" fill="#ffffff" fill-opacity=".08" stroke="#a5b4fc" stroke-opacity=".35"/>
+<text x="467.0" y="262" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#e0e7ff">DevOps</text>
+<rect x="511" y="242" width="56" height="30" rx="15" fill="#ffffff" fill-opacity=".08" stroke="#a5b4fc" stroke-opacity=".35"/>
+<text x="539.0" y="262" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#e0e7ff">Docs</text>
+<rect x="575" y="242" width="117" height="30" rx="15" fill="#ffffff" fill-opacity=".08" stroke="#a5b4fc" stroke-opacity=".35"/>
+<text x="633.5" y="262" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#e0e7ff">Architecture</text>
+<g transform="translate(960 66)"><g><circle r="26" fill="none" stroke="#818cf8" stroke-width="9" stroke-dasharray="8.17" opacity=".9"/><circle r="22" fill="none" stroke="#818cf8" stroke-width="5"/><circle r="7.3" fill="#0b1020" stroke="#818cf8" stroke-width="3"/><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="18s" repeatCount="indefinite"/></g></g>
+<g transform="translate(1011 49)"><g><circle r="17" fill="none" stroke="#a78bfa" stroke-width="9" stroke-dasharray="7.63" opacity=".9"/><circle r="13" fill="none" stroke="#a78bfa" stroke-width="5"/><circle r="4.8" fill="#0b1020" stroke="#a78bfa" stroke-width="3"/><animateTransform attributeName="transform" type="rotate" from="0" to="-360" dur="12s" repeatCount="indefinite"/></g></g>
+<g transform="translate(1180 70)"><g><circle r="20" fill="none" stroke="#60a5fa" stroke-width="9" stroke-dasharray="7.85" opacity=".9"/><circle r="16" fill="none" stroke="#60a5fa" stroke-width="5"/><circle r="5.6" fill="#0b1020" stroke="#60a5fa" stroke-width="3"/><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="14s" repeatCount="indefinite"/></g></g>
+<rect x="700" y="236" width="540" height="16" rx="8" fill="url(#belt)"/>
+<rect x="700" y="236" width="540" height="3" rx="1.5" fill="#fff" opacity=".12"/>
+<circle cx="716" cy="266" r="9" fill="#141a3a" stroke="#4b5aa8" stroke-width="2.5"/>
+<circle cx="716" cy="266" r="2.5" fill="#4b5aa8"/>
+<circle cx="759" cy="266" r="9" fill="#141a3a" stroke="#4b5aa8" stroke-width="2.5"/>
+<circle cx="759" cy="266" r="2.5" fill="#4b5aa8"/>
+<circle cx="802" cy="266" r="9" fill="#141a3a" stroke="#4b5aa8" stroke-width="2.5"/>
+<circle cx="802" cy="266" r="2.5" fill="#4b5aa8"/>
+<circle cx="845" cy="266" r="9" fill="#141a3a" stroke="#4b5aa8" stroke-width="2.5"/>
+<circle cx="845" cy="266" r="2.5" fill="#4b5aa8"/>
+<circle cx="888" cy="266" r="9" fill="#141a3a" stroke="#4b5aa8" stroke-width="2.5"/>
+<circle cx="888" cy="266" r="2.5" fill="#4b5aa8"/>
+<circle cx="931" cy="266" r="9" fill="#141a3a" stroke="#4b5aa8" stroke-width="2.5"/>
+<circle cx="931" cy="266" r="2.5" fill="#4b5aa8"/>
+<circle cx="974" cy="266" r="9" fill="#141a3a" stroke="#4b5aa8" stroke-width="2.5"/>
+<circle cx="974" cy="266" r="2.5" fill="#4b5aa8"/>
+<circle cx="1017" cy="266" r="9" fill="#141a3a" stroke="#4b5aa8" stroke-width="2.5"/>
+<circle cx="1017" cy="266" r="2.5" fill="#4b5aa8"/>
+<circle cx="1060" cy="266" r="9" fill="#141a3a" stroke="#4b5aa8" stroke-width="2.5"/>
+<circle cx="1060" cy="266" r="2.5" fill="#4b5aa8"/>
+<circle cx="1103" cy="266" r="9" fill="#141a3a" stroke="#4b5aa8" stroke-width="2.5"/>
+<circle cx="1103" cy="266" r="2.5" fill="#4b5aa8"/>
+<circle cx="1146" cy="266" r="9" fill="#141a3a" stroke="#4b5aa8" stroke-width="2.5"/>
+<circle cx="1146" cy="266" r="2.5" fill="#4b5aa8"/>
+<circle cx="1189" cy="266" r="9" fill="#141a3a" stroke="#4b5aa8" stroke-width="2.5"/>
+<circle cx="1189" cy="266" r="2.5" fill="#4b5aa8"/>
+<circle cx="1232" cy="266" r="9" fill="#141a3a" stroke="#4b5aa8" stroke-width="2.5"/>
+<circle cx="1232" cy="266" r="2.5" fill="#4b5aa8"/>
+<g transform="translate(728 136)">
+<rect width="64" height="100" rx="10" fill="#151b3b" stroke="#fbbf24" stroke-opacity=".85" stroke-width="2"/>
+<rect x="0" y="0" width="64" height="26" rx="10" fill="#fbbf24" fill-opacity=".18"/>
+<rect x="0" y="16" width="64" height="10" fill="#fbbf24" fill-opacity=".18"/>
+<text x="32.0" y="18" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="800" fill="#fbbf24">IDEA</text>
+<circle cx="32.0" cy="56" r="13" fill="#fbbf24" fill-opacity=".25" stroke="#fbbf24" stroke-width="2"/>
+<rect x="27.0" y="70" width="10" height="6" rx="2" fill="#fbbf24"/>
+<path d="M27.0 56h10M32.0 51v10" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>
+</g>
+<path d="M799 176l7 6-7 6" fill="none" stroke="#a5b4fc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>
+<g transform="translate(812 136)">
+<rect width="64" height="100" rx="10" fill="#151b3b" stroke="#22d3ee" stroke-opacity=".85" stroke-width="2"/>
+<rect x="0" y="0" width="64" height="26" rx="10" fill="#22d3ee" fill-opacity=".18"/>
+<rect x="0" y="16" width="64" height="10" fill="#22d3ee" fill-opacity=".18"/>
+<text x="32.0" y="18" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="800" fill="#22d3ee">PRD</text>
+<rect x="10" y="38" width="44" height="5" rx="2.5" fill="#22d3ee" fill-opacity="0.75"/>
+<rect x="10" y="50" width="36" height="5" rx="2.5" fill="#22d3ee" fill-opacity="0.35"/>
+<rect x="10" y="62" width="44" height="5" rx="2.5" fill="#22d3ee" fill-opacity="0.35"/>
+<rect x="10" y="74" width="28" height="5" rx="2.5" fill="#22d3ee" fill-opacity="0.35"/>
+</g>
+<path d="M883 176l7 6-7 6" fill="none" stroke="#a5b4fc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>
+<g transform="translate(896 136)">
+<rect width="64" height="100" rx="10" fill="#151b3b" stroke="#60a5fa" stroke-opacity=".85" stroke-width="2"/>
+<rect x="0" y="0" width="64" height="26" rx="10" fill="#60a5fa" fill-opacity=".18"/>
+<rect x="0" y="16" width="64" height="10" fill="#60a5fa" fill-opacity=".18"/>
+<text x="32.0" y="18" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="800" fill="#60a5fa">SPEC</text>
+<rect x="10" y="38" width="44" height="5" rx="2.5" fill="#60a5fa" fill-opacity="0.75"/>
+<rect x="10" y="50" width="36" height="5" rx="2.5" fill="#60a5fa" fill-opacity="0.35"/>
+<rect x="10" y="62" width="44" height="5" rx="2.5" fill="#60a5fa" fill-opacity="0.35"/>
+<rect x="10" y="74" width="28" height="5" rx="2.5" fill="#60a5fa" fill-opacity="0.35"/>
+</g>
+<path d="M967 176l7 6-7 6" fill="none" stroke="#a5b4fc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>
+<g transform="translate(980 136)">
+<rect width="64" height="100" rx="10" fill="#151b3b" stroke="#818cf8" stroke-opacity=".85" stroke-width="2"/>
+<rect x="0" y="0" width="64" height="26" rx="10" fill="#818cf8" fill-opacity=".18"/>
+<rect x="0" y="16" width="64" height="10" fill="#818cf8" fill-opacity=".18"/>
+<text x="32.0" y="18" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="800" fill="#818cf8">PLAN</text>
+<rect x="10" y="38" width="44" height="5" rx="2.5" fill="#818cf8" fill-opacity="0.75"/>
+<rect x="10" y="50" width="36" height="5" rx="2.5" fill="#818cf8" fill-opacity="0.35"/>
+<rect x="10" y="62" width="44" height="5" rx="2.5" fill="#818cf8" fill-opacity="0.35"/>
+<rect x="10" y="74" width="28" height="5" rx="2.5" fill="#818cf8" fill-opacity="0.35"/>
+</g>
+<path d="M1051 176l7 6-7 6" fill="none" stroke="#a5b4fc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>
+<g transform="translate(1064 136)">
+<rect width="64" height="100" rx="10" fill="#151b3b" stroke="#a78bfa" stroke-opacity=".85" stroke-width="2"/>
+<rect x="0" y="0" width="64" height="26" rx="10" fill="#a78bfa" fill-opacity=".18"/>
+<rect x="0" y="16" width="64" height="10" fill="#a78bfa" fill-opacity=".18"/>
+<text x="32.0" y="18" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="800" fill="#a78bfa">CODE</text>
+<path d="M22 46l-8 10 8 10" fill="none" stroke="#a78bfa" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M42 46l8 10-8 10" fill="none" stroke="#a78bfa" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M35 44l-6 24" stroke="#a78bfa" stroke-width="3" stroke-linecap="round"/>
+</g>
+<path d="M1135 176l7 6-7 6" fill="none" stroke="#a5b4fc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>
+<g transform="translate(1148 136)">
+<rect width="64" height="100" rx="10" fill="#151b3b" stroke="#4ade80" stroke-opacity=".85" stroke-width="2"/>
+<rect x="0" y="0" width="64" height="26" rx="10" fill="#4ade80" fill-opacity=".18"/>
+<rect x="0" y="16" width="64" height="10" fill="#4ade80" fill-opacity=".18"/>
+<text x="32.0" y="18" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="800" fill="#4ade80">PR</text>
+<circle cx="32.0" cy="58" r="16" fill="#4ade80" fill-opacity=".2" stroke="#4ade80" stroke-width="2.5"/>
+<path d="M24 58l6 6 11-12" fill="none" stroke="#4ade80" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="970" y="312" text-anchor="middle" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#a5b4fc" letter-spacing="1.5">FROM A RAW IDEA TO A PULL REQUEST</text>
+</svg>

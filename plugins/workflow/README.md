@@ -9,6 +9,10 @@ You can run the same lifecycle in two ways:
 
 It works with any methodology (Scrum, Kanban, Shape Up) and at any size: a feature, a story or a fix. The skills start from a raw idea, a Jira issue or a file.
 
+## Why a harness
+
+The plugin is a harness around the agent: it makes the output reliable and spends your attention only where it matters. The motivation and the mapping to the plugin are in [The workflow as a harness](../../docs/harness.md).
+
 ## Install and requirements
 
 Install the plugin from the [repository README](../../README.md#install).
@@ -187,11 +191,15 @@ The rules, the command list and the conventions are in [`agents/factory-conducto
 
 The other skills work without it. They read `docs/project/index.md`, `docs/business/index.md` and `.specs/fixes/` when they exist.
 
+Step by step: [`docs/workflow-setup.md`](docs/workflow-setup.md).
+
 ### `/workflow-quick-fix`
 
 **Goal:** fix a small bug or adjustment (up to about 3 files, no contract or schema change) without the full flow.
 
 **How it works:** no PRD, spec, plan or subagents. The agent reproduces the problem, finds the cause, writes a failing test that captures it, applies the smallest fix and runs the tests. It checks that the new test fails before the fix and the suite passes after it. It writes a mini-spec at `.specs/fixes/<date>-<name>.md` when that folder exists, or on request. It escalates to the full flow when the change is not small.
+
+Step by step: [`docs/workflow-quick-fix.md`](docs/workflow-quick-fix.md).
 
 ### `/workflow-explore-idea`
 
@@ -201,6 +209,8 @@ The other skills work without it. They read `docs/project/index.md`, `docs/busin
 - It looks at your docs and the product first, then asks only about the open items of a PRD maturity checklist: problem, users, goals and metrics, solution, user journeys, business rules, validation criteria, constraints, risks and scope.
 - Technical detail goes under "Technical Notes" for the spec.
 - It saves `.specs/features/<YYYY-MM-DD>-<feature-name>/prd.md` and asks whether to continue.
+
+Step by step: [`docs/workflow-explore-idea.md`](docs/workflow-explore-idea.md). When the idea comes from a Jira issue, a file or pasted text, the skill runs `/workflow-intake` first ([how it works](docs/workflow-intake.md)).
 
 ### `/workflow-specify`
 
@@ -281,7 +291,8 @@ The steps, the configuration of what the agents load, branches, usage limits, th
 ## More documentation
 
 - [Files and ids](docs/files.md)
-- Steps per skill: [`/workflow-specify`](docs/workflow-specify.md), [`/workflow-plan`](docs/workflow-plan.md), [`/workflow-implement`](docs/workflow-implement.md), [`/workflow-verify`](docs/workflow-verify.md), [`/workflow-factory`](docs/workflow-factory.md)
+- Steps per skill: [`/workflow-setup`](docs/workflow-setup.md), [`/workflow-quick-fix`](docs/workflow-quick-fix.md), [`/workflow-explore-idea`](docs/workflow-explore-idea.md), [`/workflow-intake`](docs/workflow-intake.md), [`/workflow-specify`](docs/workflow-specify.md), [`/workflow-plan`](docs/workflow-plan.md), [`/workflow-implement`](docs/workflow-implement.md), [`/workflow-verify`](docs/workflow-verify.md), [`/workflow-factory`](docs/workflow-factory.md)
 - The conductor: [`agents/factory-conductor.agent.md`](agents/factory-conductor.agent.md)
 - The factory: [factory README](factory/README.md), [internals](factory/docs/internals.md), [operating guide](factory/docs/operating.md)
+- [The workflow as a harness](../../docs/harness.md): how the plugin keeps agent output reliable and where your attention goes
 - [Design notes for maintainers](docs/design.md)

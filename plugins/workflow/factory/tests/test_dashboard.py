@@ -496,6 +496,13 @@ def test_server_rejects_foreign_host_header(server):
 def test_server_serves_index(server):
     status, body = _get(server + "/")
     assert status == 200 and "<title>wfactory" in body
+    assert 'rel="icon"' in body and "/logo.svg" in body
+
+
+def test_server_serves_logo_and_favicon(server):
+    for path in ("/logo.svg", "/favicon.svg"):
+        status, body = _get(server + path)
+        assert status == 200 and body.lstrip().startswith("<svg")
 
 
 # --------------------------------------------------------------------------- CLI

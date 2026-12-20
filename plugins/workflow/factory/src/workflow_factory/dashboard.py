@@ -115,6 +115,10 @@ def trace_payload(key: str, item: str, who: str, offset: int) -> dict[str, Any] 
     return {"events": events, "offset": new_offset, "exists": True}
 
 
+def _logo_svg() -> bytes:
+    return resources.files("workflow_factory").joinpath("logo.svg").read_bytes()
+
+
 def _index_html(token: str, read_only: bool) -> bytes:
     html = resources.files("workflow_factory").joinpath("dashboard.html").read_text()
     return (html.replace("__WF_TOKEN__", token)
@@ -376,6 +380,8 @@ class Handler(BaseHTTPRequestHandler):
             if url.path in ("/", "/index.html"):
                 self._send(HTTPStatus.OK, _index_html(self.server.token, self.server.read_only),
                            "text/html; charset=utf-8")
+            elif url.path in ("/favicon.svg", "/logo.svg"):
+                self._send(HTTPStatus.OK, _logo_svg(), "image/svg+xml")
             elif url.path == "/favicon.ico":
                 self._send(HTTPStatus.NO_CONTENT, b"", "image/x-icon")
             elif url.path == "/api/board":

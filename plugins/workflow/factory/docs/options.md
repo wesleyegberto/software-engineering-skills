@@ -111,7 +111,7 @@ The cost shown by `wfactory status` is the nominal API price reported by Claude 
 ## Pull request and base branch
 
 - **Base:** the pull request goes to the repository's default branch, or to `--base <branch>`. When `init` runs on the base, it creates and checks out `feature/<folder>`; on any other branch, that branch is the feature branch.
-- **Publishing:** after the integration (and the `pr` gate), the branch is pushed to `origin` and the PR opened with `gh`. `--no-pr` (`open_pr: false`) stops at the branch. Without an `origin` remote the run also ends at the branch. With `--no-worktree` there is no branch, so no PR.
+- **Publishing:** after the integration (and the `pr` gate), the branch is pushed to `origin` and the PR opened with `gh`. `--no-pr` (`open_pr: false`) stops at the branch. Without an `origin` remote the run also ends at the branch. With `--no-worktree` the PR goes from the feature branch; with `--no-commit` nothing is committed, so there is no PR.
 
 ## `init` options
 

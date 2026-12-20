@@ -19,7 +19,7 @@
     },
     {
       "name": "frontend",
-      "description": "Collection of agents, commands and skills for documentation",
+      "description": "Collection of agents, commands and skills for frontend development with Angular and React",
       "source": "./plugins/frontend/"
     },
     {

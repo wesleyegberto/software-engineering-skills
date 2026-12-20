@@ -196,7 +196,7 @@ Before any unit starts, `run` also checks the integration branch (the suite runs
 
 Turn it off with `"incremental_integration": false`: then the integration runs once, after every unit, and units start from the feature branch.
 
-In place there is nothing to merge: the units are already in sequence on the feature branch. When every unit is done, the suite and the end-to-end suite run in the checkout (again only if something changed since the last green run), and the final documents are committed on the feature branch. A failure names the checkout: fix it there, commit, and run again. With `--no-worktree` the integration is skipped: no final suite, no end-to-end suite.
+In place there is nothing to merge: the units are already in sequence on the feature branch. When every unit is done, the suite and the end-to-end suite run in the checkout (again only if something changed since the last green run), and the final documents are committed on the feature branch. A failure names the checkout: fix it there, commit, and run again. With `--no-commit` the integration is a no-op: nothing is merged and no final suite runs.
 
 ### E2. Verification
 

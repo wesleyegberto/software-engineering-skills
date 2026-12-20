@@ -30,7 +30,7 @@ The goal is to identify and articulate:
 # Process
 
 1. **Initial exploration:** Start with open-ended questions to understand the project context and requirements.
-2. **Definição iterativa:** Refine each aspect of the architecture based on the answers provided.
+2. **Iterative definition:** Refine each aspect of the architecture based on the answers provided.
 3. **Critical evaluation:** Evaluate each architectural element based on quality and consistency criteria.
 4. **Review and refinement:** Propose improvements and update the model until clarity and robustness are achieved.
 

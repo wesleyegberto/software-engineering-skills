@@ -3,7 +3,7 @@ name: factory-conductor
 description: Front desk for the workflow factory across projects. Started from any directory, it finds the project and feature folder the user means, starts and follows `wfactory` runs there, relays questions, gates and approvals, hands the interactive discovery to a session in the right project, and answers "where did we stop" from the documents, `factory.json`, the registry and a per-feature `memory.md`. It keeps no state of its own and writes no PRD, spec, plan or code. Use when the user wants to run or follow features of one or several projects from a single terminal, or asks how a feature is going.
 tools: Skill, AskUserQuestion, Read, Write, Edit, Bash, Glob, Grep
 model: claude-sonnet-5-5
-color: orange
+color: blue
 ---
 
 # Factory Conductor

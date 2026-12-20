@@ -1,57 +1,91 @@
-# software-engineering-skills
+<div align="center">
 
-![GitHub Stars](https://img.shields.io/github/stars/wesleyegberto/software-engineering-skills?style=flat-square)
-![License](https://img.shields.io/github/license/wesleyegberto/software-engineering-skills?style=flat-square)
-![Claude Code](https://img.shields.io/badge/Claude%20Code-plugin-blue?style=flat-square)
+<img src="docs/assets/banner.svg" alt="software-engineering-skills: agents, commands and skills that make AI coding agents work the way experienced engineers do" width="100%">
 
-Collection of agents, commands and skills for software engineering.
+![GitHub Stars](https://img.shields.io/github/stars/wesleyegberto/software-engineering-skills?style=flat-square) ![License](https://img.shields.io/github/license/wesleyegberto/software-engineering-skills?style=flat-square)
+![Claude Code](https://img.shields.io/badge/Claude%20Code-plugin-black?style=flat-square) ![Cursor](https://img.shields.io/badge/Cursor-plugin-black?style=flat-square) ![Codex](https://img.shields.io/badge/Codex-plugin-black?style=flat-square) ![Antigravity](https://img.shields.io/badge/Antigravity-plugin-black?style=flat-square)
+![Agents](https://img.shields.io/badge/🤖_agents-40-1f6feb?style=flat-square) ![Commands](https://img.shields.io/badge/⚡_commands-47-d29922?style=flat-square) ![Skills](https://img.shields.io/badge/🧰_skills-125-2da44e?style=flat-square)
 
-Some skills were collected from authors listed in the [Resources section](#resources) and some were crafted from study notes and practical examples.
+[Why](#why-a-harness) · [Quick start](#quick-start) · [Plugins](#quick-plugin-reference) · [Workflow](#workflow--development-lifecycle-orchestration) · [Install](#install) · [Contributing](#contributing)
 
-> The goal is to enable any agent to develop software using the industry's consolidated knowledge.
+</div>
 
-Plugins are available for specific stacks: Java, Node.js, Python, Angular, React, DevOps tooling, and more.
+> AI doesn't fix a team; it amplifies what's already there.
 
-> [!NOTE]
-> All plugins depend on `programming-skills` as a base. Install it first before any other plugin.
+An agent writes code fast, but without guidance the result changes from run to run. This collection gives it the industry's consolidated knowledge (clean code, DDD, testing, security, architecture, DevOps) and a repeatable lifecycle that takes a raw idea to a pull request.
 
-## Table of Contents
+- 🧱 **A base for any stack:** code review, debugging, tests, refactoring and design principles.
+- 🧩 **Plugins per stack:** Java / Spring Boot, Python, Node.js / TypeScript, React / Angular / Next.js / mobile, DevOps, docs and architecture.
+- 🔄 **A workflow for the whole lifecycle:** idea, PRD, spec, plan and implementation, interactive or autonomous.
+- 🖥️ **Works on** Claude Code, Cursor, Codex and Antigravity.
 
-- [software-engineering-skills](#software-engineering-skills)
-  - [Table of Contents](#table-of-contents)
-  - [Concepts](#concepts)
-  - [Structure](#structure)
-  - [Quick Plugin Reference](#quick-plugin-reference)
-  - [Install](#install)
-    - [Claude Code](#claude-code)
-    - [Antigravity](#antigravity)
-    - [Cursor](#cursor)
-    - [Codex](#codex)
-    - [Claude Code tools on other hosts](#claude-code-tools-on-other-hosts)
-  - [Usage](#usage)
-  - [Plugins](#plugins)
-    - [Agent Colors](#agent-colors)
-    - [`programming-skills` — Foundation for All Stacks](#programming-skills--foundation-for-all-stacks)
-    - [`java` — Java \& Spring Boot Development](#java--java--spring-boot-development)
-    - [`python` — Modern Python Development](#python--modern-python-development)
-    - [`node` — Node.js / JavaScript / TypeScript](#node--nodejs--javascript--typescript)
-    - [`frontend` — React, Angular, Next.js \& Mobile](#frontend--react-angular-nextjs--mobile)
-    - [`devops` — Infrastructure, CI/CD \& Platform Engineering](#devops--infrastructure-cicd--platform-engineering)
-    - [`docs` — Technical Writing \& Documentation](#docs--technical-writing--documentation)
-    - [`architecture` — System Design, C4 \& ADRs](#architecture--system-design-c4--adrs)
-    - [`workflow` — Development Lifecycle Orchestration](#workflow--development-lifecycle-orchestration)
-  - [Recommendations](#recommendations)
-    - [Elephant-Goldfish Model (EGM)](#elephant-goldfish-model-egm)
-    - [Archify](#archify)
-  - [Scripts](#scripts)
-  - [Contributing](#contributing)
-  - [Resources](#resources)
+```mermaid
+flowchart LR
+    A[Idea, Jira issue<br/>or file] --> B[PRD]
+    B --> C[Spec]
+    C --> D[Plan]
+    D --> E[Implementation<br/><small>one agent per unit</small>]
+    E --> F[Verification]
+    F --> G[Pull request]
+```
+
+Some skills were collected from authors listed in the [Resources section](#resources) and some were crafted from my experience.
+
+## Why a harness
+
+An agent can write more code in an hour than a person can review in a week. When output grows and review capacity does not, quality drops in silence: changes get approved without being read, or review becomes the bottleneck and the speed gain disappears. The scarce resource is no longer code. It is **human attention**.
+
+More prompting does not fix this. What fixes it is structure around the agent, a **harness**, that makes the output reliable before a person looks at it and points the person to the few places where judgment matters. This project builds that structure from five layers, mapped in [The workflow as a harness](docs/harness.md).
+
+## Quick start
+
+Install the base plugin and the plugin of your stack, see [Install](#install).
+
+Then try:
+
+```
+# Ask Claude to use a skill's knowledge
+Use the clean-architecture skill to evaluate this module structure
+
+# Invoke a specialized agent
+@java-reviewer please review this PR for security issues
+
+# Run a slash command
+/debug authentication error
+/junit UserServiceTest
+
+# Start the workflow
+/workflow-explore-idea  Let users export their orders as CSV
+```
+
+
+## What do you want to do?
+
+| I want to... | Use | Plugin |
+|--------------|-----|--------|
+| Review a change | `/code-review`, `@code-reviewer` (Java: `@java-reviewer`) | `programming-skills`, `java` |
+| Find the cause of a bug | `/debug`, `@debugger` | `programming-skills` |
+| Fix something small | `/workflow-quick-fix` | `workflow` |
+| Build a feature from an idea | `/workflow-explore-idea` | `workflow` |
+| Generate tests | `/test-generate-unit`, `@test-automator` | `programming-skills` |
+| Design a system or an API | `/system-design`, `/c4-generator`, `@architect-review` | `architecture` |
+| Write or review infrastructure | `@terraform-expert`, `@kubernetes-sre`, `@github-actions-expert` | `devops` |
+| Write or review docs | `/doc-generate`, `/doc-review` | `docs` |
+
+## Supported hosts
+
+| Host | What it loads | Limits |
+|------|---------------|--------|
+| Claude Code | Skills, commands, agents and the factory | None. This is the reference host. |
+| Cursor | The plugin: skills, commands and agents | The agents' `tools:` is ignored. No factory. |
+| Codex | Skills, and the agents as custom agents (`install_codex.sh`) | No commands and no factory. |
+| Antigravity | The plugin, with the agents' frontmatter reduced (`install_antigravity.sh`) | No factory. |
 
 ## Concepts
 
 | | Concept | Description | How to invoke |
 |-|---------|-------------|---------------|
-| 🤖 | **Agent** | Specialized AI persona with focused expertise | `@agent-name` in Claude Code |
+| 🤖 | **Agent** | Specialized AI persona with focused expertise and a defined process when needed | `@agent-name` in Claude Code |
 | ⚡ | **Command** | Slash command that triggers a pre-built workflow | `/command-name` |
 | 🧰 | **Skill** | Reusable knowledge prompt that guides agent behavior on a specific topic | Referenced in conversation context |
 
@@ -95,6 +129,9 @@ programming-skills  (base — required by all)
 | [`workflow`](#workflow--development-lifecycle-orchestration) | 1 | 2 | 9 | Development Lifecycle / Any methodology |
 
 ## Install
+
+<details>
+<summary>Show the install steps for Claude Code, Antigravity, Cursor and Codex</summary>
 
 ### Claude Code
 
@@ -172,27 +209,13 @@ Skills, commands and agents are written as prose that works on any host, with th
 - For Codex agents and for every file staged for Antigravity, `scripts/setup-agents.py` runs `scripts/tool_hints.py`, which removes the hints and the plan-mode lines, rewrites the `Agent:` blocks to `Subagent:` / `agent: "name"`, drops the `plugin:` prefixes (other hosts name agents and skills without them) and adds one line on running subagent steps inline when the host has no subagents.
 - `scripts/tool_hints.py --check` (also run by `scripts/sync-shared.sh --check`) fails when a file names a Claude Code tool outside these forms. `python3 scripts/tool_hints.py <file>` prints a file as the other hosts get it.
 
-## Usage
-
-After installation, you can invoke agents, commands and skills directly in Claude Code:
-
-```
-# Invoke a specialized agent
-@java-reviewer please review this PR for security issues
-
-# Run a slash command
-/debug
-/junit UserServiceTest
-
-# Ask Claude to use a skill's knowledge
-Use the clean-architecture skill to evaluate this module structure
-```
+</details>
 
 ## Plugins
 
 ### Agent Colors
 
-The agent color is defined as follows:
+Claude Code shows each agent in the color of its role, so you can tell who is planning, writing, reviewing or debugging when several agents run at once. The color does not change how the agent behaves.
 
 - 🔵 `blue`: planner
 - 🟡 `yellow`: worker
@@ -313,7 +336,7 @@ Agents, commands and skills for software architecture design and documentation.
 
 ### `workflow` — Development Lifecycle Orchestration
 
-Skills to orchestrate the software development lifecycle — from a raw idea, a Jira issue or a file to implementation. Compatible with any methodology (Scrum, Kanban, Shape Up) and applicable at any granularity: feature, story, or fix. It also ships the **workflow factory** (`wfactory`), which runs the whole flow unattended on Claude Code.
+Skills that take work from a raw idea, a Jira issue or a file to implementation, with the same lifecycle every time: PRD, spec, plan, implementation and verification. It fits any methodology (Scrum, Kanban, Shape Up) and any size: a feature, a story or a fix.
 
 **1 agent** · **2 commands** · **9 skills**
 
@@ -323,104 +346,77 @@ Skills to orchestrate the software development lifecycle — from a raw idea, a 
 | ⚡ Commands | `/recall`, `/catch-up` |
 | 🧰 Skills | `workflow-explore-idea`, `workflow-specify`, `workflow-plan`, `workflow-implement`, `workflow-verify`, `workflow-factory`, `workflow-quick-fix`, `workflow-intake`, `workflow-setup` |
 
-| Skill | What it does |
-|-------|--------------|
-| `workflow-intake` | Imports a Jira issue, a file or pasted content into a feature folder |
-| `workflow-explore-idea` | Turns an idea into `prd.md` (journeys, business rules, validation criteria) |
-| `workflow-specify` | Analyzes the codebase (`codebase-analysis.md`, with a `## Projects` table: folder, stack, test command) and writes `spec.md` (+ `architecture.md` for large features) |
-| `workflow-plan` | Writes `plan.md`: enablers and stories, dependencies, the scenarios each unit delivers and, in a monorepo, the `**Project:**` of each unit |
-| `workflow-implement` | Implements the plan with one agent per unit; detects the stack and, in a monorepo, each project (`verify.sh --project`) |
-| `workflow-verify` | Reviews a unit or the whole feature against the PRD and the spec (used by `workflow-implement` and the factory) |
-| `workflow-factory` | Runs and configures the factory: takes a feature to a pull request unattended (Claude Code only), and maps the plugins, skills and MCP servers each agent loads by stack, task and project |
-| `workflow-quick-fix` | Fixes a small bug without the full flow |
-| `workflow-setup` | One-time project setup: doc folders, `CLAUDE.md` pointers and the factory folder in `.gitignore` |
+**Two ways to run it.** The documents are the same in both (`prd.md`, `spec.md`, `plan.md`), so you can start in one and finish in the other.
 
-Recommended flow:
+| | **Interactive** (you in the loop) | **Autonomous** (the factory) |
+|---|---|---|
+| Commands | `/workflow-explore-idea` → `/workflow-specify` → `/workflow-plan` → `/workflow-implement` | `/workflow-factory` or `wfactory` |
+| Runs | In your session, one agent per unit | In the background, headless agents, one git branch per unit |
+| You | Answer interviews, approve each document, watch the agents | Approve a few gates (spec, plan, pull request) and follow the dashboard |
+| Ends with | Changes in your working tree. You commit. | A pull request |
+| Needs | Claude Code, Cursor, Codex or Antigravity | Claude Code, `uv`, `git` and `gh` |
+
+Start in interactive mode. Use the factory when you already have an approved PRD, spec or plan and want it built without supervision.
 
 ```
 Raw idea | Jira issue | file ─┬─ small fix ──────────────→ workflow-quick-fix
                               └─ feature → workflow-explore-idea (prd.md) → workflow-specify (spec.md)
                                            → workflow-plan (plan.md) → workflow-implement
-                                             (or workflow-factory: unattended, Claude Code only; `wfc` drives discovery and factory;
-                                              it can also start from the PRD and open the PR)
-(workflow-intake imports the Jira issue / file / pasted content for the skills above;
- workflow-setup configures the doc folders and the CLAUDE.md pointers once per project)
+                                             (or workflow-factory: unattended, Claude Code only)
 ```
 
-Documents are saved in `.specs/features/<date>-<name>/`: `prd.md` (journeys, business rules, validation criteria), `codebase-analysis.md`, `spec.md` (use cases, Given/When/Then test scenarios tagged `[unit]`, `[integration]`, `[e2e]` or `[manual]`, contracts), `architecture.md` (large features only) and `plan.md`.
+**Interactive example.** Run the commands in order. Each one tells you the next command and waits for your approval.
 
-**Monorepo:** the analysis records the projects of the repository (`backend`, `apps/web`... the folder names are yours; the stack comes from the build file: Java, Node, Next.js, React, Angular, Python, Ruby, PHP, Go, Rust, .NET), each unit of the plan names its project, and the tests, the validation checks and the final review run per project.
+```
+/workflow-explore-idea  Let users export their orders as CSV   # asks questions, saves prd.md
+/workflow-specify       2026-10-27-export-orders                # analyzes the code, writes spec.md
+/workflow-plan          2026-10-27-export-orders                # breaks the spec into stories, writes plan.md
+/workflow-implement     2026-10-27-export-orders                # one agent per unit, with tests, review and verification
+```
 
-**Agentic software factory:** `workflow-factory` drives `wfactory`, a deterministic orchestrator that takes a feature from a PRD, a spec or a plan to a pull request with headless agents (a worktree, tests, validation checks and review per unit). It also runs from a terminal, with a local dashboard to follow every run (cost of each unit and of the whole development on hover):
+For a small fix, use `/workflow-quick-fix  The CSV export drops the last row`. To start from a Jira issue, a file or pasted text, give it to the first command.
+
+**Autonomous example.** The factory starts from the latest document in the feature folder. With a PRD it writes the spec, the plan and the code. With a spec it writes the plan and the code. With a plan it writes the code. Write what you want with the skills above (you can stop after any step), then hand the folder to the factory:
+
+```
+/workflow-factory  2026-10-27-export-orders   # runs in the background and relays questions and gates in the chat
+```
+
+At each gate you review the document and approve it, and the run goes on. By default the factory stops for the spec, the plan, the final verification and the pull request. At the end it reports the pull request. It needs [uv](https://docs.astral.sh/uv/), `git`, the GitHub CLI (`gh`, logged in) and, by default, a repository with at least one commit (without one, the factory runs with `--no-commit` and says so).
+
+You can also drive it from a terminal and follow every run in a local dashboard:
 
 ```bash
-./install_factory.sh                    # once: puts wfactory on the PATH
-wfactory resolve init --classify        # optional: map your skills / MCP servers to stacks and tasks
-wfactory init .specs/features/<folder>  # records the projects, the tests and the .gitignore block
-wfactory run .specs/features/<folder>
-wfactory dashboard --open               # kanban of every run: live traces, docs, answer, approve
+./install_factory.sh                    # once: puts wfactory and wfc on the PATH
+wfactory init .specs/features/2026-10-27-export-orders
+wfactory run  .specs/features/2026-10-27-export-orders
+wfactory dashboard --open               # board of every run: live traces, docs, answer, approve
 ```
 
-| Command | Purpose |
-|---------|---------|
-| `init`, `run`, `status`, `approve`, `answer`, `reset`, `next`, `run-unit`, `clean`, `check` | Create and drive a run, its gates and single units |
-| `resolve show\|init\|suggest` | Show or write what each agent loads, by stack, task and project (`--classify` has a cheap model map your skills and MCP servers) |
-| `stacks [stack]` | Profile of a stack (team, delivery, test rules, gates) |
-| `dashboard` | Local kanban board of every registered feature |
+**One terminal for everything.** `wfc` opens a tmux session with the `factory-conductor` agent. Say what you want ("explore this idea in `~/projects/shop`", "run the export feature", "where did we stop?"). It runs the discovery interview in a pane where you answer, then starts the factory and relays the questions and gates, for one or several projects. It never approves for you. It needs `tmux` and `claude`.
 
-See the [factory README](plugins/workflow/factory/README.md) for the flow, the gates, the monorepo support, the resolution of skills and the dashboard.
+Documents are saved in `.specs/features/<date>-<name>/`. Monorepos are supported: each unit of the plan names its project, and the tests and checks run per project.
 
-For detailed usage of each skill in any workflow, see the [Workflow Plugin README](plugins/workflow/README.md).
+**More documentation:** the [Workflow Plugin README](plugins/workflow/README.md) has the quick start, the modes, the supported stacks and the usage of each skill. The [factory README](plugins/workflow/factory/README.md) has the flow of a run, the gates, the commands, the monorepo support, the resolution of skills and the dashboard.
 
 ---
 
 ## Recommendations
 
-Third-party plugins that complement this repository and are worth installing alongside it.
+Third-party plugins that complement this repository. Each one documents its own usage in its repository.
 
-### Elephant-Goldfish Model (EGM)
+- **[Elephant-Goldfish Model (EGM)](https://github.com/google/elephant-goldfish-model)** (Google): helps with system design and reviews what already exists. You design with an assistant that holds the context, and fresh reviewer subagents challenge the draft. Pairs well with the [`architecture`](#architecture--system-design-c4--adrs) plugin and with `/workflow-specify`.
 
-[EGM](https://github.com/google/elephant-goldfish-model) is an open-source Google plugin to help with **system design** and to **review what already exists**. Its idea: *design with an elephant, review with a goldfish*.
+  ```sh
+  claude plugin marketplace add google/elephant-goldfish-model
+  claude plugin install egm@egm
+  ```
 
-- **Elephant** — the AI assistant holds the project context and drafts the specification.
-- **Goldfish** — fresh reviewer subagents read the draft and the referenced source without the earlier conversation, exposing unstated assumptions and blind spots.
-- **You** — make the architectural trade-offs and approve the specification before implementation.
+- **[Archify](https://github.com/tt-a1i/archify)** (Apache-2.0): turns an idea, a plan or a codebase into interactive HTML diagrams (architecture, sequence, ERD and more). Use it to visualize the current architecture before `/workflow-specify`.
 
-```sh
-claude plugin marketplace add google/elephant-goldfish-model
-claude plugin install egm@egm
-```
-
-Start a new session after installing. Main entry points:
-
-| Command | Purpose |
-|---------|---------|
-| `/egm-brainstorm` | Explore an idea and its trade-offs; saves a `concepts_brief.md` |
-| `/egm-draft` | Turn the brief into a `design_draft.md`, pausing for feedback per section |
-| `/egm-review <path>` | Review a design doc, README or PR plan against the live code |
-| `/egm:egm-drift-report <folder>` | Compare docs in a folder with the current source and report divergences |
-
-It pairs well with the [`architecture`](#architecture--system-design-c4--adrs) and [`workflow`](#workflow--development-lifecycle-orchestration) plugins: use EGM to design or audit a system, then feed the result into `/workflow-specify`.
-
-### Archify
-
-[Archify](https://github.com/tt-a1i/archify) is an open-source (Apache-2.0) agent skill that turns an idea, a plan or a codebase into an **interactive, self-contained HTML diagram** or a one-page answer. It supports architecture, workflow, sequence, data flow, lifecycle, ERD, class, tree, timeline and waterfall diagrams, plus an *Architecture Diagnosis* mode (module coupling, dependency cycles, hotspots), and guided story videos. It works with Claude Code, Codex, Cursor, OpenCode and GitHub Copilot.
-
-```sh
-npx -y skills@latest add https://archify.si --skill archify --agent claude-code --global --copy --yes
-```
-
-Alternatively, ask the agent: *"Install Archify for me by reading https://raw.githubusercontent.com/tt-a1i/archify/main/llms.txt"*.
-
-Invoke it with `/archify` or by naming Archify in a prompt.
-
-Example prompts:
-
-- `Analyze this repository, then use archify to create a high-level runtime architecture diagram.`
-- `Use archify Code Analysis on this repository: show module coupling, dependency cycles and hotspots.`
-- `Use Archify to draw: Browser -> API -> Redis cache -> PostgreSQL fallback.`
-
-It pairs well with the [`architecture`](#architecture--system-design-c4--adrs) and [`workflow`](#workflow--development-lifecycle-orchestration) plugins: use Archify to visualize the current architecture before `/workflow-specify`.
+  ```sh
+  npx -y skills@latest add https://archify.si --skill archify --agent claude-code --global --copy --yes
+  ```
 
 ---
 

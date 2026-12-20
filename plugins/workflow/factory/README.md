@@ -1,3 +1,5 @@
+<p align="center"><img src="src/workflow_factory/logo.svg" alt="wfactory logo" width="72" height="72"></p>
+
 # workflow-factory
 
 The unattended orchestrator of the `workflow` plugin. It takes a feature from a PRD, a technical spec or an approved plan to a pull request. Headless agents write the missing documents, implement each unit, test it and review it. You approve a few gates on the way. To also do the discovery from the same terminal, start the conductor agent with `wfc` (see the [plugin README](../README.md#agent-factory-conductor-and-the-wfc-launcher)).
@@ -11,7 +13,7 @@ The order of the work, the retries, the tests, the merges and the approvals are 
 **Before you start.** You need:
 - [uv](https://docs.astral.sh/uv/) (it provides Python 3.11+ when the system has none);
 - Claude Code, installed and logged in (`claude`);
-- a git repository with at least one commit;
+- a git repository with at least one commit (without one, the factory runs with `--no-commit`: no branches, commits or pull request);
 - the GitHub CLI (`gh`), logged in, for the pull request.
 
 The `workflow` plugin must be installed ([plugin README](../README.md#install-and-requirements)). The `/workflow-factory` skill needs nothing else: it runs the copy of the factory shipped with the plugin.

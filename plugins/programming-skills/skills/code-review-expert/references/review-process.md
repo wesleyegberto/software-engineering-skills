@@ -525,10 +525,8 @@ When author disagrees with your feedback:
 
 ## Resources
 
-- **references/code-review-best-practices.md**: Comprehensive review guidelines
-- **references/common-bugs-checklist.md**: Language-specific bugs to watch for
-- **references/security-review-guide.md**: Security-focused review checklist
-- **assets/pr-review-template.md**: Standard review comment template
-- **assets/review-checklist.md**: Quick reference checklist
-- **scripts/pr-analyzer.py**: Analyze PR complexity and suggest reviewers
-
+- **references/criteria.md**: Review criteria for callers that own the workflow and the output
+- **references/code-quality-checklist.md**: Error handling, performance and boundary checks
+- **references/security-checklist.md**: Security and reliability checklist
+- **references/solid-checklist.md**: SOLID smell prompts
+- **references/removal-plan.md**: Removal and iteration plan template
