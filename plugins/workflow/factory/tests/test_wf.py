@@ -179,7 +179,7 @@ def test_launcher_argv(tmp_path):
     assert inside[0] == "claude" and inside[-2:] == ["--agent", "workflow:factory-conductor"]
     assert "--plugin-dir" in inside and Path(inside[inside.index("--plugin-dir") + 1]).name == "workflow"
     outside = wf.launcher_argv(tmp_path, in_tmux=False, session_exists=False)
-    assert outside[:4] == ["tmux", "new-session", "-s", "wfc"] and "--agent" in outside[-1]
+    assert outside[:6] == ["tmux", "new-session", "-s", "wfc", "-n", "conductor"] and "--agent" in outside[-1]
     assert wf.launcher_argv(tmp_path, in_tmux=False, session_exists=True) == ["tmux", "attach-session", "-t", "wfc"]
 
 
@@ -191,3 +191,103 @@ def test_wfactory_chat_delegates_to_the_launcher(monkeypatch):
     assert cli.main(["chat", "idea", "x", "--stdin"]) == 0
     assert cli.main(["chat"]) == 0
     assert seen == [["idea", "x", "--stdin"], []]
+
+
+# --- the dashboard tab ----------------------------------------------------------------------------
+
+def test_dashboard_argv_uses_this_install():
+    argv = wf.dashboard_argv(port=9001, open_browser=True, python="py")
+    assert argv == ["py", "-m", "workflow_factory.cli", "dashboard", "--port", "9001", "--open"]
+    assert "--open" not in wf.dashboard_argv()
+
+
+def test_dashboard_needs_tmux():
+    with pytest.raises(WfError, match="not inside tmux"):
+        wf.open_dashboard(in_tmux=False)
+
+
+def test_dashboard_tab_is_recorded_and_not_duplicated(tmp_path, monkeypatch):
+    monkeypatch.setenv("WFACTORY_STATE_DIR", str(tmp_path / "state"))
+    calls = []
+
+    def tmux(args):
+        calls.append(args)
+        return "%7" if args[0] == "new-window" else "%7\n%1"
+
+    rec = wf.open_dashboard(port=9002, tmux=tmux, in_tmux=True, cwd=tmp_path, python="py")
+    tab = calls[0]
+    assert tab[:4] == ["new-window", "-d", "-n", "dashboard"] and "-t" not in tab  # own tab, keeps the focus
+    assert "workflow_factory.cli dashboard --port 9002" in tab[-1]
+    assert rec["pane_id"] == "%7" and rec["url"] == "http://localhost:9002"
+    assert json.loads(wf.dashboard_record_path().read_text())["pane_id"] == "%7"
+    with pytest.raises(WfError, match=r"already open \(tab 'dashboard', pane %7\)"):
+        wf.open_dashboard(tmux=tmux, in_tmux=True)
+    # the pane died: a new one opens
+    rec = wf.open_dashboard(tmux=lambda a: "%8" if a[0] == "new-window" else "%1", in_tmux=True)
+    assert rec["pane_id"] == "%8"
+
+
+def test_dashboard_can_target_the_wfc_session_from_outside_tmux(tmp_path, monkeypatch):
+    monkeypatch.setenv("WFACTORY_STATE_DIR", str(tmp_path / "state"))
+    calls = []
+    wf.open_dashboard(tmux=lambda a: calls.append(a) or "%2", in_tmux=False, target="wfc:", cwd=tmp_path)
+    assert calls[0][calls[0].index("-t") + 1] == "wfc:"
+
+
+def test_wfc_dashboard_option_opens_the_tab_before_the_conductor(monkeypatch):
+    seen = {}
+    monkeypatch.setenv("TMUX", "/tmp/tmux-1/default,1,0")
+    monkeypatch.setattr(wf.shutil, "which", lambda name: f"/bin/{name}")
+    monkeypatch.setattr(wf, "open_dashboard", lambda **kw: seen.setdefault("dash", kw))
+    monkeypatch.setattr(wf, "real_tmux", lambda a: seen.setdefault("tmux", a))
+    monkeypatch.setattr(wf.os, "execvp", lambda cmd, argv: seen.setdefault("exec", argv))
+    main(["--dashboard", "--port", "9100", "--open"])
+    assert seen["tmux"] == ["rename-window", "conductor"]
+    assert seen["dash"]["port"] == 9100 and seen["dash"]["open_browser"] is True
+    assert seen["exec"][-2:] == ["--agent", "workflow:factory-conductor"]
+
+
+def test_wfc_dashboard_failure_does_not_stop_the_conductor(monkeypatch, capsys):
+    seen = {}
+    monkeypatch.setenv("TMUX", "x")
+    monkeypatch.setattr(wf.shutil, "which", lambda name: f"/bin/{name}")
+
+    def boom(**kw):
+        raise WfError("the dashboard is already open in pane %3")
+    monkeypatch.setattr(wf, "open_dashboard", boom)
+    monkeypatch.setattr(wf, "real_tmux", lambda a: "")
+    monkeypatch.setattr(wf.os, "execvp", lambda cmd, argv: seen.setdefault("exec", argv))
+    main(["--dashboard"])
+    assert "exec" in seen and "already open" in capsys.readouterr().err
+
+
+def test_wfc_dashboard_subcommand(monkeypatch, capsys):
+    monkeypatch.setattr(wf, "open_dashboard", lambda **kw: {"pane_id": "%4", "url": "http://localhost:8765"})
+    assert main(["dashboard"]) == 0
+    out = capsys.readouterr().out
+    assert "tab 'dashboard'" in out and "http://localhost:8765" in out
+
+
+def test_wfactory_chat_passes_the_dashboard_option(monkeypatch):
+    from workflow_factory import cli
+
+    seen = []
+    monkeypatch.setattr(wf, "main", lambda argv=None: seen.append(argv) or 0)
+    assert cli.main(["chat", "--dashboard", "--port", "9100"]) == 0
+    assert cli.main(["chat", "dashboard", "--open"]) == 0
+    assert seen == [["--dashboard", "--port", "9100"], ["dashboard", "--open"]]
+
+
+@needs_tmux
+def test_dashboard_tab_in_a_real_tmux(tmp_path, monkeypatch, tmux_server):
+    monkeypatch.setenv("WFACTORY_STATE_DIR", str(tmp_path / "state"))
+    out = tmp_path / "args.txt"
+    fake = tmp_path / "fake-python"
+    fake.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > {out}\nsleep 120\n')
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    rec = wf.open_dashboard(port=9003, tmux=tmux_server, in_tmux=True, cwd=tmp_path, python=str(fake),
+                            target="t:")
+    assert _wait(out).splitlines() == ["-m", "workflow_factory.cli", "dashboard", "--port", "9003"]
+    assert wf.pane_alive(rec["pane_id"], tmux_server)
+    with pytest.raises(WfError, match="already open"):
+        wf.open_dashboard(tmux=tmux_server, in_tmux=True, python=str(fake), target="t:")

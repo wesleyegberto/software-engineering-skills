@@ -4,6 +4,8 @@
     wfc idea <name> ...      puts a raw idea in .specs/features/<date>-<slug>/source.md, byte for byte
     wfc pane <folder> ...    opens a real `claude` session in a tmux pane, in the project, for the
                             interactive discovery (`/workflow-explore-idea`), and reopens it if it dies
+    wfc dashboard            opens the dashboard (`wfactory dashboard`) in a tmux tab named `dashboard`
+    wfc --dashboard          starts the conductor (tab `conductor`) and the dashboard (tab `dashboard`)
 
 Large input never goes through a command line or the model: `wfc idea` copies the clipboard, a file
 or stdin with a script. The panes report back through the hooks of `inbox.py`; the signal that a
@@ -33,6 +35,9 @@ from . import artifacts, inbox, registry
 AGENT = "workflow:factory-conductor"
 DEFAULT_COMMAND = "/workflow-explore-idea"
 SESSION = "wfc"
+DEFAULT_PORT = 8765
+CONDUCTOR_TAB = "conductor"
+DASHBOARD_TAB = "dashboard"
 
 Tmux = Callable[[list[str]], str]
 
@@ -188,6 +193,52 @@ def pane_status(folder: Path, tmux: Tmux = real_tmux) -> dict[str, Any]:
             "pane_id": rec.get("pane_id") if rec else None, "pane_alive": alive}
 
 
+# --- the dashboard pane -----------------------------------------------------------------------
+
+def dashboard_record_path() -> Path:
+    return panes_dir() / "dashboard.json"
+
+
+def dashboard_argv(*, port: int = DEFAULT_PORT, open_browser: bool = False,
+                   python: str | None = None) -> list[str]:
+    """The dashboard command, run with the interpreter of this install so it always matches."""
+    argv = [python or sys.executable, "-m", "workflow_factory.cli", "dashboard", "--port", str(port)]
+    return argv + ["--open"] if open_browser else argv
+
+
+def open_dashboard(*, port: int = DEFAULT_PORT, open_browser: bool = False, tmux: Tmux = real_tmux,
+                   in_tmux: bool | None = None, cwd: Path | None = None, target: str | None = None,
+                   python: str | None = None) -> dict[str, Any]:
+    """Opens the dashboard in its own tmux tab (window `dashboard`) without taking the focus, and
+    records its pane.
+
+    A second call while that pane is alive raises instead of starting a second server on the same
+    port. `target` names the tmux session (`wfc:`) for a call made from outside it."""
+    if in_tmux is None:
+        in_tmux = bool(os.environ.get("TMUX"))
+    if not in_tmux and target is None:
+        raise WfError("not inside tmux: start with `wfc`, which opens tmux for you")
+    try:
+        rec = json.loads(dashboard_record_path().read_text())
+    except (OSError, json.JSONDecodeError):
+        rec = None
+    if rec and pane_alive(rec.get("pane_id", ""), tmux):
+        raise WfError(f"the dashboard is already open (tab '{DASHBOARD_TAB}', pane {rec['pane_id']}) "
+                      f"(http://localhost:{rec.get('port', port)})")
+    argv = dashboard_argv(port=port, open_browser=open_browser, python=python)
+    new_tab = ["new-window", "-d", "-n", DASHBOARD_TAB, "-P", "-F", "#{pane_id}", "-c", str(cwd or Path.cwd())]
+    if target:
+        new_tab += ["-t", target]
+    pane_id = tmux(new_tab + [" ".join(shlex.quote(a) for a in argv)])
+    new = {"pane_id": pane_id, "port": port, "url": f"http://localhost:{port}", "started_at": _now()}
+    path = dashboard_record_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(new, indent=2) + "\n")
+    os.replace(tmp, path)
+    return new
+
+
 # --- the launcher -----------------------------------------------------------------------------
 
 def plugin_dir() -> Path | None:
@@ -209,7 +260,7 @@ def launcher_argv(cwd: Path, *, in_tmux: bool, session_exists: bool, claude: str
     if session_exists:
         return ["tmux", "attach-session", "-t", SESSION]
     shell = " ".join(shlex.quote(a) for a in conductor_argv(claude))
-    return ["tmux", "new-session", "-s", SESSION, "-c", str(cwd), shell]
+    return ["tmux", "new-session", "-s", SESSION, "-n", CONDUCTOR_TAB, "-c", str(cwd), shell]
 
 
 def _session_exists() -> bool:
@@ -222,10 +273,38 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def _start_with_dashboard(args: argparse.Namespace, cmd: list[str], *, in_tmux: bool,
+                          session_exists: bool) -> None:
+    """Opens the dashboard tab before the launcher takes over the terminal. Outside tmux the session
+    is created detached first (its tab is `conductor`); `cmd` then becomes the attach. Inside tmux
+    the current tab is renamed `conductor`."""
+    try:
+        if in_tmux:
+            real_tmux(["rename-window", CONDUCTOR_TAB])
+            open_dashboard(port=args.port, open_browser=args.open, in_tmux=True)
+            return
+        if not session_exists:
+            made = subprocess.run([*cmd[:2], "-d", *cmd[2:]], capture_output=True, text=True)  # new-session -d
+            if made.returncode != 0:
+                raise WfError(f"tmux new-session failed: {made.stderr.strip()}")
+            cmd[:] = ["tmux", "attach-session", "-t", SESSION]
+        open_dashboard(port=args.port, open_browser=args.open, target=f"{SESSION}:", cwd=Path.cwd())
+    except WfError as exc:
+        print(f"warning: {exc}", file=sys.stderr)  # an open dashboard must not stop the conductor
+
+
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="wfc", description=(__doc__ or "wf").split("\n\n")[0],
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--dashboard", action="store_true",
+                   help="also open the dashboard in its own tmux tab")
+    p.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"dashboard port (default {DEFAULT_PORT})")
+    p.add_argument("--open", action="store_true", help="open the dashboard in the browser")
     sub = p.add_subparsers(dest="cmd")
+    d = sub.add_parser("dashboard", help="open the dashboard in a tmux tab")
+    d.add_argument("--port", type=int, default=DEFAULT_PORT, dest="dport")
+    d.add_argument("--open", action="store_true", dest="dopen", help="open the browser")
+    d.add_argument("--json", action="store_true")
     i = sub.add_parser("idea", help="put the raw text of an idea in a new feature folder (source.md)")
     i.add_argument("name", help="short name of the feature (becomes the folder slug)")
     src = i.add_mutually_exclusive_group(required=True)
@@ -267,13 +346,20 @@ def main(argv: list[str] | None = None) -> int:
                   f"opened pane {rec['pane_id']} in {rec['project']} (session {rec['session_id']}); "
                   "the folder-trust question of a new directory is yours to answer once")
             return 0
+        if args.cmd == "dashboard":
+            rec = open_dashboard(port=args.dport, open_browser=args.dopen)
+            print(json.dumps(rec, indent=2) if args.json else
+                  f"dashboard opened in tab '{DASHBOARD_TAB}': {rec['url']}")
+            return 0
         if shutil.which("claude") is None:
             raise WfError("claude not found on the PATH")
         in_tmux = bool(os.environ.get("TMUX"))
         if not in_tmux and shutil.which("tmux") is None:
             raise WfError("tmux not found: install it, or run `claude --agent workflow:factory-conductor`")
-        cmd = launcher_argv(Path.cwd(), in_tmux=in_tmux,
-                            session_exists=False if in_tmux else _session_exists())
+        exists = False if in_tmux else _session_exists()
+        cmd = launcher_argv(Path.cwd(), in_tmux=in_tmux, session_exists=exists)
+        if args.dashboard:
+            _start_with_dashboard(args, cmd, in_tmux=in_tmux, session_exists=exists)
         os.execvp(cmd[0], cmd)
     except (WfError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)

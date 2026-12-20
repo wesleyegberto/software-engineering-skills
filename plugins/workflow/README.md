@@ -159,11 +159,14 @@ The full list of files, their ids and owners is in [`docs/files.md`](docs/files.
 ```bash
 wfc                                  # tmux session with the conductor in the first pane
 wfactory chat                        # the same, from the factory command
+wfc --dashboard                      # the conductor (tab `conductor`) and the dashboard (tab `dashboard`)
+wfc dashboard                        # open the dashboard in a tmux tab named `dashboard`
 ```
 
 Say what you want ("explore this idea in `~/projects/shop`", "run the export feature", "where did we stop?"). The conductor finds the project and the feature folder (a path you give, or the factory registry), runs `wfactory` there, relays questions and gates, and never approves for you.
 
 - **Discovery:** it saves your idea in `source.md` (`wfc idea`, byte for byte, from the clipboard, a file or stdin) and opens a pane running a real `claude` session in the project (`wfc pane`) with `/workflow-explore-idea`. You answer the interview there. The first time in a new directory Claude Code asks whether to trust the folder; only you can answer. When `prd.md` shows up with `status: draft`, the conductor offers the next step: the factory, or the skills by hand in the same pane.
+- **Dashboard:** `wfc --dashboard` starts the conductor and opens `wfactory dashboard` in a second tmux tab named `dashboard` without taking the focus (the first tab is named `conductor`); `wfc dashboard` opens it from inside tmux at any time. Both accept `--port <n>` (default 8765) and `--open` (open the browser). If the dashboard tab is still alive, it is not started twice. When the dashboard fails to start with `--dashboard`, the conductor starts anyway.
 - **What waits for you:** `wfactory inbox` lists the gates, questions and failures of every registered feature and the discovery panes that wait (a permission, a question, the end of a turn). `wfactory summary --all` says where each feature stands.
 - **Memory:** it keeps no state of its own. It reads the documents (`status` in the frontmatter), `factory.json` and the registry, plus a local, unversioned `memory.md` per feature, where it writes notes and decisions.
 - **Requirements:** `./install_factory.sh` installs `wfc` next to `wfactory`; `wfc` needs `tmux` and `claude`. Without `wfc`, start the agent with `claude --plugin-dir <this plugin> --agent workflow:factory-conductor`.

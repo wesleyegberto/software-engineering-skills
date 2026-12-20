@@ -97,8 +97,10 @@ With `--in-place` or `--no-worktree` the factory creates no worktrees or factory
 | `wfactory summary <folder>` / `--all` [`--json`] | Where each feature stands: stage or gate, units done, last activity, what waits for you, and the last notes of its `memory.md` (local, never versioned) |
 | `wfc idea <name> (--clipboard\|--file <path>\|--stdin)` | Create `.specs/features/<date>-<slug>/source.md` with the text byte for byte (a script, never the model) and print the folder |
 | `wfc pane <folder> [--reopen\|--status]` | Open a tmux pane with a real `claude` session in the project for `/workflow-explore-idea` (hooks report to `wfactory inbox`; the session id is recorded so a dead pane reopens with `--resume`); `--status` says `none`, `exploring`, `prd-draft` (done) or `prd-approved` |
+| `wfc dashboard [--port N] [--open]` | Open `wfactory dashboard` in a new tmux tab named `dashboard`, without switching to it; refuses to open a second one while that tab is alive |
+| `wfc --dashboard [--port N] [--open]` | Start the conductor as `wfc` does, with the first tab named `conductor`, and open the dashboard in a second tab named `dashboard` (inside tmux, the current tab is renamed `conductor`; a failure to open the dashboard only prints a warning) |
 | `wfc` | Start the `factory-conductor` agent in a tmux session `wfc` (or attach to it); inside tmux it starts in the current pane |
-| `wfactory chat [idea\|pane ...]` | The same as `wfc`: one more way in, for those who already type `wfactory` (`wfactory chat idea ...` is `wfc idea ...`) |
+| `wfactory chat [idea\|pane\|dashboard ...]` | The same as `wfc`: one more way in, for those who already type `wfactory` (`wfactory chat idea ...` is `wfc idea ...`, `wfactory chat --dashboard` is `wfc --dashboard`) |
 | `wfactory reset <folder> <id>` | Return a unit or stage to `pending` |
 | `wfactory next <folder>` | List the units that are ready, need attention or are waiting |
 | `wfactory run-unit <folder> <id>` | Run a single unit |

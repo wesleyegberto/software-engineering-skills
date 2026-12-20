@@ -541,6 +541,10 @@ def _wait_options(p: argparse.ArgumentParser) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if args and args[0] == "chat" and not {"-h", "--help"} & set(args[1:2]):
+        from . import wf  # `chat` is `wfc`: it parses its own options (--dashboard, --port, ...)
+        return wf.main(args[1:])
     p = argparse.ArgumentParser(prog="wfactory", description="Agentic software factory of the workflow plugin")
     sub = p.add_subparsers(dest="cmd", required=True)
 

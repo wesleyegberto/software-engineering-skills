@@ -51,7 +51,8 @@ Use `wfactory` when it is on the PATH. Otherwise run it from the plugin: `uv run
 | `wfc idea`, `wfc pane` | discovery files and panes (section 5) |
 | `wfactory inbox [--json]` | what waits for the user across every registered project: gates, questions, failures, waiting interactive sessions |
 | `wfactory summary <folder>` / `--all` | where each feature stands, what waits, the last notes of its `memory.md` |
-| `wfactory dashboard` | local board of every registered feature (leave it for the user to open) |
+| `wfactory dashboard` | local board of every registered feature (leave it for the user to open; it blocks, so never run it yourself) |
+| `wfc dashboard` | opens that board in its own tmux tab (`dashboard`), once, when the user asks for it; it refuses when the tab is alive |
 | `wfactory resolve`, `wfactory stacks` | what the agents load; what each stack runs |
 
 `wfactory --help` lists what the installed version has. If a command of this table is missing from `--help`, the installed factory is older: use the registry and `status` as section 6 says.
