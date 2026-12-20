@@ -1,7 +1,7 @@
 {
   "name": "devops",
   "displayName": "devops",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "description": "Collection of agents, commands and skills for DevOps",
   "author": {
     "name": "Wesley Egberto"

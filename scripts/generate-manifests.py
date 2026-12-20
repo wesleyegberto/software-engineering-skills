@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Generate Cursor and Codex manifests from each plugin's .claude-plugin/plugin.json.
+"""Generate Cursor, Codex and Antigravity manifests from each plugin's .claude-plugin/plugin.json.
 
 Outputs:
+  plugins/<name>/plugin.json                 (Antigravity; only name, description and version are set)
   plugins/<name>/.cursor-plugin/plugin.json
   plugins/<name>/.codex-plugin/plugin.json   (skills only; Codex has no agents/commands)
   .cursor-plugin/marketplace.json
@@ -30,6 +31,13 @@ def main() -> None:
         version = src.get("version", "1.0.0")
         tags = src.get("tags", [])
         author = src.get("author", OWNER)
+
+        write(pdir / "plugin.json", {
+            "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+            "name": name,
+            "description": desc,
+            "version": version,
+        })
 
         write(pdir / ".cursor-plugin/plugin.json", {
             "name": name,

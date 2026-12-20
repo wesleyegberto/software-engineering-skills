@@ -1,5 +1,6 @@
 {
-    "$schema": "https://antigravity.google/schemas/v1/plugin.json",
-    "name": "python",
-    "description": "Collection of agents, commands and skills for software development in Python"
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "python",
+  "description": "Collection of agents, commands and skills for software development in Python",
+  "version": "2.0.0"
 }

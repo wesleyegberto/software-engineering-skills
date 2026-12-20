@@ -1,5 +1,6 @@
 {
-    "$schema": "https://antigravity.google/schemas/v1/plugin.json",
-    "name": "frontend",
-    "description": "Collection of agents, commands and skills for frontend development with Angular and React"
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "frontend",
+  "description": "Collection of agents, commands and skills for frontend development with Angular and React",
+  "version": "2.0.0"
 }

@@ -1,6 +1,6 @@
 {
   "name": "node",
-  "version": "1.3.0",
+  "version": "2.0.0",
   "description": "Collection of agents, commands and skills for Node",
   "author": {
     "name": "Wesley Egberto",

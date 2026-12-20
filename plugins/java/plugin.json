@@ -1,5 +1,6 @@
 {
-    "$schema": "https://antigravity.google/schemas/v1/plugin.json",
-    "name": "java",
-    "description": "Collection of agents, commands and skills for software development in Java with Spring Boot"
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "java",
+  "description": "Collection of agents, commands and skills for software development in Java with Spring Boot",
+  "version": "2.0.0"
 }

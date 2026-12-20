@@ -1,5 +1,6 @@
 {
-    "$schema": "https://antigravity.google/schemas/v1/plugin.json",
-    "name": "architecture",
-    "description": "Collection of agents, commands and skills for architecture"
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "architecture",
+  "description": "Collection of agents, commands and skills for architecture",
+  "version": "2.0.0"
 }

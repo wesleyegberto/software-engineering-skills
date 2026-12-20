@@ -199,7 +199,7 @@ cd software-engineering-skills
 Then run `/plugins` in Codex and install the desired plugins (`programming-skills` first).
 
 > [!NOTE]
-> Cursor/Codex manifests are generated from `.claude-plugin/plugin.json`. After changing a plugin's metadata, run `python3 scripts/generate-manifests.py`.
+> Cursor, Codex and Antigravity manifests are generated from `.claude-plugin/plugin.json`. After changing a plugin's metadata, run `python3 scripts/generate-manifests.py`.
 
 ### Claude Code tools on other hosts
 

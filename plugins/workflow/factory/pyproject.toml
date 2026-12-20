@@ -1,6 +1,6 @@
 [project]
 name = "workflow-factory"
-version = "0.2.0"
+version = "2.0.0"
 description = "Agentic software factory: orchestrates the workflow plugin agents through the Claude Agent SDK"
 requires-python = ">=3.11"
 dependencies = ["claude-agent-sdk", "pydantic>=2"]

@@ -1,7 +1,7 @@
 {
   "name": "architecture",
   "description": "Collection of agents, commands and skills for architecture",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "license": "MIT",
   "category": "devops",
   "tags": [

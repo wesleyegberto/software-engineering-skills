@@ -1,5 +1,6 @@
 {
-    "$schema": "https://antigravity.google/schemas/v1/plugin.json",
-    "name": "devops",
-    "description": "Collection of agents, commands and skills for DevOps"
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "devops",
+  "description": "Collection of agents, commands and skills for DevOps",
+  "version": "2.0.0"
 }

@@ -1,5 +1,6 @@
 {
-    "$schema": "https://antigravity.google/schemas/v1/plugin.json",
-    "name": "workflow",
-    "description": "Collection of agents, commands and skills for a generic software development workflow"
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "workflow",
+  "description": "Collection of agents, commands and skills for a generic software development workflow",
+  "version": "2.0.0"
 }

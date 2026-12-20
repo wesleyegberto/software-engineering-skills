@@ -1,7 +1,7 @@
 {
   "name": "docs",
   "description": "Collection of agents, commands and skills for documentation",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "license": "MIT",
   "category": "documentation",
   "tags": [

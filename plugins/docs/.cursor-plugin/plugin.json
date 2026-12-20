@@ -1,7 +1,7 @@
 {
   "name": "docs",
   "displayName": "docs",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "description": "Collection of agents, commands and skills for documentation",
   "author": {
     "name": "Wesley Egberto"
