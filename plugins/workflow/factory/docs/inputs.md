@@ -1,6 +1,6 @@
 # Write the input by hand
 
-The [README](../README.md) starts from documents written by the `workflow-*` skills. This page is for the other case: you write the input yourself, with any AI (ChatGPT, Claude, Gemini, DeepSeek) or by hand. The factory needs only one of the files below in the feature folder.
+The [README](../README.md) starts from documents written by the `workflow-*` skills. This page is for the other case: you write the input yourself, with any AI (ChatGPT, Claude Code, Codex, DeepSeek) or by hand. The factory needs only one of the files below in the feature folder.
 
 Create the folder first:
 

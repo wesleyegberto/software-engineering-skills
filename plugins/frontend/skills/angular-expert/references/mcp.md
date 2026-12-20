@@ -1,6 +1,6 @@
 # Angular CLI MCP Server
 
-The Angular CLI includes a Model Context Protocol (MCP) server that enables AI assistants (like Cursor, Gemini CLI, JetBrains AI, etc.) to interact directly with the Angular CLI. It provides tools for code generation, modernizing code, fetching examples, and running builds/tests.
+The Angular CLI includes a Model Context Protocol (MCP) server that enables AI assistants (like Claude Code, Cursor, JetBrains AI, etc.) to interact directly with the Angular CLI. It provides tools for code generation, modernizing code, fetching examples, and running builds/tests.
 
 ## Available Tools (Default)
 
@@ -48,9 +48,9 @@ Create a file named `.antigravity/mcp.json` in your project's root:
 }
 ```
 
-### Gemini CLI
+### Claude Code
 
-Create `.gemini/settings.json` in the project root:
+Create `.mcp.json` in the project root (or run `claude mcp add angular-cli -- npx -y @angular/cli mcp`):
 
 ```json
 {

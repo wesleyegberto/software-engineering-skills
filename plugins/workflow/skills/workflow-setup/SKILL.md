@@ -1,6 +1,6 @@
 ---
 name: workflow-setup
-description: One-time, idempotent setup of a project for the workflow plugin. Asks what to set up - the workspace structure (.specs/features/, .specs/fixes/, docs/project/, docs/business/ and a block in CLAUDE.md, AGENTS.md or GEMINI.md), the stacks and agents (detects each project's stack and the agent that runs it), the factory for autonomous mode (what the headless agents load, validation groups per project, .wfactory/resolution.toml) and an environment check (python3, git, uv, claude, tmux, gh). Use when the user says "setup workflow", "configure the workflow", "configure the workflow folders", "map my skills to stacks", "point CLAUDE.md to the specs", or when starting to use /workflow-* skills in a project.
+description: One-time, idempotent setup of a project for the workflow plugin. Asks what to set up - the workspace structure (.specs/features/, .specs/fixes/, docs/project/, docs/business/ and a block in CLAUDE.md or AGENTS.md), the stacks and agents (detects each project's stack and the agent that runs it), the factory for autonomous mode (what the headless agents load, validation groups per project, .wfactory/resolution.toml) and an environment check (python3, git, uv, claude, tmux, gh). Use when the user says "setup workflow", "configure the workflow", "configure the workflow folders", "map my skills to stacks", "point CLAUDE.md to the specs", or when starting to use /workflow-* skills in a project.
 metadata:
   scope: workflow
   author: Wesley Egberto
@@ -31,7 +31,7 @@ It is safe to run again: it only updates its own blocks and files, and never ove
 ## Step 0 — Inspect the project
 
 At the repository root, check:
-- which instruction files exist: `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`;
+- which instruction files exist: `CLAUDE.md`, `AGENTS.md`;
 - whether a block between `<!-- workflow:start -->` and `<!-- workflow:end -->` already exists in them;
 - which folder the factory uses: `$WFACTORY_DIR` if set, else the `wfactory_dir` of an existing `.specs/features/*/factory.json` (its `policy`), else `.wfactory`; and whether `.gitignore` already ignores it (`git check-ignore -q <folder>/x`);
 - which of the four folders already exist, and whether `docs/project/` already has files (the convention uses names like `overview.md`, `tech-stack.md`, `system-architecture.md`, `data-architecture.md`, `api-strategy.md`, `deployment-strategy.md`, `development-workflow.md`).
@@ -45,7 +45,7 @@ If a block already exists, tell the user this is an update and which parts will 
 **Workspace questions.** Only when *Workspace structure* is chosen, ask up to 3 questions in a single prompt; pre-select the recommended answers:
 
 1. **Folders to enable** (multi-select): the four above. Recommended: all.
-2. **Instruction files to write**: `CLAUDE.md` (recommended), `AGENTS.md`, `GEMINI.md`. Multi-select; only offer files that make sense for the project, and mention that a missing file will be created.
+2. **Instruction files to write**: `CLAUDE.md` (recommended), `AGENTS.md`. Multi-select; only offer files that make sense for the project, and mention that a missing file will be created.
 3. **Version `docs/business/` in git?** Only if business docs are enabled. If the user answers no, add `docs/business/` to `.gitignore`.
 
 Skip a question when the user already answered it in the request. The questions of the other parts are asked in their own steps, only when chosen.

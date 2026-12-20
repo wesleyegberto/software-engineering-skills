@@ -29,18 +29,18 @@ When asked to create a new Angular project, you must determine the correct execu
 **Step 1: Check for an explicit user version.**
 
 - **IF** the user requests a specific version (e.g., Angular 15), bypass local installations and strictly use `npx`.
-- **Command:** `npx @angular/cli@<requested_version> new <project-name> --interactive=false --ai-config=<agents|claude|copilot|cursor|gemini|jetbrains|windsurf|none>`
+- **Command:** `npx @angular/cli@<requested_version> new <project-name> --interactive=false --ai-config=<agents|claude|copilot|cursor|jetbrains|windsurf|none>`
 
 **Step 2: Check for an existing Angular installation.**
 
 - **IF** no specific version is requested, run `ng version` in the terminal to check if the Angular CLI is already installed on the system.
 - **IF** the command succeeds and returns an installed version, use the local/global installation directly.
-- **Command:** `ng new <project-name> --interactive=false --ai-config=<agents|claude|copilot|cursor|gemini|jetbrains|windsurf|none>`
+- **Command:** `ng new <project-name> --interactive=false --ai-config=<agents|claude|copilot|cursor|jetbrains|windsurf|none>`
 
 **Step 3: Fallback to Latest.**
 
 - **IF** no specific version is requested AND the `ng version` command fails (indicating no Angular installation exists), you must use `npx` to fetch the latest version.
-- **Command:** `npx @angular/cli@latest new <project-name> --interactive=false --ai-config=<agents|claude|copilot|cursor|gemini|jetbrains|windsurf|none>`
+- **Command:** `npx @angular/cli@latest new <project-name> --interactive=false --ai-config=<agents|claude|copilot|cursor|jetbrains|windsurf|none>`
 
 **After `ng new`:**
 

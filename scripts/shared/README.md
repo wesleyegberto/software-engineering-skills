@@ -227,7 +227,7 @@ worktree.sh [--root DIR] [--tool-dir DIR] status --spec <spec folder>
 worktree.sh [--root DIR] [--tool-dir DIR] finish merge|pr|keep --spec <spec folder> [-m "<commit message>"]
 ```
 
-`--tool-dir` is the project folder of the AI tool running the skill, where the worktrees live: `.claude` (Claude Code), `.codex` (Codex), `.cursor` (Cursor), `.gemini`, `.agents`, ... It must be a single folder name relative to the root. Default: `$WORKFLOW_TOOL_DIR`, else `.claude` inside Claude Code (`CLAUDECODE` is set), else `.agents`. Pass the same value to every command of a feature: `status` and `finish` find the worktree through it.
+`--tool-dir` is the project folder of the AI tool running the skill, where the worktrees live: `.claude` (Claude Code), `.codex` (Codex), `.cursor` (Cursor), `.agents`, ... It must be a single folder name relative to the root. Default: `$WORKFLOW_TOOL_DIR`, else `.claude` inside Claude Code (`CLAUDECODE` is set), else `.agents`. Pass the same value to every command of a feature: `status` and `finish` find the worktree through it.
 
 | Command | Effect | Output / exit |
 |---------|--------|---------------|

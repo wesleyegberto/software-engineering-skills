@@ -177,7 +177,7 @@ The rules, the command list and the conventions are in [`agents/factory-conducto
 **Goal:** prepare a project once, and again whenever you want to change it. It is idempotent: it only updates its own blocks and never overwrites your files.
 
 **How it works:** it asks what to set up (all four are pre-selected), then runs only those parts.
-- **Workspace structure:** creates `.specs/features/`, `.specs/fixes/`, `docs/project/` and `docs/business/`, and writes a short block between `<!-- workflow:start -->` and `<!-- workflow:end -->` in `CLAUDE.md` (optionally `AGENTS.md` and `GEMINI.md`) that points agents to them.
+- **Workspace structure:** creates `.specs/features/`, `.specs/fixes/`, `docs/project/` and `docs/business/`, and writes a short block between `<!-- workflow:start -->` and `<!-- workflow:end -->` in `CLAUDE.md` (optionally `AGENTS.md`) that points agents to them.
 - **Stacks and agents:** detects the stack of each project, shows the agent that runs it and warns about a missing plugin.
 - **Factory (autonomous mode):** checks `uv`, `claude` and `git`, then walks you through what the headless agents load: your own skills and MCP servers per stack and task, and the validation group of each project in a monorepo. The result is `.wfactory/resolution.toml`.
 - **Environment check:** reports `python3`, `git`, `tmux`, `uv`, `claude` and `gh`, and what each one unlocks. It installs nothing.

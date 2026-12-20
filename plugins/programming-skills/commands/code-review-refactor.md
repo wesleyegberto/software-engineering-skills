@@ -12,7 +12,7 @@ $ARGUMENTS
 - Empty: the current changes — `git diff HEAD` plus the untracked files (`git status --porcelain`; open them with Read).
 - A file or directory: those files. A branch or git range: `git diff <range>`. Pasted code: that code.
 
-Read the project's conventions first when they exist (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, linter config, neighboring code): they win over generic advice.
+Read the project's conventions first when they exist (`CLAUDE.md`, `AGENTS.md`, linter config, neighboring code): they win over generic advice.
 
 ## Criteria
 

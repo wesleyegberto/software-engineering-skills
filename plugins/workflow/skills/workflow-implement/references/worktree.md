@@ -2,7 +2,7 @@
 
 Used by `workflow-implement` Step 0.5 and the final report.
 
-The session never changes directory. `scripts/worktree.sh` (in this skill's `scripts/` folder; resolve it from the skill's base directory, like `verify.sh`) creates the worktree and prints its path, and every later step works on that path explicitly. Below, `<script>` is `bash <workflow-implement base dir>/scripts/worktree.sh --tool-dir <tool dir>` and `<spec>` is `.specs/features/<date>-<feature-name>`. `<tool dir>` is the project folder of the AI tool you run in: `.claude` (Claude Code), `.codex` (Codex), `.cursor` (Cursor), or your tool's own folder (`.gemini`, `.agents`, ...). Use the same value in every command of the feature.
+The session never changes directory. `scripts/worktree.sh` (in this skill's `scripts/` folder; resolve it from the skill's base directory, like `verify.sh`) creates the worktree and prints its path, and every later step works on that path explicitly. Below, `<script>` is `bash <workflow-implement base dir>/scripts/worktree.sh --tool-dir <tool dir>` and `<spec>` is `.specs/features/<date>-<feature-name>`. `<tool dir>` is the project folder of the AI tool you run in: `.claude` (Claude Code), `.codex` (Codex), `.cursor` (Cursor), or your tool's own folder (`.agents`, ...). Use the same value in every command of the feature.
 
 ## Setup
 

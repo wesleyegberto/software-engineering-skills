@@ -19,7 +19,7 @@
 #
 # <spec folder> is .specs/features/<date>-<slug> (relative to the root, or absolute).
 # --tool-dir is the AI tool's project folder that holds the worktrees: .claude (Claude Code),
-# .codex (Codex), .cursor (Cursor), .gemini, .agents, ... Default: $WORKFLOW_TOOL_DIR, else
+# .codex (Codex), .cursor (Cursor), .agents, ... Default: $WORKFLOW_TOOL_DIR, else
 # .claude inside Claude Code (CLAUDECODE is set), else .agents. Pass the same value to every
 # command of a feature.
 # Branch feature/<date>-<slug>, path <root>/<tool dir>/worktrees/feature-<date>-<slug>, created
