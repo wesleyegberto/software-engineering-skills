@@ -1,248 +1,132 @@
 ---
 name: java-spring-boot-security
-description: Spring Security best practices for authn/authz, validation, CSRF, secrets, headers, rate limiting, and dependency security in Java Spring Boot services.
+description: Use when adding or reviewing security in a Java Spring Boot service — authentication (OAuth2 resource server, JWT, sessions, MFA), authorization (@PreAuthorize, roles, ownership checks), input validation, CSRF, CORS, security headers, secrets, rate limiting, file uploads, PII in logs and dependency CVEs. Holds the rules and the release checklist, with a catalog of implementation code in references.
 metadata:
   scope: implementation
-  version: "1.0.0"
-  related-skills: java-spring-boot-expert, java-feature-development
+  version: "2.0.0"
+  related-skills: java-spring-boot-expert, java-spring-boot-testing, java-code-review, java-feature-development
 ---
 
-# Spring Boot Security Review
+# Spring Boot Security
 
-Use when adding auth, handling input, creating endpoints, or dealing with secrets.
+Single source for security in Spring Boot 3.x and 4.x services: the rules, the review checklist and the implementation code. `java-spring-boot-expert` covers the rest of the stack and points here for anything security-related.
 
-## When to Activate
+## References
 
-- Adding authentication (JWT, OAuth2, session-based)
-- Implementing authorization (@PreAuthorize, role-based access)
-- Validating user input (Bean Validation, custom validators)
-- Configuring CORS, CSRF, or security headers
-- Managing secrets (Vault, environment variables)
-- Adding rate limiting or brute-force protection
-- Scanning dependencies for CVEs
+Load only what the task needs.
+
+| Topic | Reference | Load When |
+|-------|-----------|-----------|
+| Implementation code | `references/implementation.md` | Filter chain, OAuth2 resource server, self-issued JWT with refresh rotation, CORS bean, ownership checks in method security, WebFlux, security tests |
+| MFA | `references/mfa.md` | Boot 4 / Security 7: `@EnableMultiFactorAuthentication`, one-time tokens, step-up authentication |
+
+## Operating Rules
+
+1. **Detect the baseline first**: Boot 3.x (Security 6) or 4.x (Security 7), MVC or WebFlux, and what already authenticates requests (identity provider, filter, session). Extend the project's mechanism instead of adding a second one.
+2. **Prefer the framework to custom code.** An OAuth2 resource server beats a hand-written JWT filter; `PasswordEncoder` beats manual hashing; `@Valid` beats manual checks.
+3. **Deny by default.** Every chain ends with `anyRequest().authenticated()` (or `denyAll()`); open paths one by one.
+4. **Never trust the client**: identity comes from the authenticated principal, never from a request field (`userId` in the body or path is a claim to verify, not a fact).
 
 ## Authentication
 
-- Prefer stateless JWT or opaque tokens with revocation list
-- Use `httpOnly`, `Secure`, `SameSite=Strict` cookies for sessions
-- Validate tokens with `OncePerRequestFilter` or resource server
+- Prefer an OAuth2 resource server (`issuer-uri`, audience check) when an identity provider exists. Self-issued JWT is the fallback and has more ways to go wrong.
+- Self-issued tokens: short-lived access token (5-15 min), single-use rotating refresh token stored server-side, a `token_use` claim so an access token cannot be used as a refresh token. Prefer asymmetric keys (JWKS) when other services validate the token; a symmetric secret needs at least 256 bits, from the environment or a vault.
+- Browser sessions: `HttpOnly`, `Secure` and `SameSite` cookies.
+- Logout for stateless JWT means revoking the refresh token. Clearing the `SecurityContext` does nothing.
+- Return the same error for unknown user and wrong password, and the same response for an existing and a new email on registration (no user enumeration).
+- Never log a token, a password or the `Authorization` header, including on validation failures.
 
-```java
-@Component
-public class JwtAuthFilter extends OncePerRequestFilter {
-  private final JwtService jwtService;
-
-  public JwtAuthFilter(JwtService jwtService) {
-    this.jwtService = jwtService;
-  }
-
-  @Override
-  protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
-      FilterChain chain) throws ServletException, IOException {
-    String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-    if (header != null && header.startsWith("Bearer ")) {
-      String token = header.substring(7);
-      Authentication auth = jwtService.authenticate(token);
-      SecurityContextHolder.getContext().setAuthentication(auth);
-    }
-    chain.doFilter(request, response);
-  }
-}
-```
+Code: `references/implementation.md` → sections 2 to 4. MFA: `references/mfa.md`.
 
 ## Authorization
 
-- Enable method security: `@EnableMethodSecurity`
-- Use `@PreAuthorize("hasRole('ADMIN')")` or `@PreAuthorize("@authz.canEdit(#id)")`
-- Deny by default; expose only required scopes
+- Enable `@EnableMethodSecurity` and put the guard on the **service** method, so controllers, listeners and schedulers all go through it.
+- Use `@PreAuthorize` and check ownership **before** the work. `@PostAuthorize` runs after the method, so a write has already happened when it fails; use it only on reads.
+- The principal is a `String` or a `Jwt`, not your user entity: `authentication.principal.id` does not exist (on a `Jwt` it is the `jti`). Resolve ownership in a bean, `@authz.isSelf(#userId, authentication)`.
+- Authorization decides who may call, not which rows they see. Filter lists in the query (`WHERE owner_id = :id`), not with `@PostFilter` on a full table load.
+- Expose only the roles and scopes the endpoint needs; do not reuse an admin role for convenience.
 
-```java
-@RestController
-@RequestMapping("/api/admin")
-public class AdminController {
-
-  @PreAuthorize("hasRole('ADMIN')")
-  @GetMapping("/users")
-  public List<UserDto> listUsers() {
-    return userService.findAll();
-  }
-
-  @PreAuthorize("@authz.isOwner(#id, authentication)")
-  @DeleteMapping("/users/{id}")
-  public ResponseEntity<Void> deleteUser(@PathVariable Long id) {
-    userService.delete(id);
-    return ResponseEntity.noContent().build();
-  }
-}
-```
+Code: `references/implementation.md` → section 6.
 
 ## Input Validation
 
-- Use Bean Validation with `@Valid` on controllers
-- Apply constraints on DTOs: `@NotBlank`, `@Email`, `@Size`, custom validators
-- Sanitize any HTML with a whitelist before rendering
+- `@Valid` on every `@RequestBody`, `@Validated` on path and query parameters, and a constraint on every DTO field.
+- Bound everything an attacker can inflate: string length, collection size, page size, upload size.
+- Sanitize HTML with an allow-list before storing or rendering it.
+- Never bind request bodies to JPA entities (mass assignment); use request DTOs.
+- Native queries use `:param` bindings; never concatenate user input into a query. `ORDER BY` columns come from an allow-list, since they cannot be bound.
 
-```java
-// BAD: No validation
-@PostMapping("/users")
-public User createUser(@RequestBody UserDto dto) {
-  return userService.create(dto);
-}
+## Passwords
 
-// GOOD: Validated DTO
-public record CreateUserDto(
-    @NotBlank @Size(max = 100) String name,
-    @NotBlank @Email String email,
-    @NotNull @Min(0) @Max(150) Integer age
-) {}
+- Hash with the `PasswordEncoder` bean, never plaintext, never your own hashing. `PasswordEncoderFactories.createDelegatingPasswordEncoder()` lets you change the algorithm later without a data migration.
+- Enforce a minimum length and reject known breached passwords on new credentials.
 
-@PostMapping("/users")
-public ResponseEntity<UserDto> createUser(@Valid @RequestBody CreateUserDto dto) {
-  return ResponseEntity.status(HttpStatus.CREATED)
-      .body(userService.create(dto));
-}
-```
+## CSRF
 
-## SQL Injection Prevention
+- Browser sessions or forms (cookie-based auth): keep CSRF enabled and send the token in forms or headers.
+- Stateless API authenticated only by a Bearer token, no session cookie: disable CSRF and keep `SessionCreationPolicy.STATELESS`.
+- If an endpoint accepts both a cookie and a Bearer token, CSRF stays enabled.
 
-- Use Spring Data repositories or parameterized queries
-- For native queries, use `:param` bindings; never concatenate strings
+## CORS
 
-```java
-// BAD: String concatenation in native query
-@Query(value = "SELECT * FROM users WHERE name = '" + name + "'", nativeQuery = true)
+- Configure CORS once, in the security filter chain (`CorsConfigurationSource` bean), not per controller.
+- Explicit origins per environment from configuration. Never `*` in production, and never a wildcard header list together with `allowCredentials(true)`.
 
-// GOOD: Parameterized native query
-@Query(value = "SELECT * FROM users WHERE name = :name", nativeQuery = true)
-List<User> findByName(@Param("name") String name);
-
-// GOOD: Spring Data derived query (auto-parameterized)
-List<User> findByEmailAndActiveTrue(String email);
-```
-
-## Password Encoding
-
-- Always hash passwords with BCrypt or Argon2 — never store plaintext
-- Use `PasswordEncoder` bean, not manual hashing
-
-```java
-@Bean
-public PasswordEncoder passwordEncoder() {
-  return new BCryptPasswordEncoder(12); // cost factor 12
-}
-
-// In service
-public User register(CreateUserDto dto) {
-  String hashedPassword = passwordEncoder.encode(dto.password());
-  return userRepository.save(new User(dto.email(), hashedPassword));
-}
-```
-
-## CSRF Protection
-
-- Controllers that serve browser sessions or forms (cookie-based auth): keep CSRF enabled and send the token in forms/headers
-- REST controllers authenticated only by a Bearer token (stateless, no session cookie): disable CSRF and rely on stateless auth
-
-```java
-http
-  .csrf(csrf -> csrf.disable())
-  .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
-```
-
-## Secrets Management
-
-- No secrets in source; load from env or vault
-- Keep `application.yml` free of credentials; use placeholders
-- Rotate tokens and DB credentials regularly
-
-```yaml
-# BAD: Hardcoded in application.yml
-spring:
-  datasource:
-    password: mySecretPassword123
-
-# GOOD: Environment variable placeholder
-spring:
-  datasource:
-    password: ${DB_PASSWORD}
-
-# GOOD: Spring Cloud Vault integration
-spring:
-  cloud:
-    vault:
-      uri: https://vault.example.com
-      token: ${VAULT_TOKEN}
-```
+Code: `references/implementation.md` → section 5.
 
 ## Security Headers
 
-```java
-http
-  .headers(headers -> headers
-    .contentSecurityPolicy(csp -> csp
-      .policyDirectives("default-src 'self'"))
-    .frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin)
-    .xssProtection(Customizer.withDefaults())
-    .referrerPolicy(rp -> rp.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)));
-```
+Spring Security sends the safe defaults (`X-Content-Type-Options`, `Cache-Control`, HSTS over HTTPS, `X-Frame-Options`); do not turn them off. Add a `Content-Security-Policy` (`default-src 'none'` is enough for a pure JSON API) and a `Referrer-Policy`. `X-XSS-Protection` is obsolete.
 
-## CORS Configuration
+## Secrets
 
-- Configure CORS at the security filter level, not per-controller
-- Restrict allowed origins — never use `*` in production
-
-```java
-@Bean
-public CorsConfigurationSource corsConfigurationSource() {
-  CorsConfiguration config = new CorsConfiguration();
-  config.setAllowedOrigins(List.of("https://app.example.com"));
-  config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE"));
-  config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
-  config.setAllowCredentials(true);
-  config.setMaxAge(3600L);
-
-  UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-  source.registerCorsConfiguration("/api/**", config);
-  return source;
-}
-
-// In SecurityFilterChain:
-http.cors(cors -> cors.configurationSource(corsConfigurationSource()));
-```
+- No secrets in source, in `application.yml`, in images or in logs; only `${PLACEHOLDER}` values in the repository, resolved from the environment or a vault.
+- Separate secrets per environment, and rotate tokens and database credentials on a schedule.
+- Never expose `/actuator/env`, `/actuator/configprops` or `/actuator/heapdump` to untrusted callers.
 
 ## Rate Limiting
 
-- Apply gateway-level limits or Bucket4j on expensive endpoints
-- Log and alert on bursts; return 429 with retry hints
-- Implementation (including the client-IP and proxy caveats): `java-spring-boot-expert` → `references/patterns.md` ("Rate Limiting")
+- Gateway-level limits, or Bucket4j on expensive endpoints. Always on login, registration, refresh and password reset.
+- Return 429 with `Retry-After`; log and alert on bursts.
+- Implementation, including the client-IP and proxy caveats: `java-spring-boot-expert` → `references/patterns.md` ("Rate Limiting").
 
-## Dependency Security
+## Errors
 
-- Run OWASP Dependency Check / Snyk in CI
-- Keep Spring Boot and Spring Security on supported versions
-- Fail builds on known CVEs
+- Return a generic message and a stable error code; never a stack trace, SQL, class name or "user not found" detail. Map exceptions in one `@RestControllerAdvice` (`java-spring-boot-expert` → `references/web.md`).
+- 401 means "who are you", 403 means "you may not". For resources the caller may not know exist, prefer 404 over 403.
 
 ## Logging and PII
 
-- Never log secrets, tokens, passwords, or full PAN data
-- Redact sensitive fields; use structured JSON logging
+- Never log secrets, tokens, passwords or full card numbers. Redact or mask personal data (document numbers, email, phone).
+- Log security events: login success and failure, refresh reuse, access denied, role changes. Structured JSON, with a correlation id.
 
 ## File Uploads
 
-- Validate size, content type, and extension
-- Store outside web root; scan if required
+- Validate size, extension and content type, and check the real content (magic bytes), not the client-supplied `Content-Type`.
+- Generate the stored file name; never use the client name for the path (path traversal). Store outside the web root, scan if required.
+- Set `spring.servlet.multipart.max-file-size` and `max-request-size`.
+
+## Dependencies
+
+Run OWASP Dependency-Check, Snyk or Dependabot in CI, fail the build on known CVEs above the agreed severity, and keep Spring Boot and Spring Security on supported versions.
+
+## Testing
+
+Cover for each protected endpoint: no credentials (401), wrong role (403), right role (200) and another user's resource (403 or 404). Code: `references/implementation.md` → section 8; test layers: `java-spring-boot-testing`.
 
 ## Checklist Before Release
 
-- [ ] Auth tokens validated and expired correctly
-- [ ] Authorization guards on every sensitive path
-- [ ] All inputs validated and sanitized
-- [ ] No string-concatenated SQL
-- [ ] CSRF posture correct for app type
-- [ ] Secrets externalized; none committed
-- [ ] Security headers configured
-- [ ] Rate limiting on APIs
+- [ ] Auth tokens validated (signature, issuer, audience, expiry) and typed (access vs refresh)
+- [ ] Refresh tokens single-use and revocable; logout revokes them
+- [ ] Authorization enforced in the service layer, ownership checked before the work
+- [ ] Chain ends with `anyRequest().authenticated()`; actuator exposure limited
+- [ ] Inputs validated and bounded; request DTOs, not entities; no concatenated SQL
+- [ ] CSRF posture correct for the app type; CORS origins explicit per environment
+- [ ] Secrets externalized; none committed or logged
+- [ ] Security headers configured; rate limiting on auth and expensive endpoints
+- [ ] Error responses leak no internals or user existence
 - [ ] Dependencies scanned and up to date
-- [ ] Logs free of sensitive data
+- [ ] Logs free of sensitive data; security events logged
+- [ ] Security tests cover 401, 403 and cross-user access
 
-**Remember**: Deny by default, validate inputs, least privilege, and secure-by-configuration first.
+**Remember**: deny by default, validate inputs, least privilege, and prefer the framework to custom code.

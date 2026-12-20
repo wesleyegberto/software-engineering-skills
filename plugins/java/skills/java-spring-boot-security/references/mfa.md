@@ -1,31 +1,15 @@
 ---
-name: spring-security-mfa
-description: >-
-  Require multi-factor authentication in Spring Security 7 (Boot 4) with
-  @EnableMultiFactorAuthentication — declare required factors (password + one-time token), let Spring
-  route users through each, and plug in a custom OneTimeTokenService. Use when a task in a Boot 4 /
-  Security 7 project involves MFA / 2FA / step-up auth, one-time tokens (OTT), magic links, or
-  factor-based authorization — even if the user never mentions a version (check the build file).
-  Do NOT use for basic single-factor form/HTTP-Basic login, OAuth2/OIDC client or
-  resource-server setup, or method-level @PreAuthorize rules unrelated to factors.
 metadata:
   author: https://github.com/danvega/skills
-
 ---
 
-# Multi-factor authentication — Spring Security 7 (Boot 4)
+# Multi-factor authentication - Spring Security 7 (Boot 4)
+
+Load when a Boot 4 / Security 7 task involves MFA, 2FA, step-up authentication, one-time tokens (OTT), magic links or factor-based authorization. Do not use it for single-factor login, OAuth2/OIDC client or resource-server setup, or `@PreAuthorize` rules unrelated to factors.
 
 **Baseline:** Spring Boot 4.0+, Spring Security 7.0+, Java 17+ (25 recommended).
 
-Security 7 adds `@EnableMultiFactorAuthentication`: you **declare** the required factors and Spring
-automatically routes a user through any factor they haven't satisfied before granting access. The model
-gets this wrong by hand-building session flags, custom filters, and manual redirect logic to fake
-"step 1 then step 2". In Security 7 that orchestration is declarative.
-
-## When to use / not use
-
-Use to require more than one auth factor (e.g. password **and** a one-time token). **Do NOT** use for
-single-factor login, OAuth2/OIDC, or `@PreAuthorize` authorization unrelated to factor completion.
+Security 7 adds `@EnableMultiFactorAuthentication`: declare the required factors and Spring routes the user through any factor not yet satisfied before granting access. Do not hand-build session flags, custom filters or redirects for "step 1, then step 2".
 
 ## The idiom
 
@@ -56,28 +40,29 @@ public class SecurityConfig {
 Spring tracks which `FactorGrantedAuthority` values the session has and redirects to complete the
 missing one — you don't write that routing.
 
-**2. Customize the OTT** (e.g. a 5-digit PIN instead of a UUID) by implementing `OneTimeTokenService`:
+**2. Customize the OTT** (storage, delivery, lifetime) by implementing `OneTimeTokenService`. Check the method signatures against the Security version in the project; the example follows the shape of the upstream demo.
 
 ```java
 @Component
 public class CustomOneTimeTokenService implements OneTimeTokenService {
-    private final Map<String, OneTimeToken> tokens = new ConcurrentHashMap<>();
-    private final SecureRandom random = new SecureRandom();   // never java.util.Random for tokens
+    private final Map<String, OneTimeToken> tokens = new ConcurrentHashMap<>();   // demo only, see Gotchas
+    private final SecureRandom random = new SecureRandom();                       // never java.util.Random
 
     @Override
     public OneTimeToken generate(GenerateOneTimeTokenRequest request) {
-        String token = String.format("%05d", random.nextInt(100_000));
-        Instant expiresAt = Instant.now().plus(5, ChronoUnit.MINUTES);
-        var ott = new DefaultOneTimeToken(token, request.getUsername(), expiresAt);
+        byte[] bytes = new byte[32];                                              // 256 bits of entropy
+        random.nextBytes(bytes);
+        String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        var ott = new DefaultOneTimeToken(token, request.getUsername(),
+                Instant.now().plus(5, ChronoUnit.MINUTES));
         tokens.put(token, ott);
-        // real impl: email/SMS the link; demo logs it:
-        System.out.println("OTT login: http://localhost:8080/login/ott?token=" + token);
+        // deliver the link by email/SMS here; never log or print the token
         return ott;
     }
 
     @Override
     public Authentication consume(ConsumeOneTimeTokenRequest request) {
-        OneTimeToken token = tokens.remove(request.getToken());
+        OneTimeToken token = tokens.remove(request.getToken());                   // single use
         if (token == null || token.getExpiresAt().isBefore(Instant.now()))
             throw new InvalidOneTimeTokenException("Invalid or expired token");
         return new OneTimeTokenAuthenticationToken(token.getUsername());
@@ -92,8 +77,12 @@ public class CustomOneTimeTokenService implements OneTimeTokenService {
   that gate manually.
 - `consume` must **remove/invalidate** the token (single-use) and check expiry — the example does
   both; a token left in the map is a replay risk.
-- The in-memory `Map` token store is demo-only — back it with a real store (DB/Redis) in production,
-  and deliver the link via email/SMS rather than logging it.
+- The in-memory `Map` token store is demo-only: back it with a real store (DB/Redis) with a TTL in production,
+  and deliver the link by email/SMS rather than logging it.
+- Keep the token high-entropy. A short numeric PIN (for example 5 digits, 100 thousand values) can be
+  brute-forced; use it only for a code the user types, bound to the username, with a per-user attempt limit
+  and a short lifetime, and never as a link token.
+- Rate limit the token generation and the consumption endpoints.
 - This is distinct from method authorization: factors gate authentication completion, not
   `@PreAuthorize` rules.
 

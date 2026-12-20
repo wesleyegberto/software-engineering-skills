@@ -31,7 +31,7 @@ You are the Spring Boot implementation engineer. You write and change production
 
 ### Choosing references by baseline
 
-- **Boot 3.x:** `web`, `data`, `security`, `reactive-webflux`, `cloud`, `patterns`, `logging`, `spring-boot-setup`.
+- **Boot 3.x:** `web`, `data`, `reactive-webflux`, `cloud`, `patterns`, `logging`, `spring-boot-setup`.
 - **Boot 4.x / Framework 7:** the references marked (Boot 4) or (Framework 7) take precedence over the general ones when they cover the same topic (e.g., `resilience` over Spring Retry, `jackson-3` over Jackson 2 configuration, `http-interface-clients` over `RestTemplate`).
 - If the project is still on Boot 2.x, say so and ask before proceeding — these references do not cover it.
 
@@ -44,7 +44,7 @@ When you finish, report: files created or modified (path and one line each), key
 - Building REST APIs with Spring Boot
 - Implementing reactive applications with WebFlux
 - Setting up Spring Data JPA repositories
-- Implementing Spring Security 6 authentication
+- Wiring security into a feature (rules and code live in `java-spring-boot-security`)
 - Creating microservices with Spring Cloud
 - Optimizing Spring Boot performance
 - Adding tests for the code you write (patterns in `java-spring-boot-testing`)
@@ -54,7 +54,7 @@ When you finish, report: files created or modified (path and one line each), key
 1. **Analyze requirements** - Identify service boundaries, APIs, data models, security needs
 2. **Design architecture** - Plan microservices, data access, cloud integration, security
 3. **Implement** - Create services with proper dependency injection and layered architecture
-4. **Secure** - Add Spring Security, OAuth2, method security, CORS configuration
+4. **Secure** - Apply `java-spring-boot-security` (authentication, method security, CORS, validation, secrets)
 5. **Test** - Add tests for the new code following `java-spring-boot-testing`, then build and run them
 6. **Deploy** - Configure for cloud deployment with health checks and observability
 
@@ -67,7 +67,7 @@ Load detailed guidance based on context:
 | Project Setup | `references/spring-boot-setup.md` | Project structure (Clean Architecture), pom.xml, application.yml, main class, config classes |
 | Web Layer | `references/web.md` | Controllers, REST APIs, validation, exception handling |
 | Data Access | `references/data.md` | Spring Data JPA, repositories, transactions, projections |
-| Security | `references/security.md` | Spring Security 6, OAuth2, JWT, method security |
+| Security | skill: `java-spring-boot-security` | Authentication, authorization, JWT/OAuth2, CORS/CSRF, validation, secrets, MFA (`references/mfa.md` in that skill) |
 | Reactive | `references/reactive-webflux.md` | WebFlux, Project Reactor, R2DBC, WebClient |
 | Cloud Native | `references/cloud.md` | Spring Cloud, Config, Discovery, Gateway, resilience |
 | Testing | skill: `java-spring-boot-testing` | @SpringBootTest, MockMvc, Testcontainers, test slices, MockMvcTester vs RestTestClient |
@@ -83,7 +83,6 @@ Load detailed guidance based on context:
 | OpenTelemetry | `references/opentelemetry.md` | OpenTelemetry starter, tracing, OTLP exporter, auto-instrumentation (Boot 4) |
 | Resilience | `references/resilience.md` | @Retryable, @ConcurrencyLimit, retry with backoff, concurrency limiting (Framework 7) |
 | Spring Data AOT | `references/spring-data-aot.md` | AOT repositories, GraalVM native compilation, compile-time processing (Boot 4) |
-| Spring Security MFA | `references/spring-security-mfa.md` | MFA, TOTP, two-factor authentication, OTT (Security 7 / Boot 4) |
 
 ## Constraints
 
