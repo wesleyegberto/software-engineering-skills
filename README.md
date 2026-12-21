@@ -3,7 +3,9 @@
 <img src="docs/assets/banner.svg" alt="software-engineering-skills: agents, commands and skills that make AI coding agents work the way experienced engineers do" width="100%">
 
 ![GitHub Stars](https://img.shields.io/github/stars/wesleyegberto/software-engineering-skills?style=flat-square) ![License](https://img.shields.io/github/license/wesleyegberto/software-engineering-skills?style=flat-square)
+
 ![Claude Code](https://img.shields.io/badge/Claude%20Code-plugin-black?style=flat-square) ![Cursor](https://img.shields.io/badge/Cursor-plugin-black?style=flat-square) ![Codex](https://img.shields.io/badge/Codex-plugin-black?style=flat-square) ![Antigravity](https://img.shields.io/badge/Antigravity-plugin-black?style=flat-square)
+
 ![Agents](https://img.shields.io/badge/🤖_agents-40-1f6feb?style=flat-square) ![Commands](https://img.shields.io/badge/⚡_commands-47-d29922?style=flat-square) ![Skills](https://img.shields.io/badge/🧰_skills-125-2da44e?style=flat-square)
 
 [Why](#why-a-harness) · [Quick start](#quick-start) · [Plugins](#quick-plugin-reference) · [Workflow](#workflow--development-lifecycle-orchestration) · [Install](#install) · [Contributing](#contributing)
