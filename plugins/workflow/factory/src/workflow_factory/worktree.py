@@ -88,7 +88,7 @@ def ensure(repo: Path, feature: str, slug: str, dep_branches: list[str],
     with _CREATE:
         if not path.exists():
             if _git(repo, "rev-parse", "--verify", "HEAD", check=False).returncode != 0:
-                raise WorktreeError("repository has no commits; make an initial commit or use --no-worktree")
+                raise WorktreeError("repository has no commits; make an initial commit or use --no-commit")
             known = _git(repo, "rev-parse", "--verify", f"refs/heads/{branch}", check=False)
             if known.returncode == 0:
                 _git(repo, "worktree", "add", str(path), branch)
@@ -96,6 +96,13 @@ def ensure(repo: Path, feature: str, slug: str, dep_branches: list[str],
                 _git(repo, "worktree", "add", "-b", branch, str(path), base or "HEAD")
     merge(path, dep_branches, branch)
     return path, branch
+
+
+def init_repo(path: Path) -> None:
+    """`git init` plus an empty initial commit, so branches and worktrees have something to start from."""
+    path.mkdir(parents=True, exist_ok=True)
+    _git(path, "init", "-q")
+    _git(path, "commit", "-q", "--allow-empty", "-m", "chore: initial commit")
 
 
 def dirty(path: Path) -> list[str]:

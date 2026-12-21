@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import fcntl
+import json
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -32,6 +33,22 @@ def load(folder: Path) -> Factory:
     factory = Factory.model_validate_json(path.read_text())
     validate_dag(factory)
     return factory
+
+
+def is_discovery(folder: Path) -> bool:
+    """True when the folder's factory.json only marks a feature in discovery."""
+    try:
+        return bool(json.loads((folder / STATE_FILE).read_text()).get("discovery"))
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def init_discovery(folder: Path) -> bool:
+    """Writes a `factory.json` in discovery when the folder has none; True when it did."""
+    if (folder / STATE_FILE).exists():
+        return False
+    save(folder, Factory(feature=folder.name, discovery=True))
+    return True
 
 
 def save(folder: Path, factory: Factory) -> None:
@@ -205,8 +222,12 @@ def _stack(n: Node) -> str:
 
 def render_status(factory: Factory, folder: Path | None = None) -> str:
     """Status table; with the feature folder, unmet scenarios also show their title."""
-    from . import coverage  # coverage -> plan -> stacks: import late, state is imported everywhere
+    from . import coverage, discovery  # coverage -> plan -> stacks: import late, state is imported everywhere
 
+    if factory.discovery and folder is not None:
+        steps = "\n".join(f"- {s.title} ({s.doc}): {s.state}" for s in discovery.steps(folder))
+        return (f"Feature: {factory.feature}\n\n{discovery.label(folder)}\n\n{steps}\n\n"
+                f"The factory has not started. When the documents are approved: `wfactory init {folder}`.")
     lines = [
         f"Feature: {factory.feature}",
         "",
@@ -236,8 +257,8 @@ def render_status(factory: Factory, folder: Path | None = None) -> str:
                      f"`{factory.base_branch}`")
     pol = factory.policy
     lines.append("Isolation: " + ("one worktree per unit" if pol.worktree else
-                                  "in place (units committed one by one on the feature branch)"
-                                  if pol.in_place else "none (project directory, no commits)"))
+                                  "no worktree (units committed one by one on the feature branch)"
+                                  if pol.in_place else "none (project directory, nothing committed)"))
     gates = sorted(factory.policy.active_gates())
     lines.append("Gates: " + (", ".join(gates) if gates else "none (full autonomy)"))
     lines += _integration_lines(factory)

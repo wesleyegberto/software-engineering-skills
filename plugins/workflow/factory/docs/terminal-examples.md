@@ -59,17 +59,17 @@ wfactory run $F
 wfactory run $F
 ```
 
-## 5. On the local branch, without worktrees (`--in-place`)
+## 5. On the local branch, without worktrees (`--no-worktree`)
 
 Check out the branch you want the work on (or stay on the default branch: `init` then creates `feature/<folder>`), commit or stash your changes, and leave the checkout alone while it runs:
 
 ```bash
 git switch my-feature-branch
-wfactory init $F --in-place
+wfactory init $F --no-worktree
 wfactory run $F                  # one commit per unit on my-feature-branch; the PR goes from it
 ```
 
-A unit only starts on a clean checkout; otherwise `run` stops with `attention` and lists the files. See [Isolation](options.md#isolation-worktrees-in-place-or-none).
+A unit only starts on a clean checkout; otherwise `run` stops with `attention` and lists the files. See [Isolation](options.md#isolation-worktrees-the-current-branch-or-no-commits).
 
 ## 6. One terminal for the discovery and the factory (`wfc`)
 

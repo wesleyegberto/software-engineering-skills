@@ -76,7 +76,7 @@ You can write these files with the `workflow-*` skills (the quick start above) o
 
 - **Branches.** On the default branch, `init` creates and checks out `feature/<folder>` and commits the documents there. Each unit runs in its own git worktree and branch (`factory/<feature>/<unit>`). The units are merged into an integration branch, and the pull request carries documents and code into the default branch. See [Branches and documents](docs/internals.md#branches-and-documents).
 - **`.gitignore`.** `init` adds a marked block that keeps the factory folder (`.wfactory/`) and the run state out of git. The feature documents stay versioned. Details in [Configure the factory](docs/configuration.md#what-init-keeps-out-of-git-and-where).
-- **Your checkout.** With worktrees (the default) your checkout stays untouched. With `--in-place` and `--no-worktree` the agents work in it, so leave it alone during the run.
+- **Your checkout.** With worktrees (the default) your checkout stays untouched. With `--no-worktree` and `--no-commit` the agents work in it, so leave it alone during the run.
 - **No sandbox.** The implementer runs shell commands with your permissions. It is told to stay in its workspace, and commit, publish, `gh` and `sudo` are denied.
 
 ## Try it without agents
@@ -198,13 +198,15 @@ Every choice is made when the run is created (`wfactory init`, which the skill r
 | Also stop after every unit | `--autonomy supervised` |
 | Stop at the branch, without publishing or opening a PR | `--no-pr` |
 | Implement several independent units at the same time | `--parallel <n>` (worktrees only) |
-| Run on my local branch, without worktrees | `--in-place` |
+| Run on my local branch, without worktrees | `--no-worktree` |
+| Leave the git history to me (nothing is committed) | `--no-commit` |
+| The project has no git repository | `--git-init` (or nothing: it runs as `--no-commit`) |
 | Let the plan continue the spec's agent session (when I approve the spec quickly) | `--stage-context chain` |
 | Ask the Claude CLI for a 1-hour prompt cache for the agents | `--cache-ttl 1h` |
 | Use a test command other than the detected one | `--test-command "<cmd>"` |
 | Run the end-to-end suite at the end | `--e2e-command "<cmd>"` |
 
-Everything else (`--no-worktree`, `--no-tests`, `--model`, `--base`, `--wfactory-dir`, `--no-gitignore`, and editing `policy` after `init`) is in [Options](docs/options.md). To choose the skills, plugins and MCP servers the agents load, see [Configure the factory](docs/configuration.md).
+Everything else (`--no-tests`, `--model`, `--base`, `--wfactory-dir`, `--no-gitignore`, and editing `policy` after `init`) is in [Options](docs/options.md). To choose the skills, plugins and MCP servers the agents load, see [Configure the factory](docs/configuration.md).
 
 ## Usage scenarios
 
@@ -216,7 +218,7 @@ Each scenario shows what you ask `/workflow-factory` and the flags it passes to 
 | **2. From an approved plan** | `/workflow-factory <folder>` on a folder with `plan.md`, "two units at a time" | `--parallel 2`. It skips the earlier stages and starts at the units |
 | **3. Unattended** | "run it with no stops" | `--autonomy full`; add `--no-pr` to stop at the integration branch |
 | **4. Supervised** | "stop after each unit" | `--autonomy supervised`. After each unit (or parallel batch) you inspect its commit and branch, then continue |
-| **5. On my branch, no worktrees** | "run it on my current branch" | `--in-place`. Check out the branch first and commit or stash your changes. One commit per unit on that branch, and the PR goes from it. A unit starts only on a clean checkout, otherwise the run stops with `attention` ([Isolation](docs/options.md#isolation-worktrees-in-place-or-none)) |
+| **5. On my branch, no worktrees** | "run it on my current branch" | `--no-worktree` (`--in-place` is the same). Check out the branch first and commit or stash your changes. One commit per unit on that branch, and the PR goes from it. A unit starts only on a clean checkout, otherwise the run stops with `attention` ([Isolation](docs/options.md#isolation-worktrees-the-current-branch-or-no-commits)) |
 | **6. A monorepo** | `/workflow-factory <folder>` | see below |
 
 ### A monorepo, one project per folder
@@ -239,7 +241,7 @@ The factory finds the **projects** of the repository (the root and, when the roo
 ## Limits
 
 - One agent adapter for now: Claude Code (see [Agent CLIs](docs/internals.md#agent-clis)).
-- No sandbox: the implementer runs shell commands with the user's permissions. It is told to stay in its workspace, and commit, publish, `gh` and `sudo` are denied. In place and with `--no-worktree` that workspace is your checkout: leave it alone during the run.
+- No sandbox: the implementer runs shell commands with the user's permissions. It is told to stay in its workspace, and commit, publish, `gh` and `sudo` are denied. With `--no-worktree` and `--no-commit` that workspace is your checkout: leave it alone during the run.
 - The integration step has no agent: a merge conflict or a failing suite on the integrated branch is reported for a person to fix.
 - Parallel units need worktrees and share the subscription's usage limit and may be slowed by rate limits.
 - The agents have no MCP servers unless the resolution lists them ([Configure the factory](docs/configuration.md)), so by default they cannot reach Jira or other connectors; import the issue with `/workflow-intake` first.

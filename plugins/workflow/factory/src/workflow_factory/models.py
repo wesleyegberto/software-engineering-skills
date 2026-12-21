@@ -100,6 +100,9 @@ class Policy(BaseModel):
     # `[e2e]` scenarios); None: not run, and the integration warns when the spec has such scenarios
     e2e_command: str | None = None
     max_test_fix_rounds: int = Field(2, ge=0)  # fix rounds after a failing suite
+    # rounds of `wfactory fix` at the verify gate: the person asks for the findings to be fixed on the
+    # integration branch, the feature is verified again; 0 turns it off
+    max_verify_fix_rounds: int = Field(2, ge=0)
     test_timeout_s: int = Field(900, ge=1)
     # project folder -> checks run after its tests pass (the project's validation group:
     # lint, types, build); filled from `projects.<folder>.validate` of .wfactory/resolution.toml
@@ -378,6 +381,7 @@ class Verification(BaseModel):
     result: VerifyResult | None = None
     report: str | None = None  # verify.md in the feature folder
     attempts: int = 0
+    fix_rounds: int = 0  # `wfactory fix` rounds taken at the verify gate
     cost_usd: float = 0.0
     error: str | None = None
     trace: str | None = None
@@ -406,6 +410,9 @@ class Factory(BaseModel):
     integration: Integration = Field(default_factory=Integration)
     verification: Verification = Field(default_factory=Verification)
     approvals: list[str] = Field(default_factory=list)  # approved gates
+    # The feature is still in discovery (documents written with the interactive skills, see
+    # discovery.py): the factory has not started and `wfactory init` replaces this file.
+    discovery: bool = False
 
     @field_validator("approvals", mode="before")
     @classmethod

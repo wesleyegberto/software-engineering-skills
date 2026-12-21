@@ -400,7 +400,7 @@ def test_done_with_unmet_criteria_becomes_blocked(project):
 
 def test_no_worktree_policy_runs_in_repo(project):
     repo, folder = project
-    assert main(["init", "--no-verify", str(folder), "--force", "--no-worktree"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--force", "--no-commit"]) == 0
     calls: list = []
     node = engine.run_unit(folder, "E1", run=_agent(Handoff(status="done"), calls))
     assert Path(calls[0][1].cwd) == repo.resolve() and node.worktree is None
@@ -1601,7 +1601,7 @@ def test_init_warns_about_changes_carried_to_the_feature_branch(prd_project, cap
 
 def test_no_worktree_mode_creates_no_branch(prd_project):
     repo, folder = prd_project
-    assert main(["init", "--no-verify", str(folder), "--no-tests", "--no-worktree"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--no-tests", "--no-commit"]) == 0
     f = state.load(folder)
     assert f.feature_branch is None and worktree.current_branch(repo) == "main"
     assert not worktree.branch_exists(repo, FEATURE) and not (folder / ".gitignore").exists()
@@ -2191,11 +2191,11 @@ def test_reset_readiness_forgets_that_the_agent_drafted_the_prd(prd_project):
     assert "gate spec" in out.reason
 
 
-# --- in-place mode ----------------------------------------------------------
+# --- no-worktree mode (on the current branch, committing; --in-place is the same) ----------------------------------------------------------
 
 def _in_place(project) -> tuple[Path, Path]:
     repo, folder = project
-    assert main(["init", "--no-verify", str(folder), "--force", "--in-place", "--no-tests"]) == 0
+    assert main(["init", "--no-verify", str(folder), "--force", "--no-worktree", "--no-tests"]) == 0
     return repo, folder
 
 
@@ -2206,14 +2206,36 @@ def test_in_place_init_keeps_the_feature_branch_and_turns_worktrees_off(project)
     assert f.feature_branch == FEATURE == worktree.current_branch(repo) and f.base_branch == "main"
 
 
-def test_in_place_init_rejects_no_worktree_and_a_repo_without_commits(project, tmp_path):
+def test_in_place_is_an_alias_of_no_worktree_and_needs_a_repository_with_commits(project, tmp_path, capsys):
     _, folder = project
-    assert main(["init", "--no-verify", str(folder), "--force", "--in-place", "--no-worktree"]) == 2
+    assert main(["init", "--no-verify", str(folder), "--force", "--in-place", "--no-tests"]) == 0
+    assert state.load(folder).policy.in_place
     bare = tmp_path / "bare" / ".specs" / "features" / "x"
     bare.mkdir(parents=True)
     (bare / "plan.md").write_text(PLAN)
-    _git(tmp_path / "bare", "init", "-q")
-    assert main(["init", "--no-verify", str(bare), "--in-place", "--no-tests"]) == 2
+    _git(tmp_path / "bare", "init", "-q")  # a repository, but no commit
+    assert main(["init", "--no-verify", str(bare), "--no-worktree", "--no-tests"]) == 2
+    assert "--git-init" in capsys.readouterr().err
+
+
+def test_no_commit_runs_in_the_project_and_commits_nothing(project):
+    repo, folder = project
+    assert main(["init", "--no-verify", str(folder), "--force", "--no-commit", "--no-tests"]) == 0
+    p = state.load(folder).policy
+    assert not p.worktree and not p.in_place and not p.uses_git
+
+
+def test_without_git_the_default_runs_with_no_commit_and_git_init_creates_the_repository(tmp_path, capsys):
+    folder = tmp_path / "proj" / ".specs" / "features" / "x"
+    folder.mkdir(parents=True)
+    (folder / "plan.md").write_text(PLAN)
+    assert main(["init", "--no-verify", str(folder), "--no-tests"]) == 0
+    p = state.load(folder).policy
+    assert not p.worktree and not p.in_place and "--no-commit" in capsys.readouterr().err
+    assert not (tmp_path / "proj" / ".git").exists()  # never created behind your back
+    assert main(["init", "--no-verify", str(folder), "--force", "--no-tests", "--git-init",
+                 "--repo", str(tmp_path / "proj")]) == 0
+    assert (tmp_path / "proj" / ".git").exists() and state.load(folder).policy.worktree
 
 
 def test_in_place_runs_every_unit_in_the_checkout_and_commits_each_on_the_feature_branch(project):
@@ -2464,6 +2486,109 @@ def test_verify_stops_on_the_usage_limit_without_counting_the_attempt(project):
     assert out.code == pipeline.RATE_LIMIT
     v = state.load(folder).verification
     assert v.status is NodeStatus.PENDING and v.attempts == 0
+
+
+# --- fix: final adjustments at the verify gate ---------------------------------
+
+_FINDINGS = VerifyResult(
+    verdict="approved", assessment="approved_with_minor_fixes", summary="two points",
+    findings=[Finding(severity="high", file="a.py", line=3, description="VC-2 has no scenario"),
+              Finding(severity="low", file="b.py", description="typo in the message")])
+
+
+def _fixing_agent(calls: list, result: VerifyResult = _FINDINGS, handoff: Handoff | None = None):
+    """The verifier answers `result`; the implementer writes `fix.txt` and hands off."""
+    base = _verifying_agent([], result)
+
+    async def run(prompt, options, *, trace_path, timeout_s, schema):
+        if schema is Handoff and "asked for final adjustments" in prompt:
+            calls.append((prompt, options))
+            (Path(options.cwd) / "fix.txt").write_text("fixed")
+            return AgentResult(handoff or Handoff(status="done", files=["fix.txt"]), cost_usd=0.4,
+                               session_id="fix", num_turns=1)
+        return await base(prompt, options, trace_path=trace_path, timeout_s=timeout_s, schema=schema)
+    return run
+
+
+def test_fix_at_the_verify_gate_commits_on_the_integration_branch_and_verifies_again(project):
+    repo, folder = project
+    _enable_verify(folder)
+    calls: list = []
+    agent = _fixing_agent(calls)
+    assert pipeline.advance(folder, run=agent).code == pipeline.GATE
+    f = state.load(folder)
+    wt = Path(f.integration.worktree)
+    before = worktree.head(wt)
+    pipeline.fix_verification(folder, "also rename the helper", run=agent)
+    prompt, options = calls[0]
+    assert "F1" in prompt and "VC-2 has no scenario" in prompt and "also rename the helper" in prompt
+    assert "F2" not in prompt  # only the blocking findings by default
+    assert Path(options.cwd) == wt and options.role == "implementer"
+    f = state.load(folder)
+    assert worktree.head(wt) != before and (wt / "fix.txt").read_text() == "fixed"
+    v = f.verification
+    assert v.status is NodeStatus.PENDING and v.result is None and v.fix_rounds == 1 and v.cost_usd > 0.3
+    assert "verify" not in f.approvals
+    assert pipeline.advance(folder, run=agent).code == pipeline.GATE  # verified again, at the new head
+    assert state.load(folder).verification.head == worktree.head(wt)
+
+
+def test_fix_ignores_untracked_caches_that_the_suite_left_in_the_worktree(project):
+    repo, folder = project
+    _enable_verify(folder)
+    agent = _fixing_agent([])
+    pipeline.advance(folder, run=agent)
+    wt = Path(state.load(folder).integration.worktree)
+    (wt / "__pycache__").mkdir()
+    (wt / "__pycache__" / "x.pyc").write_text("cache")
+    pipeline.fix_verification(folder, "polish", run=agent)
+    assert "__pycache__" not in _git(wt, "show", "--name-only", "--format=", "HEAD")
+    assert (wt / "__pycache__" / "x.pyc").exists()
+
+
+def test_fix_picks_findings_by_id_and_rejects_unknown_ones(project):
+    repo, folder = project
+    _enable_verify(folder)
+    calls: list = []
+    agent = _fixing_agent(calls)
+    pipeline.advance(folder, run=agent)
+    with pytest.raises(engine.UnitError, match="no finding F9"):
+        pipeline.fix_verification(folder, "", ["F9"], run=agent)
+    pipeline.fix_verification(folder, "", ["f2"], run=agent)
+    assert "typo in the message" in calls[0][0] and "VC-2" not in calls[0][0]
+
+
+def test_fix_has_a_round_limit_and_refuses_when_there_is_nothing_to_do(project):
+    repo, folder = project
+    _enable_verify(folder, max_verify_fix_rounds=1)
+    agent = _fixing_agent([])
+    pipeline.advance(folder, run=agent)
+    pipeline.fix_verification(folder, "one", run=agent)
+    pipeline.advance(folder, run=agent)
+    with pytest.raises(engine.UnitError, match="1 fix round"):
+        pipeline.fix_verification(folder, "two", run=agent)
+    f = state.load(folder)
+    assert pipeline.fix_problem(f, folder)
+    _enable_verify(folder, max_verify_fix_rounds=3)
+    clean = VerifyResult(verdict="approved", summary="ok")
+    pipeline.reset_verification(folder)
+    pipeline.advance(folder, run=_fixing_agent([], clean))
+    with pytest.raises(engine.UnitError, match="nothing to fix"):
+        pipeline.fix_verification(folder, "  ", run=_fixing_agent([], clean))
+
+
+def test_fix_is_refused_once_concluded_or_published_and_a_blocked_agent_leaves_the_state(project):
+    repo, folder = project
+    _enable_verify(folder)
+    agent = _fixing_agent([])
+    pipeline.advance(folder, run=agent)
+    blocked = _fixing_agent([], handoff=Handoff(status="blocked", notes="needs a decision"))
+    with pytest.raises(engine.UnitError, match="needs a decision"):
+        pipeline.fix_verification(folder, "x", run=blocked)
+    v = state.load(folder).verification
+    assert v.status is NodeStatus.DONE and v.result is not None and v.fix_rounds == 0
+    pipeline.approve(folder, "verify")
+    assert "already concluded" in pipeline.fix_problem(state.load(folder), folder)
 
 
 def test_approving_verify_needs_a_finished_verification(project):
@@ -2892,3 +3017,101 @@ def test_gitignore_lists_worktrees_that_live_outside_the_factory_folder(tmp_path
     assert far[0] == "/.wf/" and "/fast/disk/wt/" not in far  # absolute: nothing to ignore in the repository
     old = pipeline.gitignore_patterns(folder, repo, Policy(worktrees_dir=".claude/worktrees"))  # factories created before
     assert old[:2] == ["/.wfactory/", "/.claude/worktrees/"]
+
+
+
+def test_fix_in_place_commits_on_the_feature_branch_and_leaves_the_documents_alone(project):
+    repo, folder = _in_place(project)
+    _enable_verify(folder)
+    calls: list = []
+    agent = _fixing_agent(calls)
+    assert pipeline.advance(folder, run=agent).code == pipeline.GATE
+    f = state.load(folder)
+    assert Path(f.integration.worktree).resolve() == repo.resolve()
+    before = worktree.head(repo)
+    pipeline.fix_verification(folder, "polish", run=agent)
+    assert Path(calls[0][1].cwd).resolve() == repo.resolve()
+    assert worktree.head(repo) != before and worktree.current_branch(repo) == FEATURE
+    assert _git(repo, "show", "--name-only", "--format=%s", "HEAD").splitlines() == [
+        "fix(2026-01-01-export): verification adjustments (F1)", "", "fix.txt"]
+    assert not engine.in_place_changes(repo, folder)
+    assert pipeline.advance(folder, run=agent).code == pipeline.GATE  # verified again
+    assert state.load(folder).verification.fix_rounds == 1
+
+
+def test_fix_in_place_refuses_on_another_branch_or_a_dirty_checkout(project):
+    repo, folder = _in_place(project)
+    _enable_verify(folder)
+    agent = _fixing_agent([])
+    pipeline.advance(folder, run=agent)
+    (repo / "pyproject.toml").write_text("[project]\nname='dirty'\n")
+    with pytest.raises(engine.UnitError, match="uncommitted changes.*pyproject.toml"):
+        pipeline.fix_verification(folder, "x", run=agent)
+    _git(repo, "checkout", "-q", "pyproject.toml")
+    _git(repo, "switch", "-q", "-c", "elsewhere")
+    with pytest.raises(engine.UnitError, match=f"not on `{FEATURE}`"):
+        pipeline.fix_verification(folder, "x", run=agent)
+    assert state.load(folder).verification.fix_rounds == 0
+
+
+# --- no-commit: verify and fix over the files, with or without git ----------------------
+
+def _no_commit_agent(calls: list, touch_files: bool = True):
+    """Units write a file each and declare it; the verifier reports a high finding; a fix writes fix.txt."""
+    names = ["e1.txt", "s1.txt", "s2.txt"]
+
+    async def run(prompt, options, *, trace_path, timeout_s, schema):
+        cwd = Path(options.cwd)
+        if schema is VerifyResult:
+            calls.append(("verify", prompt))
+            return AgentResult(_FINDINGS, cost_usd=0.1, session_id="v", num_turns=1)
+        if schema is Review:
+            return AgentResult(APPROVED, cost_usd=0.0, session_id="r", num_turns=1)
+        if "asked for final adjustments" in prompt:
+            calls.append(("fix", prompt))
+            (cwd / "fix.txt").write_text("fixed")
+            return AgentResult(Handoff(status="done", files=["fix.txt"]), cost_usd=0.2, session_id="f", num_turns=1)
+        name = names.pop(0)
+        (cwd / name).write_text("x")
+        return AgentResult(Handoff(status="done", files=[name]), cost_usd=0.0, session_id="s", num_turns=1)
+    return run
+
+
+def test_no_commit_with_git_verifies_the_working_tree_against_the_base_and_fixes_without_committing(project):
+    repo, folder = project
+    assert main(["init", "--no-verify", str(folder), "--force", "--no-commit", "--no-tests"]) == 0
+    _enable_verify(folder, autonomy="gated")
+    calls: list = []
+    agent = _no_commit_agent(calls)
+    out = pipeline.advance(folder, run=agent)
+    assert out.code == pipeline.GATE and "gate verify" in out.reason, out.reason
+    prompt = calls[0][1]
+    assert "commits nothing" in prompt and f"git diff {FEATURE}" in prompt  # the branch it sits on: HEAD
+    assert "e1.txt" in prompt and "s2.txt" in prompt and ".specs" not in prompt.split("Files changed:")[1].split("\n- ")[0]
+    head = _git(repo, "rev-parse", "HEAD")
+    first = state.load(folder).verification.head
+    pipeline.fix_verification(folder, "polish", run=agent)
+    assert _git(repo, "rev-parse", "HEAD") == head and (repo / "fix.txt").read_text() == "fixed"
+    assert state.load(folder).verification.status is NodeStatus.PENDING
+    assert pipeline.advance(folder, run=agent).code == pipeline.GATE
+    v = state.load(folder).verification
+    assert v.head != first and "fix.txt" in calls[-1][1] and v.fix_rounds == 1
+
+
+def test_no_commit_without_git_verifies_the_files_the_units_declared(tmp_path):
+    proj = tmp_path / "proj"
+    folder = proj / ".specs" / "features" / "2026-01-01-export"
+    folder.mkdir(parents=True)
+    (folder / "plan.md").write_text(PLAN)
+    (proj / "pyproject.toml").write_text("[project]\nname='x'\n")
+    assert main(["init", "--no-verify", str(folder), "--no-tests"]) == 0
+    assert engine.repo_root(folder) == proj  # found from the `.specs/features/` layout, not from git
+    _enable_verify(folder, autonomy="gated")
+    calls: list = []
+    agent = _no_commit_agent(calls)
+    out = pipeline.advance(folder, run=agent)
+    assert out.code == pipeline.GATE, out.reason
+    prompt = calls[0][1]
+    assert "there is no git" in prompt and "e1.txt" in prompt and "git diff" not in prompt.split("## How")[0]
+    pipeline.fix_verification(folder, "", run=agent)
+    assert (proj / "fix.txt").exists()

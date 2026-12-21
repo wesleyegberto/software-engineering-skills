@@ -959,3 +959,127 @@ def test_draft_documents_can_be_reviewed_and_the_answer_fields_are_tall():
     html = (Path(__file__).resolve().parents[1] / "src" / "workflow_factory" / "dashboard.html").read_text()
     for needle in ("docStatus(", 'kind: "copy"', "copyReview(", "📋 Copy review", "rows: doc ? 8 : 6"):
         assert needle in html, needle
+
+
+# --------------------------------------------------------------------------- discovery
+
+def _discovery(tmp_path, **docs):
+    folder = _feature(tmp_path, "2026-12-19-export", Factory(feature="2026-12-19-export", discovery=True))
+    for name, status in docs.items():
+        (folder / f"{name}.md").write_text(f"---\nstatus: {status}\n---\n# {name}\n")
+    return folder
+
+
+@pytest.mark.parametrize("docs, phase, columns", [
+    ({}, "prd", {"readiness": "ready", "spec": "backlog", "plan": "backlog"}),
+    ({"prd": "draft"}, "prd", {"readiness": "human", "spec": "backlog", "plan": "backlog"}),
+    ({"prd": "approved"}, "spec", {"readiness": "done", "spec": "ready", "plan": "backlog"}),
+    ({"prd": "approved", "spec": "draft"}, "spec", {"readiness": "done", "spec": "human", "plan": "backlog"}),
+    ({"prd": "approved", "spec": "approved", "plan": "approved"}, "ready",
+     {"readiness": "done", "spec": "done", "plan": "done"}),
+])
+def test_board_shows_a_discovery_feature_by_its_documents(tmp_path, docs, phase, columns):
+    folder = _discovery(tmp_path, **docs)
+    lane = board.feature_lane(folder, state.load(folder), str(tmp_path))
+    assert lane["run_state"] == "discovery" and lane["can_run"] is False
+    assert lane["discovery"]["phase"] == phase
+    assert {c["id"]: c["column"] for c in lane["cards"]} == columns
+
+
+def test_a_discovery_feature_cannot_run_but_init_replaces_it(tmp_path, capsys):
+    folder = _discovery(tmp_path, prd="approved")
+    assert main(["run", str(folder)]) != 0
+    assert "discovery" in capsys.readouterr().err
+    assert state.is_discovery(folder)
+
+
+def test_init_replaces_the_discovery_file_without_force(tmp_path):
+    import subprocess
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    folder = _discovery(tmp_path, prd="approved", spec="approved", plan="approved")
+    (folder / "plan.md").write_text("---\nstatus: approved\n---\n# Plan\n\n## Story 1: Export\n\n- [ ] task\n")
+    assert main(["init", str(folder), "--repo", str(tmp_path), "--no-commit"]) == 0
+    assert not state.is_discovery(folder) and state.load(folder).discovery is False
+
+
+def test_status_of_a_discovery_feature_names_the_phase(tmp_path):
+    folder = _discovery(tmp_path, prd="approved", spec="draft")
+    text = state.render_status(state.load(folder), folder)
+    assert "reviewing the Spec" in text and "wfactory init" in text
+
+
+def test_the_page_labels_the_discovery_state():
+    html = (Path(__file__).resolve().parents[1] / "src" / "workflow_factory" / "dashboard.html").read_text()
+    assert 'discovery: "discovery"' in html and "l.discovery" in html
+
+
+def test_approving_warns_about_line_comments_that_would_be_left_behind():
+    html = (Path(__file__).resolve().parents[1] / "src" / "workflow_factory" / "dashboard.html").read_text()
+    for needle in ("not sent", "Request changes with the comments", "Approve anyway"):
+        assert needle in html, needle
+
+
+def test_the_plus_of_the_reading_view_opens_the_request_changes_form_on_that_line():
+    html = (Path(__file__).resolve().parents[1] / "src" / "workflow_factory" / "dashboard.html").read_text()
+    for needle in ("let sideFocus", "sideFocus = {path: docsState.path", 'c.kind === "copy"'):
+        assert needle in html, needle
+
+
+def test_the_verification_report_can_be_commented_and_copied():
+    html = (Path(__file__).resolve().parents[1] / "src" / "workflow_factory" / "dashboard.html").read_text()
+    for needle in ('x.approve === "verify"', 'endsWith("/verify.md")', "card ? card.id : gate"):
+        assert needle in html, needle
+
+
+# --------------------------------------------------------------------------- fix at the verify gate
+
+def _verified(tmp_path, **kw):
+    from workflow_factory.models import VerifyResult
+    wt = tmp_path / "integration"
+    wt.mkdir()
+    f = _factory(nodes=[Node(id="S1", kind="story", title="Export", stack="java", status=NodeStatus.DONE)])
+    f.integration.status, f.integration.branch, f.integration.worktree = NodeStatus.DONE, "factory/x", str(wt)
+    f.verification.status = NodeStatus.DONE
+    f.verification.result = VerifyResult(verdict="approved", summary="ok", assessment="approved_with_minor_fixes",
+                                         findings=[Finding(severity="high", description="boom", file="a.py", line=3)])
+    f.verification.report = "artifacts/_verify/verify.md"
+    for k, v in kw.items():
+        setattr(f.policy, k, v)
+    return _feature(tmp_path, "export", f)
+
+
+def test_the_verify_gate_offers_to_fix_the_findings(tmp_path):
+    folder = _verified(tmp_path)
+    lane = board.feature_lane(folder, state.load(folder), str(tmp_path))
+    fix = _cards(lane)["PR"]["fix"]
+    assert fix["round"] == 1 and fix["blocking"] == ["F1"] and fix["findings"][0]["severity"] == "high"
+    (tmp_path / "x").mkdir()
+    off = _verified(tmp_path / "x", max_verify_fix_rounds=0)
+    assert _cards(board.feature_lane(off, state.load(off), str(tmp_path)))["PR"]["fix"] is None
+
+
+def test_fix_action_saves_the_feedback_and_starts_wfactory_fix(tmp_path):
+    folder = _verified(tmp_path)
+    registry.register(folder, tmp_path)
+    key = board.feature_key(folder)
+    seen = {}
+
+    def launch(f, args, log):
+        seen["args"] = args
+        return 4242
+    out = dashboard.fix_action(key, "  rename the helper ", ["F1", "bad id!"], launch)
+    assert out["pid"] == 4242 and Path(out["feedback"]).read_text().strip() == "rename the helper"
+    assert seen["args"][0] == "fix" and seen["args"][-2:] == ["--finding", "F1"] and "bad id!" not in seen["args"]
+
+
+def test_fix_action_refuses_when_it_cannot_fix(tmp_path):
+    folder = _verified(tmp_path, max_verify_fix_rounds=0)
+    registry.register(folder, tmp_path)
+    with pytest.raises(dashboard.ActionError, match="off in this policy"):
+        dashboard.fix_action(board.feature_key(folder), "x", None, lambda *a: 1)
+
+
+def test_the_page_can_apply_fixes_at_the_verify_gate():
+    html = (Path(__file__).resolve().parents[1] / "src" / "workflow_factory" / "dashboard.html").read_text()
+    for needle in ("fixFindings(", "data-fix=", '"/api/fix"', "🛠 Apply fixes", 'kind: v.fix ? "fix" : "copy"'):
+        assert needle in html, needle

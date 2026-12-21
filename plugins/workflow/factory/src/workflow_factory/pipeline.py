@@ -947,7 +947,41 @@ def render_verify_report(factory: Factory) -> str:
     return "\n".join(lines)
 
 
+def no_commit(factory: Factory) -> bool:
+    """The units ran in the project directory and the factory commits nothing (`--no-commit`)."""
+    return not factory.policy.worktree and not factory.policy.in_place
+
+
+def _git_project(repo: Path) -> bool:
+    return worktree.toplevel(repo) is not None and worktree.has_commits(repo)
+
+
+def workspace_scope(folder: Path, repo: Path, factory: Factory) -> tuple[str | None, list[str], str]:
+    """What a feature without commits changed: (base to diff from or None, the files, a fingerprint).
+
+    In a git project the files are the changes of the checkout outside the feature folder and
+    `.claude/`, and the base is the branch recorded at init; outside git they are the files the
+    units declared in their handoffs. The fingerprint (paths and contents) says whether the work
+    changed since the last verification."""
+    import hashlib
+    if _git_project(repo):
+        files = sorted(engine.undeclared_changes(repo, repo, folder))
+        base = factory.base_branch if factory.base_branch and worktree.branch_exists(repo, factory.base_branch) else None
+    else:
+        files = sorted({f for n in factory.nodes if n.handoff for f in n.handoff.files})
+        base = None
+    digest = hashlib.sha1()
+    for name in files:
+        p = (repo / name)
+        digest.update(name.encode() + b"\0")
+        if p.is_file():
+            digest.update(hashlib.sha1(p.read_bytes()).digest())
+    return base, files, digest.hexdigest()[:16]
+
+
 def _verify_cwd(factory: Factory, repo: Path) -> Path | None:
+    if no_commit(factory):
+        return repo if repo.exists() and factory.integration.status is NodeStatus.DONE else None
     integ = factory.integration
     if integ.cleaned or not integ.worktree:
         return None
@@ -964,10 +998,17 @@ def verify_feature(folder: Path, repo: Path, run: RunFn = agents.run) -> Outcome
     """
     factory = state.load(folder)
     cwd = _verify_cwd(factory, repo)
-    base = verify_base(factory)
-    if not factory.policy.verify or cwd is None or base is None or not worktree.toplevel(cwd):
-        return None
-    head = worktree.head(cwd)
+    scope = ""
+    if no_commit(factory):  # nothing was committed: the scope is the files, the key their contents
+        if not factory.policy.verify or cwd is None:
+            return None
+        base, files, head = workspace_scope(folder, repo, factory)
+        scope = prompts.workspace_scope_text(base, files, in_git=_git_project(repo))
+    else:
+        base = verify_base(factory)
+        if not factory.policy.verify or cwd is None or base is None or not worktree.toplevel(cwd):
+            return None
+        head = worktree.head(cwd)
     v = factory.verification
     if v.status is NodeStatus.DONE and v.head == head:
         return None  # already verified this integration
@@ -992,7 +1033,7 @@ def verify_feature(folder: Path, repo: Path, run: RunFn = agents.run) -> Outcome
                                stack=stacks.detect(repo), add_dirs=(folder,),
                                schema=VerifyResult, access="read_only_subagents",
                                resolved=engine._resolve(policy, repo, "reviewer", stacks.detect(repo)))
-        res = asyncio.run(run(prompts.verify_prompt(folder, factory, base, head, suite), request,
+        res = asyncio.run(run(prompts.verify_prompt(folder, factory, base or "", head, suite, scope=scope), request,
                               trace_path=trace, timeout_s=policy.timeout_s_per_unit,
                               schema=VerifyResult))
         cost, result = res.cost_usd, res.output
@@ -1026,6 +1067,134 @@ def verify_feature(folder: Path, repo: Path, run: RunFn = agents.run) -> Outcome
     return None
 
 
+def fix_problem(factory: Factory, folder: Path) -> str | None:
+    """Why the findings cannot be fixed now (`wfactory fix`); None when they can."""
+    v = factory.verification
+    if v.status is not NodeStatus.DONE or v.result is None:
+        return "there is no finished verification to fix"
+    if "verify" in factory.approvals:
+        return "the verification was already concluded; reset it (`wfactory reset <folder> verify`) to look again"
+    if factory.integration.pr_url or factory.integration.pushed:
+        return "the branch was already published; fix it with a new commit and a new pull request review"
+    if factory.policy.max_verify_fix_rounds == 0:
+        return "fix rounds at the verify gate are off in this policy (`max_verify_fix_rounds`)"
+    if v.fix_rounds >= factory.policy.max_verify_fix_rounds:
+        return (f"{v.fix_rounds} fix round(s) were already taken (the limit is "
+                f"{factory.policy.max_verify_fix_rounds}); conclude the verification, or fix by hand")
+    if _verify_cwd(factory, engine.repo_root(folder)) is None:
+        return "there is nothing to fix in: the integration worktree was already cleaned; fix it by hand"
+    return None
+
+
+def _tracked_outside(cwd: Path, repo: Path, folder: Path) -> list[str]:
+    """Tracked files with uncommitted changes, outside the feature folder and `.claude/`: real work.
+    Untracked files (test caches, build output) are left out: the suite makes them."""
+    tracked = set(worktree.tracked_changes(cwd))
+    return [p for p in engine.undeclared_changes(cwd, repo, folder) if p in tracked]
+
+
+def fix_verification(folder: Path, feedback: str = "", finding_ids: list[str] | None = None, *,
+                     repo: Path | None = None, run: RunFn = agents.run) -> VerifyResult | None:
+    """One round of fixes at the verify gate: an implementer works in the integration worktree on
+    the findings and the person's comments, the suite runs, the result is committed and the
+    verification goes back to pending, so the next `run` verifies the new commit.
+
+    `finding_ids` picks findings by id; by default the blocking ones (critical and high). With no
+    finding and no feedback there is nothing to do. Raises UnitError when it cannot finish.
+    """
+    folder = folder.resolve()
+    repo = (repo or engine.repo_root(folder)).resolve()
+    factory = state.load(folder)
+    problem = fix_problem(factory, folder)
+    if problem:
+        raise UnitError(problem)
+    result = factory.verification.result
+    assert result is not None
+    if finding_ids:
+        wanted = {i.upper() for i in finding_ids}
+        unknown = wanted - {f.id.upper() for f in result.findings}
+        if unknown:
+            raise UnitError(f"the verification has no finding {', '.join(sorted(unknown))} "
+                            f"(have: {', '.join(f.id for f in result.findings) or 'none'})")
+        findings = [f for f in result.findings if f.id.upper() in wanted]
+    else:
+        findings = list(result.blocking)
+    if not findings and not feedback.strip():
+        raise UnitError("nothing to fix: no critical or high finding, and no comments; "
+                        "say what to change or pick findings by id")
+    cwd = _verify_cwd(factory, repo)
+    assert cwd is not None
+    if factory.policy.in_place and factory.feature_branch:
+        current = worktree.current_branch(cwd)
+        if current != factory.feature_branch:
+            raise UnitError(f"the project is on `{current or 'a detached HEAD'}`, not on "
+                            f"`{factory.feature_branch}`; run `git switch {factory.feature_branch}`")
+    nc = no_commit(factory)  # the work is uncommitted by design: nothing to protect, nothing to commit
+    left = [] if nc else _tracked_outside(cwd, repo, folder)  # untracked caches of the suite do not count
+    if left:
+        raise UnitError(f"{cwd} has uncommitted changes ({', '.join(left[:8])}); commit or discard them first")
+    art = folder / "artifacts" / "_verify"
+    art.mkdir(parents=True, exist_ok=True)
+    n = factory.verification.fix_rounds + 1
+    trace = art / f"fix-{n}-trace.jsonl"
+    policy = factory.policy.model_copy(deep=True)
+    stack = stacks.detect(repo)
+    base = None if nc else worktree.head(cwd)
+
+    async def call(text: str, session: str | None):
+        request = AgentRequest(role="implementer", cwd=cwd, policy=policy, stack=stack, add_dirs=(folder,),
+                               resume=session, schema=Handoff,
+                               resolved=engine._resolve(policy, repo, "implementer", stack))
+        return await run(text, request, trace_path=trace, timeout_s=policy.timeout_s_per_unit, schema=Handoff)
+
+    def spent(cost: float) -> None:
+        with state.transaction(folder) as f:
+            f.verification.cost_usd += cost
+
+    cost = 0.0
+    try:
+        res = asyncio.run(call(prompts.verify_fix_prompt(factory, findings, feedback,
+                                                          factory.verification.report or "verify.md"), None))
+        cost += res.cost_usd
+        handoff, session = res.output, res.session_id
+        rounds = 0
+        while True:
+            if base:
+                worktree.unwind(cwd, base)  # the agent must not commit: keep its changes for our commit
+            if handoff.status != "done":
+                raise UnitError(f"the fix stopped ({handoff.status}): {handoff.notes or 'see the trace'}")
+            runs, failed = _suite(folder, cwd, state.load(folder))
+            if failed is None:
+                break
+            if rounds >= policy.max_test_fix_rounds:
+                raise UnitError(f"tests still failing after {rounds} fix round(s): `{failed}`")
+            rounds += 1
+            res = asyncio.run(call(prompts.test_fix_prompt(runs[-1]), session))
+            cost += res.cost_usd
+            handoff, session = res.output, res.session_id or session
+    except AgentError as exc:
+        spent(cost + exc.cost_usd)
+        raise UnitError(f"fix: {exc}") from exc
+    except BaseException:
+        spent(cost)
+        raise
+    ids = ", ".join(f.id for f in findings) or "comments"
+    if not nc:
+        files = list(handoff.files)  # what it declared, plus the tracked files it changed (the tree was clean)
+        files += [p for p in _tracked_outside(cwd, repo, folder) if p not in files]
+        worktree.commit(cwd, f"fix({factory.feature}): verification adjustments ({ids})", files or None)
+    with state.transaction(folder) as f:
+        v = f.verification
+        v.cost_usd += cost
+        v.fix_rounds += 1
+        v.status, v.attempts, v.error, v.result, v.head = NodeStatus.PENDING, 0, None, None, None
+        f.approvals = [a for a in f.approvals if a != "verify"]
+        f.integration.tests = runs
+        if not nc:
+            f.integration.tested_head = _tested_key(cwd, f)
+    return result
+
+
 def _verify_outcome(factory: Factory) -> Outcome | None:
     """The `verify` gate: report the result and wait for the decision to conclude."""
     v = factory.verification
@@ -1042,7 +1211,7 @@ def _verify_outcome(factory: Factory) -> Outcome | None:
     gates = factory.policy.active_gates()
     if "verify" in gates and "verify" not in factory.approvals:
         return Outcome(GATE, f"gate verify: {text}. Conclude with `wfactory approve <folder> "
-                             "verify` and `wfactory run` again, or fix what it found first")
+                             "verify` and `wfactory run` again, or `wfactory fix <folder>` to fix what it found first")
     return None
 
 

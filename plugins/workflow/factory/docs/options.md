@@ -3,7 +3,7 @@
 Every choice is made once, at `wfactory init`, and stored in `factory.json` (all but `--base` in its `policy` object). This page explains them by topic; [`init` options](#init-options) lists the flags and [Policy](#policy-factoryjson) every field.
 
 - [Autonomy and gates](#autonomy-and-gates)
-- [Isolation: worktrees, in place or none](#isolation-worktrees-in-place-or-none)
+- [Isolation: worktrees, the current branch or no commits](#isolation-worktrees-the-current-branch-or-no-commits)
 - [Test commands](#test-commands)
 - [Models and implementer](#models-and-implementer)
 - [Pull request and base branch](#pull-request-and-base-branch)
@@ -20,7 +20,7 @@ A gate is a point where `run` stops and waits for a person.
 | `spec` | After the factory wrote `spec.md` (and `architecture.md`), before planning | `wfactory approve <folder> spec` |
 | `plan` | After the factory wrote `plan.md`, before any code | `wfactory approve <folder> plan` |
 | `unit` | After each unit (or each parallel batch) | Running `wfactory run` again |
-| `verify` | After the integration, once the whole feature was verified against the PRD and the spec (report only; the plan is `verifying` meanwhile). Read the report, fix what it found or conclude | `wfactory approve <folder> verify` |
+| `verify` | After the integration, once the whole feature was verified against the PRD and the spec (report only; the plan is `verifying` meanwhile). Read the report, ask for the fixes (`wfactory fix`) or conclude | `wfactory approve <folder> verify` |
 | `pr` | After integration and verification, before anything leaves the machine | `wfactory approve <folder> pr` |
 
 The gates apply only to documents the factory wrote. A `prd.md`, `spec.md` or `plan.md` that was already in the folder at `init` is treated as approved.
@@ -35,16 +35,19 @@ The gates apply only to documents the factory wrote. A `prd.md`, `spec.md` or `p
 
 For another combination, set `policy.gates` in `factory.json` (for example `["plan", "pr"]`); it overrides the preset.
 
-## Isolation: worktrees, in place or none
+## Isolation: worktrees, the current branch or no commits
 
-By default every unit runs in its own git worktree. Two `init` options change that:
+By default every unit runs in its own git worktree and the factory commits. Two `init` options change that, along two separate questions: *where* the units run and *whether the factory commits*:
 
 ```bash
-wfactory init <folder> --in-place     # no worktrees: units run in the checkout, committed one by one on the feature branch
-wfactory init <folder> --no-worktree  # no worktrees, no branches, no commits (also works outside git)
+wfactory init <folder> --no-worktree  # the current branch: units run in the checkout, committed one by one on the feature branch (`--in-place` is the same)
+wfactory init <folder> --no-commit    # no commits: units run in the checkout and everything stays pending (also works outside git)
+wfactory init <folder> --git-init     # the project has no git repository: create it (with an empty initial commit), then the default
 ```
 
-| Aspect | Worktrees (default) | `--in-place` | `--no-worktree` |
+Without a git repository that has a commit, the default cannot run: `init` warns and behaves as `--no-commit`. It never creates a repository on its own; `--git-init` does, and `--no-worktree` without git stops with that hint.
+
+| Aspect | Worktrees (default) | `--no-worktree` | `--no-commit` |
 |---|---|---|---|
 | Where a unit runs | `.wfactory/worktrees/factory-<folder>-<slug>` | The project checkout | The project checkout |
 | Feature branch | `feature/<folder>` created on the base branch (else the current branch) | Same as the default | None: the current branch, untouched |
@@ -59,12 +62,14 @@ wfactory init <folder> --no-worktree  # no worktrees, no branches, no commits (a
 | Incremental integration | Merge into `factory/<folder>/integration` and suite after each batch | Not needed: the units are already in sequence on the branch | No |
 | Final suite and `--e2e-command` | On the integration branch | On the feature branch, in the checkout | Not run |
 | Final documents commit | On the integration branch | On the feature branch | No |
+| Feature verification (`verify` gate) | Yes: the commits of the integration branch | Yes: the commits of the feature branch | Yes: the changed files of the checkout against the branch it sits on (`git diff <branch>`), or, without git, the files the units declared |
+| `wfactory fix` | Commits on the integration branch | Commits on the feature branch | Edits the files and commits nothing |
 | Pull request | From `factory/<folder>/integration` | From the feature branch | Not opened |
 | `wfactory clean` | Removes the worktrees and factory branches | Nothing to remove | Nothing to remove |
 | Your checkout during the run | Free to use (stay on the feature branch) | Owned by the factory: do not edit it | Owned by the factory: do not edit it |
-| Needs git with a commit | Yes | Yes | No |
+| Needs git with a commit | Yes (else it runs as `--no-commit`) | Yes (`--git-init` creates it) | No |
 
-Use `--in-place` when worktrees get in the way (heavy dependency installs per worktree, tools tied to the project path, local services) and you want every unit on the branch you are on. You lose parallelism and the isolation of your checkout; you keep a commit, a test run and an independent review per unit, the final suite and the pull request.
+Use `--no-worktree` when worktrees get in the way (heavy dependency installs per worktree, tools tied to the project path, local services) and you want every unit on the branch you are on. You lose parallelism and the isolation of your checkout; you keep a commit, a test run and an independent review per unit, the final suite and the pull request. Use `--no-commit` when you want the factory to leave the git history to you, or the project has no git.
 
 How the branches carry the documents is in [Branches and documents](internals.md#branches-and-documents).
 
@@ -113,8 +118,9 @@ The cost shown by `wfactory status` is the nominal API price reported by Claude 
 | Group | Option | Effect | Policy field |
 |---|---|---|---|
 | Gates | `--autonomy full\|gated\|supervised` | Which gates apply (default `gated`); see [Autonomy and gates](#autonomy-and-gates) | `autonomy` |
-| Isolation | `--in-place` | No worktrees: units run one by one in the project checkout, each committed on the feature branch; the final suite and the PR run from that branch | `worktree: false`, `in_place: true` |
-| Isolation | `--no-worktree` | Units run in the project root, with no branches, no commits, no integration and no PR | `worktree: false` |
+| Isolation | `--no-worktree` (`--in-place`) | No worktrees: units run one by one in the project checkout, each committed on the feature branch; the final suite and the PR run from that branch | `worktree: false`, `in_place: true` |
+| Isolation | `--no-commit` | Units run in the project root and nothing is committed: no branches, no integration and no PR; the verification reads the changed files | `worktree: false` |
+| Isolation | `--git-init` | The project has no git repository: create it, with an empty initial commit | — |
 | Isolation | `--parallel <n>` | Units running at the same time (default 1; worktrees only) | `parallel` |
 | Tests | `--test-command "<cmd>"` | Use this command for every stack instead of the detected one | `test_commands: {"*": "<cmd>"}` |
 | Tests | `--no-tests` | Turn the test step off | `test_commands: {}` |
@@ -161,8 +167,8 @@ The cost shown by `wfactory status` is the nominal API price reported by Claude 
 
 | Field | Default | Meaning | `init` flag |
 |-------|---------|---------|-------------|
-| `worktree` | true | One git worktree per unit | `--in-place`, `--no-worktree` |
-| `in_place` | false | With `worktree` false: units run one by one in the checkout, committed on the feature branch | `--in-place` |
+| `worktree` | true | One git worktree per unit | `--no-worktree`, `--no-commit` |
+| `in_place` | false | With `worktree` false: units run one by one in the checkout, committed on the feature branch (false too: `--no-commit`, nothing committed) | `--no-worktree` |
 | `worktrees_dir` | `.wfactory/worktrees` | Where the worktrees go, relative to the project root (factories created before this setting keep `.claude/worktrees`) | — |
 | `wfactory_dir` | `.wfactory` | The factory's folder in the project: `resolution.toml`, the links to your skills (`.generated/`) and, by default, the worktrees (`<wfactory_dir>/worktrees`). Set it at `init` with `--wfactory-dir DIR`, else `$WFACTORY_DIR`, else `.wfactory`; relative to the project root (no `..`) or absolute. `wfactory resolve` takes the same `--wfactory-dir` and `$WFACTORY_DIR`. Moving it later means moving the files and re-running `init`. | `--wfactory-dir` |
 | `update_gitignore` | true | Add a marked block to the project's `.gitignore` with what the factory generates: the whole `wfactory_dir` folder (worktrees, links to your skills, `resolution.toml`) and the run state of every feature and commit that file on the feature branch; needs `commit_docs`; a `.gitignore` with uncommitted changes is left alone | `--no-gitignore` |
@@ -181,6 +187,7 @@ The cost shown by `wfactory status` is the nominal API price reported by Claude 
 | `e2e_command` | none | End-to-end suite, run on the final integration after the test commands; without it, the integration warns about the spec's `[e2e]` scenarios | `--e2e-command` |
 | `max_test_fix_rounds` | 2 | Fix rounds after a failing suite | — |
 | `test_timeout_s` | 900 | Time limit per suite run, in seconds | — |
+| `max_verify_fix_rounds` | 2 | Rounds of `wfactory fix` at the verify gate; `0` turns them off | — |
 | `max_review_rounds` | 2 | Fix rounds after a review that requests changes; `0` turns the review off | — |
 | `verify` | `true` | Verify the integrated feature against the PRD and the spec (skill `workflow-verify`, mode `feature`), report only | `--no-verify` |
 

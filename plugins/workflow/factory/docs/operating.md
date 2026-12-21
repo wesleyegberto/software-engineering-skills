@@ -78,7 +78,7 @@ Unit worktrees and branches are already removed when the integration finishes (p
 
 Removing a worktree discards uncommitted files (caches, lockfiles and anything undeclared in the handoff). Local branches and the saved attempts of the removed units are deleted; nothing is deleted on the remote. `--force` also removes work marked as kept (unmerged/unpushed work is lost). `clean` refuses to run while a unit or integration is actively running.
 
-With `--in-place` or `--no-worktree` the factory creates no worktrees or factory branches, so `clean` has nothing to remove.
+With `--no-worktree` or `--no-commit` the factory creates no worktrees or factory branches, so `clean` has nothing to remove.
 
 ## Command reference
 
@@ -91,11 +91,12 @@ With `--in-place` or `--no-worktree` the factory creates no worktrees or factory
 | `wfactory check <folder>` | Check by id that `spec.md` covers `prd.md` and `plan.md` covers `spec.md`; exit 1 on gaps (no `factory.json` needed; the skills call it too) |
 | `wfactory answer <folder> <id> "<text>"` | Answer a unit or stage in `needs_human` and resume it (`--file <path>` reads the answers from a file; `--then-run` then takes the feature forward as `run` does) |
 | `wfactory revise <folder> <gate> "<feedback>"` | At a gate of the document the factory wrote (`readiness`, `spec` or `plan`): the document goes back to `draft`, the stage edits it in place with your feedback (`--file <path>` reads it from a file), runs the coverage check and returns to the gate. By default it is a fresh pass that reads the document, what it is built from and the earlier rounds; `--resume` continues the stage's own session instead (it keeps what it knew, but the history is billed again once the prompt cache expired), with a fresh pass as the fallback. Each round is kept in `factory.json` (`stages[].revisions`). Refused once units have started |
+| `wfactory fix <folder> ["<feedback>"] [--finding F1] [--file <path>]` | At the `verify` gate: an implementer fixes the critical and high findings (or the ones named) and what you ask on the integration branch, runs the suite and commits; the verification goes back to pending and `run` verifies the new commit. Limited by `max_verify_fix_rounds`; refused after the branch was published |
 | `wfactory act <folder> <stage> [id]` | List the suggestions a stage offered at its gate, or take one: `revise` and `answer` suggestions run a revision with the suggestion as feedback, `run` resets the unit it points to |
 | `wfactory review <folder>` | Interactive gate in the terminal: approve, ask for changes or take a suggestion |
 | `wfactory inbox [--json]` | What waits for you across every registered feature: gates, questions, failures, plus the interactive sessions that report here through hooks (a Claude session started with the hook settings of `inbox.session_settings`). Reads `factory.json`, the document statuses and `<state dir>/inbox/<session>.json` |
 | `wfactory summary <folder>` / `--all` [`--json`] | Where each feature stands: stage or gate, units done, last activity, what waits for you, and the last notes of its `memory.md` (local, never versioned) |
-| `wfc idea <name> (--clipboard\|--file <path>\|--stdin)` | Create `.specs/features/<date>-<slug>/source.md` with the text byte for byte (a script, never the model) and print the folder |
+| `wfc idea <name> (--clipboard\|--file <path>\|--stdin)` | Create `.specs/features/<date>-<slug>/source.md` with the text byte for byte (a script, never the model), register the feature in `discovery` (a `factory.json` with `"discovery": true`; `wfactory init` replaces it, `run` refuses it) and print the folder |
 | `wfc pane <folder> [--reopen\|--status]` | Open a tmux pane with a real `claude` session in the project for `/workflow-explore-idea` (hooks report to `wfactory inbox`; the session id is recorded so a dead pane reopens with `--resume`); `--status` says `none`, `exploring`, `prd-draft` (done) or `prd-approved` |
 | `wfc dashboard [--port N] [--open]` | Open `wfactory dashboard` in a new tmux tab named `dashboard`, without switching to it; refuses to open a second one while that tab is alive |
 | `wfc --dashboard [--port N] [--open]` | Start the conductor as `wfc` does, with the first tab named `conductor`, and open the dashboard in a second tab named `dashboard` (inside tmux, the current tab is renamed `conductor`; a failure to open the dashboard only prints a warning) |
@@ -136,6 +137,7 @@ With `--in-place` or `--no-worktree` the factory creates no worktrees or factory
 
 #### Registry, heartbeat and security
 
+- **Discovery:** `wfc idea` and `wfc pane` register the folder with a `factory.json` that only says `"discovery": true`. The dashboard shows it as a lane in `discovery` whose cards are the PRD, Spec and Plan, and the phase is read from their `status`: the first one that is missing or not `approved`. `wfactory init` replaces the file without `--force`; `run`, `run-unit` and `answer` refuse it.
 - **Registry:** `init`, `run`, `run-unit` and `answer` record the feature folder in a global registry, `~/.local/state/wfactory/registry.json` (`$XDG_STATE_HOME/wfactory`, or `$WFACTORY_STATE_DIR` when set). The registry only points to the folders; the state stays in each `factory.json`. A failure to write the registry prints a warning and never stops the command.
 - **Heartbeat:** `run`, `run-unit` and `answer` also keep a heartbeat in `.factory.run` (pid, host, command, timestamps), refreshed every 10 seconds and removed on exit. This is how the board tells a live run from one that crashed: after a `kill -9` a unit stays `running` in `factory.json`, but its process is gone and the heartbeat is old (`process dead`).
 - **Security:** The server uses only the standard library:

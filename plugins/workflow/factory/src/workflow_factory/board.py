@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from . import coverage, heartbeat, prompts, state
+from . import coverage, discovery, heartbeat, pipeline, prompts, state
 from .models import Factory, Node, NodeStatus, Stage
 
 COLUMNS: list[dict[str, str]] = [
@@ -192,11 +192,73 @@ def _integration_card(factory: Factory, folder: Path, all_done: bool, live: str)
         "started_at": None, "finished_at": None, "reason": reason, "action": action,
         "flags": flags, "tests": _last_test(i.tests), "review": None, "has_trace": False,
         "pr_url": i.pr_url, "branch": i.branch, "approve": approve, "answer": False,
+        "fix": _fix_offer(factory, folder) if approve == "verify" else None,
+    }
+
+
+def _fix_offer(factory: Factory, folder: Path) -> dict[str, Any] | None:
+    """At the verify gate: the findings can be fixed on the integration branch (`wfactory fix`)."""
+    try:
+        if pipeline.fix_problem(factory, folder) is not None:
+            return None
+    except (OSError, ValueError):
+        return None
+    v, r = factory.verification, factory.verification.result
+    return {"round": v.fix_rounds + 1, "max": factory.policy.max_verify_fix_rounds,
+            "findings": [{"id": f.id, "severity": f.severity, "description": f.description,
+                          "file": f.file, "line": f.line} for f in (r.findings if r else [])],
+            "blocking": [f.id for f in (r.blocking if r else [])]}
+
+
+def _discovery_card(folder: Path, step: discovery.Step, current: bool) -> dict[str, Any]:
+    """PRD, spec or plan of a feature in discovery: its state comes from the document."""
+    if step.state == "approved":
+        column, status, reason, action = "done", "done", "", None
+    elif step.state == "draft":
+        column, status = "human", "needs_human"
+        ids = [s[0] for s in discovery.STEPS]
+        after = discovery.STEPS[ids.index(step.id) + 1][3] if step.id != ids[-1] else None
+        reason = f"{step.doc} is a draft: review it, comment on it, then approve it (`status: approved`)"
+        action = f"{after} {folder}" if after else f"wfactory init {folder}"
+    else:
+        column, status = ("ready", "pending") if current else ("backlog", "pending")
+        reason = f"{step.doc} is being written" if current else ""
+        action = f"{step.skill} {folder}" if current else None
+    return {
+        "id": step.id, "type": "stage", "title": step.title, "stack": None, "status": status,
+        "column": column, "depends_on": [], "waiting_on": [], "attempts": 0, "max_attempts": 0,
+        "cost_usd": 0.0, "started_at": None, "finished_at": None, "reason": reason, "action": action,
+        "flags": ["discovery"], "tests": None, "review": None, "has_trace": False, "cost_breakdown": [],
+        "approve": None, "answer": False, "revise": None, "revisions": 0, "suggestions": [],
+    }
+
+
+def discovery_lane(folder: Path, factory: Factory, repo: str) -> dict[str, Any]:
+    """Swimlane of a feature in discovery: PRD, spec and plan, with the phase being built."""
+    current = discovery.phase(folder)
+    cards, found = [], False
+    for step in discovery.steps(folder):
+        is_current = not found and step.state != "approved"
+        found = found or is_current
+        cards.append(_discovery_card(folder, step, is_current))
+    docs = list_docs(folder)
+    for card in cards:
+        card["docs"] = card_docs(folder, factory, card["id"], docs)
+    return {
+        "key": feature_key(folder), "feature": factory.feature, "folder": str(folder),
+        "repo": repo, "project": Path(repo).name, "base_branch": None, "run_state": "discovery",
+        "process": None, "gate": None, "autonomy": None, "cost_usd": 0.0, "cost_breakdown": [],
+        "units_done": 0, "units_total": 0, "pr_url": None, "cards": cards, "error": None,
+        "docs": len(docs), "can_run": False,
+        "discovery": {"phase": current, "label": discovery.label(folder),
+                      "next": f"wfactory init {folder}" if current == "ready" else None},
     }
 
 
 def feature_lane(folder: Path, factory: Factory, repo: str) -> dict[str, Any]:
     """One swimlane: the feature summary and all its cards."""
+    if factory.discovery:
+        return discovery_lane(folder, factory, repo)
     live, info = heartbeat.liveness(folder)
     gate = state.pending_gate(factory, folder)
     cards: list[dict[str, Any]] = []

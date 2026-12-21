@@ -30,7 +30,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from . import artifacts, inbox, registry
+from . import artifacts, inbox, registry, state, worktree
 
 AGENT = "workflow:factory-conductor"
 DEFAULT_COMMAND = "/workflow-explore-idea"
@@ -73,9 +73,30 @@ def clipboard_bytes() -> bytes:
     raise WfError("no clipboard tool found (pbpaste, wl-paste or xclip); use --file or --stdin instead")
 
 
+def ensure_discovery(folder: Path, project: Path) -> bool:
+    """Puts a feature folder on the dashboard in `discovery`: a `factory.json` that only says so
+    (`wfactory init` replaces it) and an entry in the registry. A folder that already has a
+    `factory.json` is left alone. True when the file was created."""
+    created = state.init_discovery(folder)
+    if created:
+        try:  # run state stays out of git, as `wfactory init` does
+            if worktree.toplevel(project) is not None:
+                from . import pipeline
+                pipeline.exclude_run_state(folder, project)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+    try:
+        registry.register(folder, project)
+    except OSError as exc:
+        print(f"warning: could not register the feature for the dashboard: {exc}", file=sys.stderr)
+    return created
+
+
 def create_idea(project: Path, name: str, data: bytes, *, today: str | None = None,
                 force: bool = False) -> Path:
-    """Writes `source.md` of a new feature folder and returns the folder. The bytes are not touched."""
+    """Writes `source.md` of a new feature folder and returns the folder. The bytes are not touched.
+
+    The feature is also registered in `discovery` so it shows on the dashboard from the start."""
     if not data.strip():
         raise WfError("the idea is empty")
     day = today or datetime.now().strftime("%Y-%m-%d")
@@ -85,6 +106,7 @@ def create_idea(project: Path, name: str, data: bytes, *, today: str | None = No
         raise WfError(f"{source} already exists; use --force to replace it, or pick another name")
     folder.mkdir(parents=True, exist_ok=True)
     source.write_bytes(data)
+    ensure_discovery(folder, project)
     return folder
 
 
@@ -95,7 +117,8 @@ def discovery_state(folder: Path) -> str:
     done: prd.md waits for review), `prd-approved` (prd.md approved, or later documents exist)."""
     prd = folder / "prd.md"
     if prd.exists():
-        later = any((folder / n).exists() for n in ("spec.md", "plan.md", "factory.json"))
+        later = any((folder / n).exists() for n in ("spec.md", "plan.md")) or (
+            (folder / state.STATE_FILE).exists() and not state.is_discovery(folder))
         return "prd-approved" if later or artifacts.read_status(prd) == "approved" else "prd-draft"
     return "exploring" if (folder / "source.md").exists() else "none"
 
@@ -167,6 +190,7 @@ def open_pane(folder: Path, *, command: str = DEFAULT_COMMAND, tmux: Tmux = real
     if not in_tmux:
         raise WfError("not inside tmux: start the conductor with `wfc`, which opens tmux for you")
     project = Path(inbox._project(folder))
+    ensure_discovery(folder, project)
     rec = read_record(folder)
     if rec and pane_alive(rec.get("pane_id", ""), tmux):
         raise WfError(f"the pane {rec['pane_id']} of this feature is still open")

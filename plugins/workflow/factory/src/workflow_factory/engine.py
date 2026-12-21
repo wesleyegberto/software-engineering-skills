@@ -55,7 +55,15 @@ def _now() -> str:
 
 
 def repo_root(folder: Path) -> Path:
-    return worktree.toplevel(folder) or Path.cwd()
+    """The project of a feature folder: its git root; outside git, the folder above `.specs/features/`
+    (the layout the skills create), else the current directory."""
+    top = worktree.toplevel(folder)
+    if top:
+        return top
+    parts = folder.resolve().parts
+    if ".specs" in parts and parts.index(".specs") > 0:
+        return Path(*parts[:parts.index(".specs")])
+    return Path.cwd()
 
 
 def _lookup(factory: Factory, node_id: str) -> Node:

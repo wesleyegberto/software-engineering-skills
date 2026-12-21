@@ -67,6 +67,8 @@ def waiting_on(folder: Path, factory: Factory) -> list[Item]:
         return Item(kind, feature, repo, what, command, str(folder))
 
     out: list[Item] = []
+    if factory.discovery:
+        return out  # the person is working on the documents; the factory has nothing to ask yet
     gate = state.pending_gate(factory, folder)
     if gate:
         doc = state.GATE_DOCS.get(gate, f"{gate}.md")
@@ -246,6 +248,16 @@ def memory_tail(folder: Path, entries: int = 3, limit: int = 1200) -> str:
 
 def summarize(folder: Path, factory: Factory) -> dict[str, Any]:
     """Where a feature stands, from the same sources as `status`, plus what waits and the notes."""
+    if factory.discovery:
+        from . import discovery
+        try:
+            stamp = (folder / state.STATE_FILE).stat().st_mtime
+            last = datetime.fromtimestamp(stamp, timezone.utc).isoformat(timespec="seconds")
+        except OSError:
+            last = ""
+        return {"feature": factory.feature, "project": _project(folder), "folder": str(folder),
+                "where": discovery.label(folder), "units_done": 0, "units_total": 0,
+                "last_activity": last, "waiting": [], "notes": memory_tail(folder)}
     stage = next((s for s in factory.stages if s.status is not NodeStatus.DONE), None)
     gate = state.pending_gate(factory, folder)
     done = sum(1 for n in factory.nodes if n.status is NodeStatus.DONE)

@@ -38,6 +38,9 @@ def _running(folder: Path, command: str, *, exclusive: bool = True) -> Iterator[
     while a run goes on.
     """
     folder = folder.resolve()
+    if state.is_discovery(folder):
+        raise engine.UnitError(f"{folder.name} is still in discovery: the factory starts after "
+                               f"`wfactory init {folder}`, once the PRD, spec or plan are ready")
     if exclusive:
         live, info = heartbeat.liveness(folder)
         if live == "alive" and info and info.get("pid") != os.getpid():
@@ -112,20 +115,32 @@ def _feature_branch(folder: Path, repo: Path, base: str | None) -> tuple[str | N
 
 def _init(a: argparse.Namespace) -> int:
     folder = a.folder.resolve()
-    if (folder / state.STATE_FILE).exists() and not a.force:
+    if (folder / state.STATE_FILE).exists() and not a.force and not state.is_discovery(folder):
         raise engine.UnitError(f"{folder / state.STATE_FILE} already exists; use --force to recreate it")
     repo = (a.repo or engine.repo_root(folder)).resolve()
     stages = pipeline.initial_stages(folder)
     factory = Factory(feature=folder.name, stages=stages) if stages else plan.import_plan(folder, repo)
     state.validate_dag(factory)
     policy = factory.policy
-    if a.in_place and a.no_worktree:
-        raise ValueError("--in-place and --no-worktree are exclusive")
-    if a.in_place and (worktree.toplevel(repo) is None or not worktree.has_commits(repo)):
-        raise engine.UnitError("--in-place needs a git repository with at least one commit; "
-                               "make an initial commit or use --no-worktree")
-    policy.worktree = not (a.no_worktree or a.in_place)
-    policy.in_place = a.in_place
+    if a.git_init and worktree.toplevel(repo) is None:
+        worktree.init_repo(repo)
+        print(f"created a git repository in {repo} (with an empty initial commit)", file=sys.stderr)
+    has_git = worktree.toplevel(repo) is not None and worktree.has_commits(repo)
+    if a.no_commit:  # nothing is committed: the units run in the project directory
+        policy.worktree = policy.in_place = False
+    elif a.no_worktree:  # on the current branch, committing every unit
+        if not has_git:
+            raise engine.UnitError("--no-worktree commits every unit on the current branch and needs a git "
+                                   "repository with at least one commit; make one, add --git-init to create "
+                                   "it, or use --no-commit")
+        policy.worktree, policy.in_place = False, True
+    elif not has_git:  # the default needs git: without it, nothing is committed
+        print("warning: no git repository with a commit here, so the factory runs with --no-commit: no "
+              "branches, commits or pull request; the verification reads the files the units declare. "
+              "Add --git-init to create the repository.", file=sys.stderr)
+        policy.worktree = policy.in_place = False
+    else:
+        policy.worktree, policy.in_place = True, False
     policy.update_gitignore = not a.no_gitignore
     policy.wfactory_dir = resolution.dir_name(a.wfactory_dir)
     policy.worktrees_dir = f"{policy.wfactory_dir.rstrip('/')}/worktrees"
@@ -175,9 +190,9 @@ def _init(a: argparse.Namespace) -> int:
         factory.base_branch = worktree.current_branch(repo)
     if policy.in_place:
         if not factory.feature_branch:
-            raise engine.UnitError("--in-place needs the feature folder inside the repository")
+            raise engine.UnitError("--no-worktree needs the feature folder inside the repository")
         if policy.parallel > 1:
-            print("warning: --in-place runs one unit at a time; --parallel is ignored",
+            print("warning: --no-worktree runs one unit at a time; --parallel is ignored",
                   file=sys.stderr)
     state.save(folder, factory)
     if factory.feature_branch:
@@ -581,11 +596,16 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--no-pr", action="store_true", help="do not push the branch or open a PR")
     i.add_argument("--no-verify", action="store_true",
                    help="do not verify the integrated feature against the PRD and the spec")
-    i.add_argument("--no-worktree", action="store_true", help="run the units in the repository itself, "
-                                                             "with no branches, no commits and no integration")
-    i.add_argument("--in-place", action="store_true",
+    i.add_argument("--no-worktree", "--in-place", dest="no_worktree", action="store_true",
                    help="no worktrees: run the units one by one in the project checkout, on the feature "
-                        "branch, committing each one there; the suite and the PR run from that branch")
+                        "branch, committing each one there; the suite and the PR run from that branch "
+                        "(`--in-place` is the same)")
+    i.add_argument("--no-commit", action="store_true",
+                   help="run the units in the project directory and commit nothing (no branches, no pull "
+                        "request); everything stays pending in the checkout. Also what the factory does "
+                        "by itself when there is no git repository")
+    i.add_argument("--git-init", action="store_true",
+                   help="create the git repository (with an empty initial commit) when the project has none")
     i.add_argument("--commit-undeclared", action="store_true",
                    help="also commit the changes a unit left that its handoff did not declare "
                         "(git-ignored files stay out); by default only the declared files are committed")
@@ -618,6 +638,12 @@ def main(argv: list[str] | None = None) -> int:
     rv.add_argument("--resume", action="store_true",
                     help="continue the stage's own session (it knows what it did) instead of a fresh pass "
                          "that reads the documents; a fresh pass takes over if the session cannot continue")
+    fx = cmd("fix", "at the verify gate: fix the findings (critical and high by default) and what you ask "
+                    "on the integration branch, then verify again with `run`")
+    fx.add_argument("text", nargs="?", help="what to fix besides the findings (or use --file)")
+    fx.add_argument("--file", type=Path, help="file with the feedback")
+    fx.add_argument("--finding", action="append", metavar="ID",
+                    help="fix this finding (F1, F2, ...); repeatable; default: the critical and high ones")
     ac = cmd("act", "take a suggestion a stage offered at its gate", target="stage: readiness, spec or plan")
     ac.add_argument("suggestion", nargs="?", help="suggestion id (omit to list them)")
     cmd("review", "at the gate: read the document, then approve it, ask for changes or leave")
@@ -718,6 +744,12 @@ def main(argv: list[str] | None = None) -> int:
             return _review(a.folder)
         if a.cmd == "act":
             return _act(a)
+        if a.cmd == "fix":
+            text = a.file.read_text() if a.file else (a.text or "")
+            with _running(a.folder, "fix"):
+                pipeline.fix_verification(a.folder, text, a.finding)
+            print("fixed and committed on the integration branch; run `wfactory run` to verify it again")
+            return _show(a.folder)
         if a.cmd == "revise":
             text = a.file.read_text() if a.file else a.text
             if not text:

@@ -61,7 +61,7 @@
 
   .state { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 10px;
            border: 1px solid currentColor; white-space: nowrap; }
-  .state.running { color: var(--run); } .state.complete { color: var(--ok); }
+  .state.running { color: var(--run); } .state.complete { color: var(--ok); } .state.discovery { color: var(--human); }
   .state.gate, .state.attention { color: var(--human); } .state.dead, .state.orphan { color: var(--bad); }
   .state.idle { color: var(--muted); }
   .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor;
@@ -352,7 +352,7 @@ const laneCostTip = (l) => {
   return lines.join("\n");
 };
 const RUN_LABEL = {running: "running", dead: "process dead", gate: "waiting for approval",
-  attention: "needs attention", complete: "complete", idle: "stopped", orphan: "orphan"};
+  attention: "needs attention", complete: "complete", idle: "stopped", orphan: "orphan", discovery: "discovery"};
 const TOKEN = document.querySelector('meta[name="wf-token"]').content;
 const READ_ONLY = document.querySelector('meta[name="wf-read-only"]').content === "true";
 const APPROVE_LABEL = {spec: "Approve spec", plan: "Approve plan", pr: "Publish branch and open PR", verify: "Conclude verification",
@@ -469,6 +469,8 @@ function actionsHtml(c, lane, withDocs = true) {
     data-approve="${esc(c.approve)}" data-f="${esc(lane.key)}">${esc(APPROVE_LABEL[c.approve] || "Approve")}</button>`);
   if (!READ_ONLY && c.revise) btns.push(`<button class="btn" data-revise="${esc(c.revise)}"
     data-f="${esc(lane.key)}">✎ Request changes${c.revisions ? ` (${c.revisions})` : ""}</button>`);
+  if (!READ_ONLY && c.fix) btns.push(`<button class="btn" data-fix="${esc(c.id)}" data-f="${esc(lane.key)}"
+    title="Fix the findings on the integration branch, then verify again">🛠 Apply fixes${c.fix.round > 1 ? ` (round ${c.fix.round}/${c.fix.max})` : ""}</button>`);
   if (!READ_ONLY && c.suggestions) for (const sg of c.suggestions) btns.push(`<button class="btn"
     data-suggest="${esc(sg.id)}" data-stage="${esc(c.id)}" data-f="${esc(lane.key)}"
     title="${esc(sg.kind)}">💡 ${esc(sg.label)}</button>`);
@@ -483,7 +485,7 @@ function laneHead(l) {
     <span class="chev">${isCol ? "▸" : "▾"}</span>
     <span class="tag feature" style="${tagStyle(l.feature)}">${esc(l.feature)}</span>
     <span class="tag" title="${esc(l.repo)}">${esc(l.project)}</span>
-    <span class="state ${esc(l.run_state)}"><span class="dot"></span>${esc(RUN_LABEL[l.run_state] || l.run_state)}</span>
+    <span class="state ${esc(l.run_state)}"${l.discovery ? ` title="${esc(l.discovery.label)}"` : ""}><span class="dot"></span>${esc(RUN_LABEL[l.run_state] || l.run_state)}${l.discovery ? ` · ${esc(({prd: "PRD", spec: "Spec", plan: "Plan", ready: "ready"})[l.discovery.phase] || l.discovery.phase)}` : ""}</span>
     ${l.gate ? `<span class="state gate">gate ${esc(l.gate)}</span>` : ""}
     <span class="spacer"></span>
     <span class="meta">
@@ -650,6 +652,9 @@ function openModal({title, intro = "", fields = [], check = null, submit = "OK",
 
 // The document shown beside a form: the tree of the feature's documents and the Markdown reader.
 const sideDocs = {key: null, path: null, review: null};
+// A `+` clicked in the reading view opens the form on that document and line: the comment box
+// of the line opens as soon as the document beside the form is drawn.
+let sideFocus = null;
 
 async function mountSideDocs(key, startPath, review = null) {
   Object.assign(sideDocs, {key, path: null, review});
@@ -659,7 +664,8 @@ async function mountSideDocs(key, startPath, review = null) {
     if (sideDocs.key !== key || !$("#side-nav")) return;
     if (!d.docs.length) { $("#side-body").innerHTML = "<p>No Markdown documents in this feature yet.</p>"; $("#side-path").textContent = ""; return; }
     $("#side-nav").innerHTML = docNavHtml(d.docs, "data-side-path");
-    showSideDoc(startPath && d.docs.includes(startPath) ? startPath : d.docs[0]);
+    const want = sideFocus && d.docs.includes(sideFocus.path) ? sideFocus.path : startPath;
+    showSideDoc(want && d.docs.includes(want) ? want : d.docs[0]);
   } catch (err) { if ($("#side-body")) $("#side-body").innerHTML = `<pre class="err">${esc(err.message)}</pre>`; }
 }
 
@@ -675,6 +681,11 @@ async function showSideDoc(path) {
     $("#side-body").innerHTML = renderMarkdown(d.content, !!sideDocs.review);
     $("#side-content").scrollTop = 0;
     enableComments($("#side-body"), sideDocs.review, path, d.content);
+    if (sideFocus && sideFocus.path === path) {
+      const f = sideFocus; sideFocus = null;
+      const add = $("#side-body").querySelector(`[data-cmt-line="${f.line}"]`);
+      if (add) { add.click(); add.closest("[data-line], tr")?.scrollIntoView({block: "center"}); }
+    }
   } catch (err) { if ($("#side-body")) $("#side-body").innerHTML = `<pre class="err">${esc(err.message)}</pre>`; }
 }
 
@@ -709,6 +720,30 @@ function laneByKey(key) { return data?.lanes.find((l) => l.key === key); }
 
 async function approve(btn) {
   const key = btn.dataset.f, gate = btn.dataset.approve, lane = laneByKey(key);
+  // Approving does not carry line comments: with some saved, offer to send them as a request for
+  // changes instead, and only approve over them when the person says so.
+  const card = lane?.cards.find((c) => c.approve === gate);
+  const rctx = {key, stage: card ? card.id : gate}, pending = loadReview(rctx);
+  if (pending.length) {
+    const n = `${pending.length} line comment${pending.length === 1 ? "" : "s"}`;
+    if (card && (card.revise || card.fix)) {
+      const fixing = !card.revise;
+      const send = await openModal({title: `${n} not sent`, submit: fixing ? "Apply fixes with the comments" : "Request changes with the comments",
+        intro: `You commented on the ${gate} but Approve does not send comments. Send them now ${fixing
+          ? "to fix the findings on the integration branch (the feature is verified again)"
+          : "as a request for changes (the agent edits the document and it returns to this gate)"}, or cancel to approve without them.`,
+        onSubmit: async () => {
+          const d = await post(fixing ? "/api/fix" : "/api/revise", fixing
+            ? {f: key, text: composeReview(pending, "")}
+            : {f: key, stage: rctx.stage, text: composeReview(pending, "")});
+          saveReview(rctx, []); toast(d.message); setTimeout(refresh, 1500);
+        }});
+      if (send) return;
+    }
+    if (!await askConfirm(`Approve the ${gate} without the ${n}? They stay saved in this browser but are not sent`
+          + `${card && (card.revise || card.fix) ? "" : "; use “Copy review” first if you want to keep them"}.`,
+          {title: "Approve without the comments", ok: "Approve anyway"})) return;
+  }
   if (!await askConfirm((APPROVE_CONFIRM[gate] || "Approve %s?").replace("%s", lane ? lane.feature : key),
         {title: "Approve", ok: "Approve"})) return;
   btn.disabled = true;
@@ -747,6 +782,32 @@ async function reviseStage(btn) {
   return !!sent;
 }
 
+// Final adjustments at the verify gate: the findings (the critical and high ones by default) and
+// what the person asks are fixed on the integration branch, and the feature is verified again.
+async function fixFindings({key, stage}) {
+  const lane = laneByKey(key), card = (findCard(key, stage) || [])[1];
+  if (!card || !card.fix) { toast("the findings cannot be fixed now", true); return false; }
+  const ctx = {key, stage}, doc = stageDoc(key, stage), fx = card.fix;
+  const count = () => loadReview(ctx).length;
+  const ids = fx.findings.map((f) => `${f.id} (${f.severity})`).join(", ") || "none";
+  const sent = await openModal({
+    title: `Apply fixes · ${lane ? lane.feature : ""}`,
+    intro: `An agent fixes this on the integration branch and the feature is verified again (round ${fx.round} of ${fx.max}). `
+      + `By default it fixes the critical and high findings (${fx.blocking.join(", ") || "none"}); `
+      + `name any other (${ids}) in the comments. Click the + beside a line of the report to comment on it.`,
+    fields: [{label: "General comments", rows: 10, required: () => count() === 0 && fx.blocking.length === 0,
+              placeholder: "Optional when there are blocking findings or line comments. E.g. “also fix F3 and rename the helper”."}],
+    submit: "Apply fixes", draftKey: `wf-fix:${key}`,
+    side: doc ? {...doc, review: ctx} : null,
+    note: doc ? () => `${count()} line comment${count() === 1 ? "" : "s"}` : null,
+    onSubmit: async ([general]) => {
+      const d = await post("/api/fix", {f: key, text: composeReview(loadReview(ctx), general)});
+      saveReview(ctx, []);
+      toast(d.message); setTimeout(refresh, 1500);
+    }});
+  return !!sent;
+}
+
 async function takeSuggestion(btn) {
   btn.disabled = true;
   try { const d = await post("/api/action", {f: btn.dataset.f, stage: btn.dataset.stage, id: btn.dataset.suggest});
@@ -771,6 +832,8 @@ function handleAction(e) {
   if (a) { e.stopPropagation(); approve(a); return true; }
   const rv = e.target.closest("[data-revise]");
   if (rv) { e.stopPropagation(); reviseStage(rv); return true; }
+  const fx = e.target.closest("[data-fix]");
+  if (fx) { e.stopPropagation(); fixFindings({key: fx.dataset.f, stage: fx.dataset.fix}); return true; }
   const sg = e.target.closest("[data-suggest]");
   if (sg) { e.stopPropagation(); takeSuggestion(sg); return true; }
   const r = e.target.closest("[data-run]");
@@ -804,6 +867,9 @@ function docsReviewCtx(lane, path, status = null) {
   if (READ_ONLY || !lane) return null;
   const c = lane.cards.find((x) => (x.revise || x.answer) && (x.docs || []).includes(path));
   if (c) return {key: lane.key, stage: c.id, kind: c.revise ? "revise" : "answer"};
+  // the verification report has no author to ask for changes: its comments can only be copied
+  const v = lane.cards.find((x) => x.approve === "verify" && (x.docs || []).includes(path) && path.endsWith("/verify.md"));
+  if (v) return {key: lane.key, stage: v.id, kind: v.fix ? "fix" : "copy"};
   const s = status === "draft" && lane.cards.find((x) => (x.docs || []).includes(path));
   return s ? {key: lane.key, stage: s.id, kind: "copy"} : null;
 }
@@ -840,7 +906,7 @@ function composeReview(items, general) {
 function updateReviewUi() {
   const ctx = docsState.ctx, n = ctx ? loadReview(ctx).length : 0;
   const rb = $("#docs-review");
-  if (rb) { rb.hidden = !ctx; rb.textContent = `${ctx && ctx.kind === "answer" ? "✍ Answer" : ctx && ctx.kind === "copy" ? "📋 Copy review" : "✎ Request changes"}${n ? ` (${n})` : ""}`; }
+  if (rb) { rb.hidden = !ctx; rb.textContent = `${ctx && ctx.kind === "answer" ? "✍ Answer" : ctx && ctx.kind === "fix" ? "🛠 Apply fixes" : ctx && ctx.kind === "copy" ? "📋 Copy review" : "✎ Request changes"}${n ? ` (${n})` : ""}`; }
   const dc = $("#docs-count"); if (dc) dc.textContent = ctx ? `${n} line comment${n === 1 ? "" : "s"}` : "";
   const sc = $("#side-count"); if (sc && sideDocs.review) { const m = loadReview(sideDocs.review).length;
     sc.textContent = `${m} line comment${m === 1 ? "" : "s"}`; }
@@ -996,6 +1062,18 @@ async function showDoc(path) {
 }
 
 $("#docs-close").addEventListener("click", () => $("#docs").close());
+// In the reading view, the `+` of a line goes straight to the form for the gate (request changes
+// or answer) with that line's comment box open. Without a gate (a draft copy) it stays inline.
+$("#docs").addEventListener("click", (e) => {
+  const add = e.target.closest("[data-cmt-line]"), c = docsState.ctx;
+  if (!add || !c || c.kind === "copy" || !add.closest("#docs-body")) return;
+  e.stopPropagation();
+  sideFocus = {path: docsState.path, line: +add.dataset.cmtLine};
+  (c.kind === "answer" ? openAnswerModal(c.key, c.stage) : c.kind === "fix" ? fixFindings(c)
+    : reviseStage({dataset: {f: c.key, revise: c.stage}}))
+    .then((sent) => { sideFocus = null; if (sent) $("#docs").close(); });
+}, true);
+
 $("#docs").addEventListener("click", (e) => {
   if (e.target === $("#docs")) { $("#docs").close(); return; }  // click on the backdrop
   const nb = e.target.closest("#docs-nav [data-path]"); if (nb) { showDoc(nb.dataset.path); return; }
@@ -1006,7 +1084,8 @@ $("#docs").addEventListener("click", (e) => {
   if (rb && docsState.ctx) {
     const c = docsState.ctx;
     if (c.kind === "copy") copyReview(c);
-    else (c.kind === "answer" ? openAnswerModal(c.key, c.stage) : reviseStage({dataset: {f: c.key, revise: c.stage}}))
+    else (c.kind === "answer" ? openAnswerModal(c.key, c.stage) : c.kind === "fix" ? fixFindings(c)
+      : reviseStage({dataset: {f: c.key, revise: c.stage}}))
       .then((sent) => { if (sent) $("#docs").close(); });
   }
 });
@@ -1184,7 +1263,8 @@ async function openDrawer(key, id) {
 // The questions of a unit or stage, one field each; the text sent is "N. question / → answer",
 // the same format the agent has always received.
 // At a stage (PRD readiness, spec, plan) the document is shown beside the form, to read and answer together.
-const stageDoc = (key, id) => (["readiness", "spec", "plan"].includes(id) && (findCard(key, id)[1]?.docs || [])[0])
+const stageDoc = (key, id) => ((["readiness", "spec", "plan"].includes(id) || (id === "PR" && findCard(key, id)[1]?.fix))
+    && (findCard(key, id)[1]?.docs || [])[0])
   ? {key, path: findCard(key, id)[1].docs[0]} : null;
 
 async function openAnswerModal(key, id) {

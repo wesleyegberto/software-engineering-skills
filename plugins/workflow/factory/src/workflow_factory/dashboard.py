@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import re
 import secrets
 import subprocess
 import sys
@@ -290,6 +291,33 @@ def revise_action(key: str, stage: str, text: str, launch=_launch, resume: bool 
             "message": f"changes sent to {stage}; the agent edits the document (pid {pid})"}
 
 
+def fix_action(key: str, text: str, findings: list[str] | None = None, launch=_launch) -> dict[str, Any]:
+    """Fixes the findings of the verification on the integration branch, in the background."""
+    folder = Path(_entry(key).folder)
+    text = text.strip()
+    if len(text) > MAX_ANSWER_CHARS:
+        raise ActionError(HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+                          f"the feedback is longer than {MAX_ANSWER_CHARS} characters")
+    factory = state.load(folder)
+    problem = pipeline.fix_problem(factory, folder)
+    if problem:
+        raise ActionError(HTTPStatus.CONFLICT, problem)
+    if not text and not findings and not (factory.verification.result and factory.verification.result.blocking):
+        raise ActionError(HTTPStatus.BAD_REQUEST, "say what to fix, or pick findings: there is no critical or high one")
+    if heartbeat.liveness(folder)[0] == "alive":
+        raise ActionError(HTTPStatus.CONFLICT, "a process is running this feature; wait for it")
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    feedback = folder / "artifacts" / "answers" / f"fix-{stamp}.md"
+    feedback.parent.mkdir(parents=True, exist_ok=True)
+    feedback.write_text(text + "\n")
+    ids = [str(i) for i in (findings or []) if re.fullmatch(r"[A-Za-z0-9-]{1,20}", str(i))]
+    log = _log(folder)
+    pid = launch(folder, ["fix", str(folder), "--file", str(feedback),
+                          *[x for i in ids for x in ("--finding", i)]], log)
+    return {"ok": True, "pid": pid, "log": str(log), "feedback": str(feedback),
+            "message": f"fixing on the integration branch (pid {pid}); then run to verify again"}
+
+
 def act_action(key: str, stage: str, suggestion_id: str, launch=_launch) -> dict[str, Any]:
     """Takes a suggestion of a stage at its gate, in the background."""
     folder = Path(_entry(key).folder)
@@ -412,6 +440,10 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(revise_action(key, str(body.get("stage", "")).lower(),
                                          str(body.get("text", "")), self.server.launch,
                                          bool(body.get("resume"))))
+            elif url.path == "/api/fix":
+                fnd = body.get("findings")
+                self._json(fix_action(key, str(body.get("text", "")),
+                                      fnd if isinstance(fnd, list) else None, self.server.launch))
             elif url.path == "/api/action":
                 self._json(act_action(key, str(body.get("stage", "")).lower(),
                                       str(body.get("id", "")), self.server.launch))

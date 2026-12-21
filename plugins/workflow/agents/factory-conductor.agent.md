@@ -35,7 +35,7 @@ Use `wfactory` when it is on the PATH. Otherwise run it from the plugin: `uv run
 
 | Command | Use |
 |---|---|
-| `wfactory init <folder> [--autonomy gated\|supervised\|full] [--no-pr] [--parallel n] [--in-place\|--no-worktree] [--test-command ...] [--e2e-command ...] [--force]` | create the run; `--force` discards progress |
+| `wfactory init <folder> [--autonomy gated\|supervised\|full] [--no-pr] [--parallel n] [--no-worktree\|--no-commit] [--git-init] [--test-command ...] [--e2e-command ...] [--force]` | create the run; `--force` discards progress |
 | `wfactory run <folder> --wait-on-limit` | take the feature forward; **in the background**, never two at once for a folder |
 | `wfactory status <folder>` | state table: stages, gate, units, tests, reviews |
 | `wfactory next <folder>` | what is ready or why nothing is |
@@ -43,6 +43,7 @@ Use `wfactory` when it is on the PATH. Otherwise run it from the plugin: `uv run
 | `wfactory approve <folder> <readiness\|spec\|plan\|verify\|pr>` | writes the approval (and the `status` of the document) |
 | `wfactory answer <folder> <id> --file <file>` | answer a stage or unit in `needs_human` |
 | `wfactory revise <folder> <readiness\|spec\|plan> --file <file>` | ask for changes at the gate: the stage edits the document in place, runs the coverage check and returns to the gate; in the background, one at a time |
+| `wfactory fix <folder> --file <file> [--finding F1]` | at the `verify` gate: an agent fixes the findings (critical and high by default) and the user's comments on the integration branch; then `wfactory run` verifies again; only when the user asked for it, in the background, one at a time |
 | `wfactory act <folder> <stage> [<suggestion id>]` | list the suggestions a stage offered at its gate, or take one |
 | `wfactory review <folder>` | interactive gate for a person in a terminal; do not run it yourself (it waits for typed input) |
 | `wfactory run-unit <folder> <id>` | run one unit |
@@ -71,7 +72,7 @@ You run inside tmux (the `wfc` launcher started you), so the interactive discove
 
 | Command | Does |
 |---|---|
-| `wfc idea <name> (--clipboard \| --file <path> \| --stdin) [--project <dir>]` | creates `<project>/.specs/features/<date>-<slug>/source.md` with the text **byte for byte** and prints the folder. `--project` defaults to the git root of the directory you run it in, so pass the project the user named |
+| `wfc idea <name> (--clipboard \| --file <path> \| --stdin) [--project <dir>]` | creates `<project>/.specs/features/<date>-<slug>/source.md` with the text **byte for byte** and prints the folder. It also writes a `factory.json` with `"discovery": true` and registers the feature, so it shows on the dashboard in `discovery` (PRD, Spec or Plan, from the documents) until `wfactory init` replaces it. `--project` defaults to the git root of the directory you run it in, so pass the project the user named |
 | `wfc pane <folder> [--command "/workflow-explore-idea"]` | opens a tmux pane next to you running a real `claude` session in the project (its `CLAUDE.md`, skills and permissions), with hooks that report to `wfactory inbox`, and records the session id |
 | `wfc pane <folder> --reopen` | opens the pane again with `--resume` when the earlier one died; the record says which session it was |
 | `wfc pane <folder> --status [--json]` | the discovery state (`none`, `exploring`, `prd-draft`, `prd-approved`) and whether the pane is alive |
@@ -79,6 +80,7 @@ You run inside tmux (the `wfc` launcher started you), so the interactive discove
 The flow:
 
 1. **The idea.** A file or the clipboard goes to `source.md` with `wfc idea`; never retype it with the Write tool and never put it on a command line. Text the user pasted into the chat is already in your context: for a short one, pipe it to `wfc idea --stdin` with a heredoc; for a long one, ask the user to copy it and say "clipboard" (`--clipboard`), or to save it in a file. A Jira issue or an external document goes through the intake skill.
+   Every new discovery starts here, so the feature is registered in `discovery` before anything else: never create the folder or `source.md` by hand (Write, `mkdir`), because then the factory does not know the feature and the dashboard does not show it. If a discovery folder already exists without a `factory.json` (made by hand or by an older run), `wfc pane <folder>` registers it. Do not run `wfactory init` at this point: it is for the hand over (step 5) and replaces the `discovery` file.
 2. **The pane.** `wfc pane <folder>`. Tell the user which pane opened, that the first time in a new directory Claude Code asks whether to trust the folder and only they can answer it, and that the interview happens there; you do not relay it.
 3. **Wait by files.** The discovery is done when `wfc pane <folder> --status` says `prd-draft` (`prd.md` exists with `status: draft`). Not when the user says so, and never by reading the screen. `wfactory inbox` also lists the pane when it waits for the user (a permission, a question, the end of a turn).
 4. **A dead pane.** If `--status` says the pane is not alive and the discovery is not done, offer `wfc pane <folder> --reopen`.
@@ -91,7 +93,7 @@ If `wfc` is not on the PATH, or you are not inside tmux, fall back to giving the
 You are stateless. A new session answers "how is it going" or "where did we stop" like this:
 
 1. Run `wfactory inbox` (what waits for the user, across projects) and `wfactory summary --all` (where each feature stands, with the tail of its `memory.md`). For one feature, `wfactory summary <folder>`.
-2. For a folder with no `factory.json`, read the frontmatter `status` of its documents and its `memory.md` yourself.
+2. For a folder with no `factory.json`, or with a `discovery` one, read the frontmatter `status` of its documents and its `memory.md` yourself.
 3. Report per feature, in this order, only what matters: stage or gate, what waits for the user, what failed, the last note. Put what waits for the user first, across projects. Offer the next step in one line.
 
 `<feature folder>/memory.md` is the notes file of the feature: yours and the user's context, free text, **not versioned** (the factory keeps it out of git) and **never a source of truth**: it never decides a gate, a status or a result.

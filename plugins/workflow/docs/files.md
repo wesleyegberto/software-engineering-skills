@@ -41,7 +41,7 @@ docs/project/index.md, docs/business/index.md           living docs (/workflow-s
 | `verification.md` | Feature-level tests and gates | none | Interactive only: `verify.sh` | optional |
 | `review.md` | Feature review with the acceptance matrix per scenario | none | Interactive only: `workflow-verify` (mode `feature`) | optional |
 | `artifacts/<stack>/<slug>/prompt.md`, `base.json` | The unit's prompt; the HEAD recorded before the agent ran | none | Interactive only: `extract_unit.py`, `unit_check.py` | no (scaffolding) |
-| `factory.json`, `.factory.lock`, `.factory.run` | State of stages, units, integration and policy; lock; heartbeat | none | Factory only | no (excluded via `.git/info/exclude`) |
+| `factory.json`, `.factory.lock`, `.factory.run` | State of stages, units, integration and policy (or only `"discovery": true` before `wfactory init`); lock; heartbeat | none | Factory only | no (excluded via `.git/info/exclude`) |
 | `artifacts/<stack>/<slug>/trace.jsonl`, `review-trace.jsonl`, `test-output.log`; `artifacts/_stages/`, `integration/`, `dashboard-run.log` | Agent traces and test output | none | Factory only | no |
 | `.specs/fixes/<date>-<name>.md` | Mini-spec of a small fix | none | `workflow-quick-fix` | yes |
 

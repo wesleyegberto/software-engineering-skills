@@ -335,7 +335,19 @@ def verification_groups(factory: Factory) -> dict[tuple[str, str], list[str]]:
     return dict(sorted(groups.items()))
 
 
-def verify_prompt(folder: Path, factory: Factory, base: str, head: str, suite: str) -> str:
+def workspace_scope_text(base: str | None, files: list[str], *, in_git: bool) -> str:
+    """What the verifier reads instead of a commit range, when the factory committed nothing."""
+    shown = "\n".join(f"  - {f}" for f in files[:200]) or "  - (none found)"
+    more = f"\n  - ... and {len(files) - 200} more" if len(files) > 200 else ""
+    if in_git and base:
+        return (f"The factory commits nothing in this mode: the feature is the uncommitted work of the "
+                f"checkout. See it with `git diff {base} -- <file>` for a file that exists on `{base}`; "
+                f"new files are not in that diff, read them directly. Files changed:\n{shown}{more}")
+    where = "the changes of the checkout" if in_git else "the files the units declared in their handoffs (there is no git)"
+    return f"The factory commits nothing in this mode and there is no diff to read. The feature is {where}; read them directly:\n{shown}{more}"
+
+
+def verify_prompt(folder: Path, factory: Factory, base: str, head: str, suite: str, scope: str = "") -> str:
     """Feature verification: the integrated work against the PRD and the spec (read-only)."""
     refs = "\n".join(_verifyreferences(folder)) or "- (none)"
     groups = verification_groups(factory)
@@ -349,11 +361,13 @@ def verify_prompt(folder: Path, factory: Factory, base: str, head: str, suite: s
         review = review_criteria(STACKS[stack].review_skill if stack else _DEFAULT_REVIEW_SKILL)
     mapped = "\n".join(f"- {n.id}: {t}" for n in factory.nodes if n.handoff
                        for t in n.handoff.scenario_tests) or "- (none given: find the tests yourself)"
+    diff_input = scope or (f"Diff: `git diff {base}...{head}` (the commits of this feature only; the base is "
+                           "the branch the units started from).")
     return f"""Verify the whole {factory.feature} feature against its PRD and spec, now that every unit is integrated.
 
 ## Inputs
-- Diff: `git diff {base}...{head}` (the commits of this feature only; the base is the branch the
-  units started from). Each unit was already reviewed alone.
+- {diff_input}
+  Each unit was already reviewed alone.
 - Code review skill: {review}
 - Test suite: the orchestrator ran it on this integration and {suite}.
 - Tests each unit mapped to its scenarios (check them in the code):
@@ -413,6 +427,36 @@ this unit" in the first message), with the scenario id in the test name or in a 
 test. List the test files in files and in scenario_tests (`SC-3: <test file>::<test name>`). If a
 test already exists under another name, add the id to it. Run the tests, and finish with the
 handoff under the same rules as before (do not commit)."""
+
+
+def verify_fix_prompt(factory: Factory, findings: list, feedback: str, report: str) -> str:
+    """What the person asked at the verify gate: fix on the integration branch, in one round."""
+    lines = []
+    for f in findings:
+        where = f"{f.file}:{f.line}" if f.file and f.line else f.file or "(no file given)"
+        owner = f" (unit {f.unit})" if f.unit else ""
+        tip = f"\n   Suggestion: {f.suggestion}" if f.suggestion else ""
+        lines.append(f"{f.id}. [{f.severity}] {where}{owner}\n   {f.description}{tip}")
+    listed = "\n".join(lines) if lines else "(none selected: follow only the person's comments below)"
+    asked = feedback.strip() or "(no comments: fix the findings above)"
+    return f"""The feature `{factory.feature}` was integrated and verified against its PRD and spec. The person
+read the verification report ({report}) and asked for final adjustments before concluding it.
+You work in the integration worktree, on the integrated code of every unit.
+
+## Findings to fix
+{listed}
+
+## What the person asked
+{asked}
+
+Rules:
+- Do only what is above. Do not widen the scope, refactor unrelated code or rewrite the documents.
+- Fix the code; change a test only when it is wrong for the spec's scenarios. Add or adjust tests
+  for what you change, naming the scenario id (SC-n) they prove.
+- A comment of the person that quotes a line of the report refers to that line; read the report if you need the context.
+- If something asked contradicts the PRD or the spec, or needs a decision that is not yours, do not
+  guess: return status "blocked" or "needs_human" and explain in notes.
+- Run the tests of what you touched. Finish with the handoff under the usual rules (do not commit)."""
 
 
 def fix_prompt(review: Review) -> str:

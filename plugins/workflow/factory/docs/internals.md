@@ -24,7 +24,7 @@ The feature's documents are versioned with the code, as GitHub Spec Kit and Kiro
 - **Run state stays out of git:** `factory.json`, `.factory.*`, the whole `artifacts/` folder (the units' phase documents, traces, logs, answers), `memory.md` (the conductor's notes) and `implementation-status.md` (rewritten on every change; committed once, at the end) go to the local `.git/info/exclude`, as do the factory worktrees. The rule holds on every branch, so switching back to the default branch and pulling the merged pull request never collides with local files.
 - **Pull request:** from the integration branch (in place: the feature branch) into the default branch (or `--base`).
 - **During the run**, keep the checkout on the feature branch: `run` stops and asks you to switch back otherwise. After the integration you can switch freely.
-- **Other isolation modes:** `--in-place` keeps the feature branch and the documents commits but creates no `factory/...` branches: each unit is committed straight on the feature branch, and the PR goes from it. `--no-worktree` creates no branches and no commits. See [Isolation](options.md#isolation-worktrees-in-place-or-none).
+- **Other isolation modes:** `--no-worktree` (`--in-place`) keeps the feature branch and the documents commits but creates no `factory/...` branches: each unit is committed straight on the feature branch, and the PR goes from it. `--no-commit` creates no branches and no commits. Without a git repository with a commit, the factory runs as `--no-commit` (`--git-init` creates the repository). See [Isolation](options.md#isolation-worktrees-the-current-branch-or-no-commits).
 - `"commit_docs": false` in the policy turns the documents commits off.
 
 ## Files the factory writes
@@ -105,7 +105,7 @@ Stages B and C may only write in the feature folder. A file changed elsewhere in
 
 ### D. Units
 
-`run` picks every unit whose dependencies are done and runs up to `parallel` of them at the same time, each in its own worktree. In place, it runs one at a time in the project checkout, a retry before a new unit; with `--no-worktree`, one at a time in the project root. Each unit goes through seven steps; the *workspace* below is the unit's worktree, or the checkout.
+`run` picks every unit whose dependencies are done and runs up to `parallel` of them at the same time, each in its own worktree. With `--no-worktree`, it runs one at a time in the project checkout, a retry before a new unit; with `--no-commit`, one at a time in the project root. Each unit goes through seven steps; the *workspace* below is the unit's worktree, or the checkout.
 
 #### 1. Preconditions
 
@@ -123,7 +123,7 @@ Stages B and C may only write in the feature folder. A file changed elsewhere in
 | **Does** | Creates the branch `factory/<feature>/<slug>` from the integration branch, which already holds every unit done so far, or from the feature branch when there is none yet (both carry the documents). Checks it out in `.wfactory/worktrees/factory-<feature>-<slug>` and merges the dependency branches into it, which is a no-op when they are already in. A retry reuses the worktree, after saving the last attempt to a ref. |
 | **Output** | An isolated working directory that already contains the dependencies' work |
 
-In place, the workspace is the checkout itself, which already holds every unit done so far; a retry first saves the last attempt to a ref. With `--no-worktree`, it is the project root and nothing is saved.
+With `--no-worktree`, the workspace is the checkout itself, which already holds every unit done so far; a retry first saves the last attempt to a ref. With `--no-commit`, it is the project root and nothing is saved.
 
 #### 3. Implementer (agent)
 
@@ -180,7 +180,7 @@ Critical and high findings block the approval, even under an `approved` verdict.
 | **Does** | Commits the declared files on the unit's branch as `feat(<feature>): <id> <title>`. Generated files (caches, lockfiles) stay out. |
 | **Output** | One commit on `factory/<feature>/<slug>`; unit `done`; a warning listing whatever was left uncommitted |
 
-In place, the commit goes on the feature branch and takes every change outside the feature folder and `.claude/`: the checkout was clean when the unit started, so that is exactly what the reviewer saw. With `--no-worktree` nothing is committed.
+With `--no-worktree`, the commit goes on the feature branch and takes every change outside the feature folder and `.claude/`: the checkout was clean when the unit started, so that is exactly what the reviewer saw. With `--no-commit` nothing is committed.
 
 ### E. Integration
 
@@ -205,10 +205,10 @@ Runs once the integration is done and its suite is green, unless `verify` is off
 | | |
 |---|---|
 | **Input** | The integration branch (in place: the feature branch), the feature documents (PRD, spec, plan, architecture) |
-| **Does** | Sets the plan to `verifying`, then a separate, read-only agent in a clean session (profile `verifier`: the reviewer's tools plus subagents) loads the skill `workflow:workflow-verify` (mode `feature`, `context: clean`) and checks the whole change; above the skill's fan-out threshold (large diff, L/XL, fullstack) it splits the work into review lenses (one conformance lens, one code-review lens per stack) run as parallel read-only subagents and merges their findings. It checks `git diff <feature branch>...<integration head>` (in place: from the base branch), against the PRD and the spec: every scenario, validation criterion, business rule and contract, the contracts between units and anything the units dropped. |
+| **Does** | Sets the plan to `verifying`, then a separate, read-only agent in a clean session (profile `verifier`: the reviewer's tools plus subagents) loads the skill `workflow:workflow-verify` (mode `feature`, `context: clean`) and checks the whole change; above the skill's fan-out threshold (large diff, L/XL, fullstack) it splits the work into review lenses (one conformance lens, one code-review lens per stack) run as parallel read-only subagents and merges their findings. It checks `git diff <feature branch>...<integration head>` (`--no-worktree`: from the base branch; `--no-commit`: `git diff <branch the work sits on>`, that is the uncommitted work, and the new files are read directly; without git, the files the units declared in their handoffs), against the PRD and the spec: every scenario, validation criterion, business rule and contract, the contracts between units and anything the units dropped. |
 | **Output** | A verdict, findings, an acceptance matrix and the scenarios left for a person; the report in `artifacts/_verify/verify.md` and messages in `artifacts/_verify/trace.jsonl` |
 
-Report only: the factory never fixes what the verification finds. With the `verify` gate (the default), `run` stops with the assessment; read the report, then fix it (reset a unit, or commit a fix in the integration worktree: the next `run` verifies the new integration commit again) or conclude with `wfactory approve <folder> verify`. Without the gate (`--autonomy full`) the run goes on to the pull request and the result stays in `wfactory status`. The plan stays `verifying` until whoever concludes the run sets it to `done`. `wfactory reset <folder> verify` discards the result and verifies again.
+The verification itself is report only. With the `verify` gate (the default), `run` stops with the assessment; read the report, then ask for final adjustments with `wfactory fix <folder> ["what else to change"] [--finding F1]` (the dashboard's **Apply fixes**) or conclude. `fix` runs one implementer in the integration worktree on the critical and high findings (or the ones you name) and on your comments, runs the suite (with the usual fix rounds), commits on the integration branch, drops the result and the approval, and counts a round (`max_verify_fix_rounds`, 2 by default); the next `run` verifies the new commit. It refuses once the branch was published or the verification concluded. You can still reset a unit or commit a fix by hand. Conclude with `wfactory approve <folder> verify`. Without the gate (`--autonomy full`) the run goes on to the pull request and the result stays in `wfactory status`. The plan stays `verifying` until whoever concludes the run sets it to `done`. `wfactory reset <folder> verify` discards the result and verifies again.
 
 ### F. Pull request
 
@@ -220,7 +220,7 @@ Runs after integration, when the policy allows it (`open_pr`), the project has a
 | **Does** | Publishes the integration branch to `origin` (never forced) and opens the pull request with the GitHub CLI. The body lists the units with their test and review results and the implementers' notes. |
 | **Output** | The pull request URL in `factory.json` and recorded in `implementation-status.md` |
 
-Without an `origin` remote, or with `--no-pr`, the run ends at the integration branch (in place: the feature branch). With `--no-worktree` no pull request is opened.
+Without an `origin` remote, or with `--no-pr`, the run ends at the integration branch (in place: the feature branch). With `--no-commit` no pull request is opened.
 
 ## Agent CLIs
 

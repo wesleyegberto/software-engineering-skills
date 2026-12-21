@@ -291,3 +291,24 @@ def test_dashboard_tab_in_a_real_tmux(tmp_path, monkeypatch, tmux_server):
     assert wf.pane_alive(rec["pane_id"], tmux_server)
     with pytest.raises(WfError, match="already open"):
         wf.open_dashboard(tmux=tmux_server, in_tmux=True, python=str(fake), target="t:")
+
+
+# --- discovery factory.json -----------------------------------------------------------------------
+
+def test_the_idea_registers_the_feature_in_discovery(tmp_path):
+    from workflow_factory import registry, state
+    folder = wf.create_idea(tmp_path, "Export", b"idea", today="2026-12-19")
+    assert state.is_discovery(folder)
+    assert state.load(folder).discovery is True
+    assert str(folder.resolve()) in [str(Path(e.folder).resolve()) for e in registry.entries()]
+    assert wf.discovery_state(folder) == "exploring"
+    (folder / "prd.md").write_text("---\nstatus: draft\n---\n# PRD\n")
+    assert wf.discovery_state(folder) == "prd-draft"  # the discovery file is not "a started run"
+
+
+def test_a_second_idea_with_force_keeps_the_discovery_file(tmp_path):
+    from workflow_factory import state
+    folder = wf.create_idea(tmp_path, "Export", b"idea", today="2026-12-19")
+    before = (folder / "factory.json").read_text()
+    wf.create_idea(tmp_path, "Export", b"other", today="2026-12-19", force=True)
+    assert (folder / "factory.json").read_text() == before and state.is_discovery(folder)
