@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" width="1200" height="620" role="img" aria-labelledby="t d">
+  <title id="t">How a run of the workflow factory works</title>
+  <desc id="d">Phase 1 prepares the documents the feature does not have yet: check the PRD, write the spec, wait for approval, write the plan, wait for approval. Phase 2 builds each unit: implement, run the tests, review and commit, going back to implement when the tests fail or the review asks for changes. Phase 3 delivers: merge the units and run the full suite, verify against the PRD and the spec, wait for approval of the verification and of the pull request, then publish and open the pull request.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+    </marker>
+    <style>
+      text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #e2e8f0; }
+      .h1 { font-size: 24px; font-weight: 700; fill: #f8fafc; }
+      .box { fill: #1e293b; stroke: #334155; stroke-width: 1.5; }
+      .title { font-size: 17px; font-weight: 700; fill: #f8fafc; }
+      .small { font-size: 12.5px; fill: #94a3b8; }
+      .stage { font-size: 14px; font-weight: 700; fill: #f8fafc; }
+      .gate { font-size: 14px; font-weight: 700; fill: #f59e0b; }
+      .loop { font-size: 12px; font-weight: 600; fill: #94a3b8; }
+      .arrow { stroke: #94a3b8; stroke-width: 2; fill: none; }
+    </style>
+  </defs>
+  <rect width="1200" height="620" rx="18" fill="#0f172a"/>
+  <text class="h1" x="40" y="46">How a run works</text>
+  <text class="small" x="1160" y="46" text-anchor="end">Amber: a gate. The factory waits for your approval.</text>
+
+  <rect class="box" x="40" y="70" width="1120" height="130" rx="12"/>
+  <text class="title" x="60" y="98">1 · Prepare the documents</text>
+  <text class="small" x="60" y="116">Skipped for the ones you already have</text>
+  <rect x="60" y="132" width="190" height="50" rx="9" fill="#0f172a" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text class="stage" x="155.0" y="154.0" text-anchor="middle">Your starting point</text>
+  <text class="small" x="155.0" y="172.0" text-anchor="middle">prd.md, spec.md or plan.md</text>
+  <line class="arrow" x1="254" y1="157" x2="286" y2="157" marker-end="url(#arrow)"/>
+  <rect x="290" y="132" width="130" height="50" rx="9" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+  <text class="stage" x="355.0" y="162.0" text-anchor="middle">Check the PRD</text>
+  <line class="arrow" x1="424" y1="157" x2="456" y2="157" marker-end="url(#arrow)"/>
+  <rect x="460" y="132" width="130" height="50" rx="9" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+  <text class="stage" x="525.0" y="162.0" text-anchor="middle">Write the spec</text>
+  <line class="arrow" x1="594" y1="157" x2="626" y2="157" marker-end="url(#arrow)"/>
+  <rect x="630" y="132" width="130" height="50" rx="9" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5"/>
+  <text class="gate" x="695.0" y="162.0" text-anchor="middle">approve spec</text>
+  <line class="arrow" x1="764" y1="157" x2="796" y2="157" marker-end="url(#arrow)"/>
+  <rect x="800" y="132" width="130" height="50" rx="9" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+  <text class="stage" x="865.0" y="162.0" text-anchor="middle">Write the plan</text>
+  <line class="arrow" x1="934" y1="157" x2="966" y2="157" marker-end="url(#arrow)"/>
+  <rect x="970" y="132" width="130" height="50" rx="9" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5"/>
+  <text class="gate" x="1035.0" y="162.0" text-anchor="middle">approve plan</text>
+  <line class="arrow" x1="600" y1="202" x2="600" y2="234" marker-end="url(#arrow)"/>
+  <rect class="box" x="40" y="236" width="1120" height="184" rx="12"/>
+  <text class="title" x="60" y="264">2 · Build each unit</text>
+  <text class="small" x="60" y="282">In dependency order, in parallel when allowed</text>
+  <rect x="80" y="296" width="170" height="50" rx="9" fill="#0f172a" stroke="#a78bfa" stroke-width="1.5"/>
+  <text class="stage" x="165.0" y="326.0" text-anchor="middle">Implement</text>
+  <line class="arrow" x1="254" y1="321" x2="316" y2="321" marker-end="url(#arrow)"/>
+  <rect x="320" y="296" width="170" height="50" rx="9" fill="#0f172a" stroke="#a78bfa" stroke-width="1.5"/>
+  <text class="stage" x="405.0" y="326.0" text-anchor="middle">Run the tests</text>
+  <line class="arrow" x1="494" y1="321" x2="556" y2="321" marker-end="url(#arrow)"/>
+  <rect x="560" y="296" width="170" height="50" rx="9" fill="#0f172a" stroke="#a78bfa" stroke-width="1.5"/>
+  <text class="stage" x="645.0" y="326.0" text-anchor="middle">Review</text>
+  <line class="arrow" x1="734" y1="321" x2="796" y2="321" marker-end="url(#arrow)"/>
+  <rect x="800" y="296" width="170" height="50" rx="9" fill="#0f172a" stroke="#a78bfa" stroke-width="1.5"/>
+  <text class="stage" x="885.0" y="326.0" text-anchor="middle">Commit</text>
+  <text class="small" x="990" y="312">One agent per unit,</text>
+  <text class="small" x="990" y="330">in its own worktree</text>
+  <text class="small" x="990" y="348">and branch.</text>
+  <path class="arrow" d="M405,348 L405,366 L178,366 L178,350" marker-end="url(#arrow)"/>
+  <text class="loop" x="292" y="381" text-anchor="middle">tests fail</text>
+  <path class="arrow" d="M645,348 L645,394 L152,394 L152,350" marker-end="url(#arrow)"/>
+  <text class="loop" x="398" y="409" text-anchor="middle">changes requested</text>
+  <line class="arrow" x1="600" y1="422" x2="600" y2="450" marker-end="url(#arrow)"/>
+  <rect class="box" x="40" y="452" width="1120" height="140" rx="12"/>
+  <text class="title" x="60" y="480">3 · Deliver</text>
+  <text class="small" x="60" y="498">Then the pull request</text>
+  <rect x="60" y="520" width="250" height="50" rx="9" fill="#0f172a" stroke="#34d399" stroke-width="1.5"/>
+  <text class="stage" x="185.0" y="542.0" text-anchor="middle">Merge the units,</text>
+  <text class="small" x="185.0" y="560.0" text-anchor="middle">run the full suite</text>
+  <line class="arrow" x1="314" y1="545" x2="346" y2="545" marker-end="url(#arrow)"/>
+  <rect x="350" y="520" width="250" height="50" rx="9" fill="#0f172a" stroke="#34d399" stroke-width="1.5"/>
+  <text class="stage" x="475.0" y="542.0" text-anchor="middle">Verify against</text>
+  <text class="small" x="475.0" y="560.0" text-anchor="middle">the PRD and the spec</text>
+  <line class="arrow" x1="604" y1="545" x2="636" y2="545" marker-end="url(#arrow)"/>
+  <rect x="640" y="520" width="140" height="50" rx="9" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5"/>
+  <text class="gate" x="710.0" y="550.0" text-anchor="middle">approve verify</text>
+  <line class="arrow" x1="784" y1="545" x2="816" y2="545" marker-end="url(#arrow)"/>
+  <rect x="820" y="520" width="120" height="50" rx="9" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5"/>
+  <text class="gate" x="880.0" y="550.0" text-anchor="middle">approve pr</text>
+  <line class="arrow" x1="944" y1="545" x2="976" y2="545" marker-end="url(#arrow)"/>
+  <rect x="980" y="520" width="160" height="50" rx="9" fill="#0f172a" stroke="#34d399" stroke-width="1.5"/>
+  <text class="stage" x="1060.0" y="542.0" text-anchor="middle">Publish and</text>
+  <text class="small" x="1060.0" y="560.0" text-anchor="middle">open the PR</text>
+</svg>

@@ -39,6 +39,8 @@ An agent can write more code in an hour than a person can review in a week. When
 
 More prompting does not fix this. What fixes it is structure around the agent, a **harness**, that makes the output reliable before a person looks at it and points the person to the few places where judgment matters. This project builds that structure from five layers, mapped in [The workflow as a harness](docs/harness.md).
 
+<p align="center"><img src="docs/assets/harness-setup.svg" alt="The workflow plugin runs five phases in a fixed order: explore idea (prd.md), specify (spec.md), plan (plan.md), implement (code) and verify (acceptance matrix), with gates at the spec, the plan and the verification. In each phase it calls on specialists from the other plugins: code-explorer, ui-ux-designer and system-design-architect when specifying; the java, python or frontend developer agent, or feature-development for other stacks, when implementing; code-review-expert, java-code-review and project-verification when verifying. The workflow factory runs the same line unattended: a plain-code orchestrator starts one agent per unit, loops on failed tests and requested changes, and waits for you at the gates." width="100%"></p>
+
 ## Quick start
 
 Install the base plugin and the plugin of your stack, see [Install](#install).
@@ -348,6 +350,8 @@ Skills that take work from a raw idea, a Jira issue or a file to implementation,
 | ⚡ Commands | `/recall`, `/catch-up` |
 | 🧰 Skills | `workflow-explore-idea`, `workflow-specify`, `workflow-plan`, `workflow-implement`, `workflow-verify`, `workflow-factory`, `workflow-quick-fix`, `workflow-intake`, `workflow-setup` |
 
+#### Interactive x Autonomous (the factory)
+
 **Two ways to run it.** The documents are the same in both (`prd.md`, `spec.md`, `plan.md`), so you can start in one and finish in the other.
 
 | | **Interactive** (you in the loop) | **Autonomous** (the factory) |
@@ -366,6 +370,10 @@ Raw idea | Jira issue | file ─┬─ small fix ──────────�
                                            → workflow-plan (plan.md) → workflow-implement
                                              (or workflow-factory: unattended, Claude Code only)
 ```
+
+**More documentation:** the [Workflow](plugins/workflow/README.md) has the quick start, the modes, the supported stacks and the usage of each skill. The [Factory](plugins/workflow/factory/README.md) has the flow of a run, the gates, the commands, the monorepo support, the resolution of skills and the dashboard.
+
+#### Example
 
 **Interactive example.** Run the commands in order. Each one tells you the next command and waits for your approval.
 
@@ -395,11 +403,11 @@ wfactory run  .specs/features/2026-10-27-export-orders
 wfactory dashboard --open               # board of every run: live traces, docs, answer, approve
 ```
 
+#### Factory Conductor
+
 **One terminal for everything.** `wfc` opens a tmux session with the `factory-conductor` agent. Say what you want ("explore this idea in `~/projects/shop`", "run the export feature", "where did we stop?"). It runs the discovery interview in a pane where you answer, then starts the factory and relays the questions and gates, for one or several projects. It never approves for you. It needs `tmux` and `claude`.
 
 Documents are saved in `.specs/features/<date>-<name>/`. Monorepos are supported: each unit of the plan names its project, and the tests and checks run per project.
-
-**More documentation:** the [Workflow Plugin README](plugins/workflow/README.md) has the quick start, the modes, the supported stacks and the usage of each skill. The [factory README](plugins/workflow/factory/README.md) has the flow of a run, the gates, the commands, the monorepo support, the resolution of skills and the dashboard.
 
 ---
 

@@ -1,5 +1,9 @@
 # Workflow Plugin
 
+<p align="center">
+  <img src="img/banner.svg" alt="An idea, a Jira issue, a file or pasted text goes through explore-idea (PRD), specify (spec), plan (plan) and implement (code), with verify checking each unit and the whole feature; you run it in interactive mode or unattended in factory mode" width="100%">
+</p>
+
 Agents write code fast, but without a process the result varies from run to run. This plugin makes agentic development follow the software development lifecycle (SDLC): specification, implementation and verification. The goal is quality and consistency in what you deliver.
 
 You can run the same lifecycle in two ways:
@@ -70,35 +74,9 @@ Start in interactive mode. Use the factory when you already have an approved PRD
 
 ## Recommended Flow
 
-```
- Raw idea | Jira issue | file | pasted content | small fix
-                         │
-                  size: small or large?
-                 ┌───────┴───────┐
-                 │ small         │ large
-                 ▼               ▼
-        ┌────────────────┐  ┌──────────────────┐
-        │ /workflow-     │  │ /workflow-       │  product interview (gaps only)
-        │ quick-fix      │  │ explore-idea     │  → prd.md
-        └────────────────┘  └────────┬─────────┘
-          reproduce, test,           ▼
-          fix, run tests    ┌──────────────────┐
-                            │ /workflow-       │  codebase analysis + technical gaps
-                            │ specify          │  → spec.md (+ architecture.md for L/XL)
-                            └────────┬─────────┘
-                                     ▼
-                            ┌──────────────────┐
-                            │ /workflow-       │  enablers + stories
-                            │ plan             │  → plan.md
-                            └────────┬─────────┘
-                                     ▼
-                            ┌──────────────────┐
-                            │ /workflow-       │  one agent per unit, then
-                            │ implement        │  tests, gates and a review
-                            └──────────────────┘
-                               or, on Claude Code, unattended:
-                            /workflow-factory  → pull request
-```
+<p align="center">
+  <img src="img/flow.svg" alt="Recommended flow. An idea, a Jira issue, a file, pasted content or a small fix enters. A small change goes to workflow-quick-fix: reproduce, write a test, fix, run the tests. A large one goes to explore-idea (prd.md), then specify (spec.md, plus architecture.md for large and extra-large features), then plan (plan.md), then implement (one agent per unit, then tests, gates and a review). On Claude Code, workflow-factory runs the same documents unattended and ends in a pull request." width="100%">
+</p>
 
 - Each skill ends by asking for your confirmation. Nothing advances on its own.
 - Each skill prints the next command with the feature folder, for example `/workflow-plan 2026-10-27-export-orders`. You can give the exact folder name, a unique fragment of it or a Jira key. With the folder, the next skill skips the search.

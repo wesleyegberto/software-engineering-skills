@@ -2,6 +2,10 @@
 
 # workflow-factory
 
+<p align="center">
+  <img src="img/banner.svg" alt="The factory starts from a PRD, a spec or a plan; plain code runs the spec, the plan, the units in their own worktrees, the verification and the pull request, and stops at approval gates; you follow the run in the dashboard or with the wfc conductor" width="100%">
+</p>
+
 The unattended orchestrator of the `workflow` plugin. It takes a feature from a PRD, a technical spec or an approved plan to a pull request. Headless agents write the missing documents, implement each unit, test it and review it. You approve a few gates on the way. To also do the discovery from the same terminal, start the conductor agent with `wfc` (see the [plugin README](../README.md#agent-factory-conductor-and-the-wfc-launcher)).
 
 The order of the work, the retries, the tests, the merges and the approvals are plain code. Models are called only to write documents, implement units and review them. All state lives in `factory.json`.
@@ -105,33 +109,9 @@ These terms appear in the diagram and in the rest of the docs:
 | Worktree | A second checkout of the repository on its own branch, so a unit's work stays isolated |
 | Integration branch | The branch where the approved units are merged before the pull request |
 
-```mermaid
-flowchart TD
-    classDef doc fill:#e3f2fd,stroke:#1e88e5,color:#0d3c61
-    classDef step fill:#f1f8e9,stroke:#689f38,color:#1b3a0c
-    classDef gate fill:#fff8e1,stroke:#f9a825,color:#5d4200
-
-    IN(["Your starting point: prd.md, spec.md or plan.md"]):::doc
-
-    subgraph P["1 · Prepare the documents (skipped for the ones you already have)"]
-        direction LR
-        A["Check the PRD"]:::step --> B["Write the spec"]:::step --> GS{"approve spec"}:::gate --> C["Write the plan"]:::step --> GP{"approve plan"}:::gate
-    end
-
-    subgraph U["2 · Build each unit (in dependency order, in parallel when allowed)"]
-        direction LR
-        D["Implement"]:::step --> T["Run the tests"]:::step --> R["Review"]:::step --> K["Commit"]:::step
-        T -->|fail| D
-        R -->|changes requested| D
-    end
-
-    subgraph V["3 · Deliver"]
-        direction LR
-        E["Merge the units, run the full suite"]:::step --> VF["Verify against the PRD and the spec"]:::step --> GV{"approve verify"}:::gate --> GR{"approve pr"}:::gate --> F["Publish and open the PR"]:::step
-    end
-
-    IN --> P --> U --> V
-```
+<p align="center">
+  <img src="img/how-a-run-works.svg" alt="How a run works. Phase 1, prepare the documents you do not have: check the PRD, write the spec, approve the spec, write the plan, approve the plan. Phase 2, build each unit in dependency order: implement, run the tests, review, commit, going back to implement when the tests fail or the review asks for changes. Phase 3, deliver: merge the units and run the full suite, verify against the PRD and the spec, approve the verification, approve the pull request, then publish and open the pull request." width="100%">
+</p>
 
 Questions from the readiness check, the spec and the plan stop the run until you answer. With `--autonomy supervised` there is one more gate after each unit, and with `full` there are none.
 

@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" width="1200" height="480" role="img" aria-labelledby="t d">
+  <title id="t">workflow plugin: from a raw idea to a verified change, with the same lifecycle every time</title>
+  <desc id="d">An idea, a Jira issue, a file or pasted text goes through explore-idea (PRD), specify (spec), plan (plan) and implement (code). Verify checks each unit and the whole feature. You run it in interactive mode, or unattended in factory mode.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+    </marker>
+    <style>
+      text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #e2e8f0; }
+      .h1 { font-size: 30px; font-weight: 700; fill: #f8fafc; }
+      .sub { font-size: 15px; fill: #94a3b8; }
+      .box { fill: #1e293b; stroke: #334155; stroke-width: 1.5; }
+      .title { font-size: 17px; font-weight: 700; fill: #f8fafc; }
+      .item { font-size: 14px; fill: #cbd5e1; }
+      .small { font-size: 12.5px; fill: #94a3b8; }
+      .cmd { font-size: 14px; font-weight: 600; fill: #38bdf8; }
+      .doc { font-size: 16px; font-weight: 700; fill: #f8fafc; }
+      .arrow { stroke: #94a3b8; stroke-width: 2; fill: none; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="480" rx="18" fill="#0f172a"/>
+  <text class="h1" x="40" y="55">workflow</text>
+  <text class="sub" x="40" y="82">From a raw idea to a verified change: the same lifecycle every time, interactive or unattended.</text>
+
+  <!-- Input -->
+  <rect class="box" x="40" y="120" width="180" height="200" rx="12"/>
+  <text class="title" x="60" y="150">Input</text>
+  <text class="item" x="60" y="184">Raw idea</text>
+  <text class="item" x="60" y="212">Jira issue</text>
+  <text class="item" x="60" y="240">File or pasted text</text>
+  <text class="small" x="60" y="282">Small fix? Use</text>
+  <text class="cmd" x="60" y="300" style="font-size:13px">/workflow-quick-fix</text>
+
+  <line class="arrow" x1="226" y1="220" x2="266" y2="220" marker-end="url(#arrow)"/>
+
+  <!-- Step 1 -->
+  <rect class="box" x="272" y="120" width="190" height="200" rx="12"/>
+  <text class="cmd" x="290" y="150">/workflow-explore-idea</text>
+  <text class="item" x="290" y="180">Product interview,</text>
+  <text class="item" x="290" y="202">gaps only</text>
+  <rect x="286" y="240" width="162" height="62" rx="9" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5"/>
+  <text class="doc" x="302" y="266">prd.md</text>
+  <text class="small" x="302" y="286">what and why</text>
+  <line class="arrow" x1="468" y1="220" x2="494" y2="220" marker-end="url(#arrow)"/>
+
+  <!-- Step 2 -->
+  <rect class="box" x="500" y="120" width="190" height="200" rx="12"/>
+  <text class="cmd" x="518" y="150">/workflow-specify</text>
+  <text class="item" x="518" y="180">Codebase analysis,</text>
+  <text class="item" x="518" y="202">technical gaps</text>
+  <rect x="514" y="240" width="162" height="62" rx="9" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5"/>
+  <text class="doc" x="530" y="266">spec.md</text>
+  <text class="small" x="530" y="286">behavior, test scenarios</text>
+  <line class="arrow" x1="696" y1="220" x2="722" y2="220" marker-end="url(#arrow)"/>
+
+  <!-- Step 3 -->
+  <rect class="box" x="728" y="120" width="190" height="200" rx="12"/>
+  <text class="cmd" x="746" y="150">/workflow-plan</text>
+  <text class="item" x="746" y="180">Enablers and stories,</text>
+  <text class="item" x="746" y="202">tasks per layer</text>
+  <rect x="742" y="240" width="162" height="62" rx="9" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5"/>
+  <text class="doc" x="758" y="266">plan.md</text>
+  <text class="small" x="758" y="286">what to build, in order</text>
+  <line class="arrow" x1="924" y1="220" x2="950" y2="220" marker-end="url(#arrow)"/>
+
+  <!-- Step 4 -->
+  <rect class="box" x="956" y="120" width="204" height="200" rx="12"/>
+  <text class="cmd" x="974" y="150">/workflow-implement</text>
+  <text class="item" x="974" y="180">One agent per unit,</text>
+  <text class="item" x="974" y="202">then tests and review</text>
+  <rect x="970" y="240" width="176" height="62" rx="9" fill="#0f172a" stroke="#34d399" stroke-width="1.5"/>
+  <text class="doc" x="986" y="266">Code</text>
+  <text class="small" x="986" y="286">in your working tree</text>
+
+  <!-- Verify -->
+  <rect x="272" y="334" width="888" height="34" rx="8" fill="#0f172a" stroke="#34d399" stroke-width="1.5"/>
+  <text class="cmd" x="290" y="356" style="fill:#34d399">/workflow-verify</text>
+  <text class="item" x="420" y="356">Independent check of each unit and of the whole feature against the PRD and the spec</text>
+
+  <!-- Modes -->
+  <rect class="box" x="40" y="392" width="560" height="64" rx="12"/>
+  <text class="title" x="60" y="418" style="font-size:15px">Interactive mode</text>
+  <text class="small" x="60" y="438">You answer, approve each document and watch the agents. Any supported CLI.</text>
+  <rect class="box" x="620" y="392" width="540" height="64" rx="12"/>
+  <text class="title" x="640" y="418" style="font-size:15px">Factory mode <tspan class="cmd" style="font-size:13px">/workflow-factory</tspan></text>
+  <text class="small" x="640" y="438">The same documents, built unattended, with a few approval gates. Ends in a pull request.</text>
+</svg>
