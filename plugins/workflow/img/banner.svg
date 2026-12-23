@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 480" width="1200" height="480" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 436" width="1200" height="436" role="img" aria-labelledby="t d">
   <title id="t">workflow plugin: from a raw idea to a verified change, with the same lifecycle every time</title>
   <desc id="d">An idea, a Jira issue, a file or pasted text goes through explore-idea (PRD), specify (spec), plan (plan) and implement (code). Verify checks each unit and the whole feature. You run it in interactive mode, or unattended in factory mode.</desc>
   <defs>
@@ -19,8 +19,8 @@
     </style>
   </defs>
 
-  <rect width="1200" height="480" rx="18" fill="#0f172a"/>
-  <text class="h1" x="40" y="55">workflow</text>
+  <rect width="1200" height="436" rx="18" fill="#0f172a"/>
+  <g transform="translate(0,-44)">
   <text class="sub" x="40" y="82">From a raw idea to a verified change: the same lifecycle every time, interactive or unattended.</text>
 
   <!-- Input -->
@@ -85,4 +85,5 @@
   <rect class="box" x="620" y="392" width="540" height="64" rx="12"/>
   <text class="title" x="640" y="418" style="font-size:15px">Factory mode <tspan class="cmd" style="font-size:13px">/workflow-factory</tspan></text>
   <text class="small" x="640" y="438">The same documents, built unattended, with a few approval gates. Ends in a pull request.</text>
+  </g>
 </svg>

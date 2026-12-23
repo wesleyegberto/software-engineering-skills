@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" width="1200" height="620" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 598" width="1200" height="598" role="img" aria-labelledby="t d">
   <title id="t">How a run of the workflow factory works</title>
   <desc id="d">Phase 1 prepares the documents the feature does not have yet: check the PRD, write the spec, wait for approval, write the plan, wait for approval. Phase 2 builds each unit: implement, run the tests, review and commit, going back to implement when the tests fail or the review asks for changes. Phase 3 delivers: merge the units and run the full suite, verify against the PRD and the spec, wait for approval of the verification and of the pull request, then publish and open the pull request.</desc>
   <defs>
@@ -17,9 +17,8 @@
       .arrow { stroke: #94a3b8; stroke-width: 2; fill: none; }
     </style>
   </defs>
-  <rect width="1200" height="620" rx="18" fill="#0f172a"/>
-  <text class="h1" x="40" y="46">How a run works</text>
-  <text class="small" x="1160" y="46" text-anchor="end">Amber: a gate. The factory waits for your approval.</text>
+  <rect width="1200" height="598" rx="18" fill="#0f172a"/>
+  <g transform="translate(0,-46)">
 
   <rect class="box" x="40" y="70" width="1120" height="130" rx="12"/>
   <text class="title" x="60" y="98">1 · Prepare the documents</text>
@@ -85,4 +84,6 @@
   <rect x="980" y="520" width="160" height="50" rx="9" fill="#0f172a" stroke="#34d399" stroke-width="1.5"/>
   <text class="stage" x="1060.0" y="542.0" text-anchor="middle">Publish and</text>
   <text class="small" x="1060.0" y="560.0" text-anchor="middle">open the PR</text>
+  <text class="small" x="40" y="616">Amber: a gate. The factory waits for your approval.</text>
+  </g>
 </svg>

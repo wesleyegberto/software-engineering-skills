@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 490" width="1200" height="490" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 444" width="1200" height="444" role="img" aria-labelledby="t d">
   <title id="t">Recommended flow of the workflow plugin</title>
   <desc id="d">An idea, a Jira issue, a file, pasted content or a small fix enters. If the work is small, workflow-quick-fix reproduces the problem, writes a test, fixes it and runs the tests. If it is large, explore-idea writes the PRD, specify writes the spec (and an architecture document for large and extra-large features), plan writes the plan and implement builds it with one agent per unit, then tests, gates and a review. On Claude Code, workflow-factory runs the same documents unattended and ends in a pull request.</desc>
   <defs>
@@ -19,8 +19,8 @@
     </style>
   </defs>
 
-  <rect width="1200" height="490" rx="18" fill="#0f172a"/>
-  <text class="h1" x="40" y="46">Recommended flow</text>
+  <rect width="1200" height="444" rx="18" fill="#0f172a"/>
+  <g transform="translate(0,-46)">
 
   <!-- Input -->
   <rect class="box" x="40" y="215" width="150" height="120" rx="12"/>
@@ -91,4 +91,5 @@
   <text class="item" x="690" y="411">the same documents, then a pull request</text>
 
   <text class="small" x="40" y="462">Each skill ends by asking for your confirmation and prints the next command with the feature folder. Nothing advances on its own.</text>
+  </g>
 </svg>

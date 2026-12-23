@@ -357,6 +357,7 @@ Skills that take work from a raw idea, a Jira issue or a file to implementation,
 | | **Interactive** (you in the loop) | **Autonomous** (the factory) |
 |---|---|---|
 | Commands | `/workflow-explore-idea` → `/workflow-specify` → `/workflow-plan` → `/workflow-implement` | `/workflow-factory` or `wfactory` |
+| Features per session | One at a time | Many at once: the factory runs several features in parallel, and one session (`wfc`) follows them all |
 | Runs | In your session, one agent per unit | In the background, headless agents, one git branch per unit |
 | You | Answer interviews, approve each document, watch the agents | Approve a few gates (spec, plan, pull request) and follow the dashboard |
 | Ends with | Changes in your working tree. You commit. | A pull request |
@@ -364,12 +365,7 @@ Skills that take work from a raw idea, a Jira issue or a file to implementation,
 
 Start in interactive mode. Use the factory when you already have an approved PRD, spec or plan and want it built without supervision.
 
-```
-Raw idea | Jira issue | file ─┬─ small fix ──────────────→ workflow-quick-fix
-                              └─ feature → workflow-explore-idea (prd.md) → workflow-specify (spec.md)
-                                           → workflow-plan (plan.md) → workflow-implement
-                                             (or workflow-factory: unattended, Claude Code only)
-```
+<p align="center"><img src="plugins/workflow/img/flow.svg" alt="Recommended flow. An idea, a Jira issue, a file, pasted content or a small fix enters. A small change goes to workflow-quick-fix: reproduce, write a test, fix, run the tests. A large one goes to explore-idea (prd.md), then specify (spec.md, plus architecture.md for large and extra-large features), then plan (plan.md), then implement (one agent per unit, then tests, gates and a review). On Claude Code, workflow-factory runs the same documents unattended and ends in a pull request." width="100%"></p>
 
 **More documentation:** the [Workflow](plugins/workflow/README.md) has the quick start, the modes, the supported stacks and the usage of each skill. The [Factory](plugins/workflow/factory/README.md) has the flow of a run, the gates, the commands, the monorepo support, the resolution of skills and the dashboard.
 
