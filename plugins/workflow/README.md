@@ -264,6 +264,8 @@ wfactory dashboard --open   # http://localhost:8765
 
 <img src="factory/img/dashboard-example.png" alt="wfactory dashboard" width="1000px" />
 
+To see this board without spending agent time, run the dashboard with simulated data: [Try it without agents](factory/README.md#try-it-without-agents). For the columns, the actions and the live trace, see [Watching a run](factory/README.md#watching-a-run).
+
 The steps, the configuration of what the agents load, branches, usage limits, the dashboard and the comparison with `/workflow-implement` are in [`docs/workflow-factory.md`](docs/workflow-factory.md). The tool is in [`factory/README.md`](factory/README.md).
 
 ## More documentation

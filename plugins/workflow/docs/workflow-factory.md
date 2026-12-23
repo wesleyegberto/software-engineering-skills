@@ -106,6 +106,8 @@ wfactory dashboard --scan ~/projects   # once: register features created before 
 
 <img src="../factory/img/dashboard-example.png" alt="wfactory dashboard" width="1000px" />
 
+To see this board without spending agent time, run the dashboard with simulated data: [Try it without agents](../factory/README.md#try-it-without-agents). For the columns, the actions and the live trace, see [Watching a run](../factory/README.md#watching-a-run).
+
 It is a local kanban board of every feature the factory knows about, across all projects on this machine, with one swimlane per feature. Every `wfactory init`, `run` and `answer` registers the feature, so there is nothing to set up per project.
 
 - **Columns:** backlog, ready, running, waiting for you, blocked, failed and done. The stages (readiness, spec, plan) and the integration and pull request are cards too.
